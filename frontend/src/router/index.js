@@ -42,9 +42,9 @@ const routes = [
         name: 'Rooms',
         component: RoomsPage,
         meta: {
-          title: 'Rooms Management',
-          subtitle: 'Manage room categories, physical rooms, pricing, and room status.',
-          searchPlaceholder: 'Search rooms or categories...',
+          title: 'Rooms',
+          subtitle: "Manage your hotel's room inventory.",
+          searchPlaceholder: 'Search rooms...',
         },
       },
       {

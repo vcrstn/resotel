@@ -1,8 +1,7 @@
 <template>
   <div>
-    <!-- Toolbar: Status Filter Pills, Search & Add Room Type Button -->
-    <div class="d-flex flex-column flex-md-row align-stretch align-md-center justify-space-between ga-3 mb-4">
-      <!-- Status Filter Pills -->
+    <!-- Compact Single Toolbar: Status Filter Pills + Info Tooltip + Search -->
+    <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center justify-space-between ga-3 mb-4">
       <div class="d-flex flex-wrap align-center ga-1">
         <v-btn
           v-for="st in statusFilterOptions"
@@ -18,50 +17,48 @@
             ({{ getStatusCount(st) }})
           </span>
         </v-btn>
+
+        <!-- Subtle Policy Tooltip Icon replacing large banner -->
+        <v-tooltip location="top" max-width="340">
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              icon
+              variant="text"
+              size="small"
+              color="medium-emphasis"
+              class="ml-1"
+              aria-label="Room Type Booking Policy"
+            >
+              <v-icon icon="mdi-information-outline" size="18" />
+            </v-btn>
+          </template>
+          <span>
+            Guests reserve a room type rather than a specific room number. Only active room types can be used for new reservations.
+          </span>
+        </v-tooltip>
       </div>
 
-      <!-- Search + Add CTA -->
-      <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center ga-2">
+      <!-- Compact Search Input -->
+      <div style="min-width: 240px; max-width: 320px" class="w-100">
         <v-text-field
           v-model="searchQuery"
-          placeholder="Search room type, bed, or description..."
+          placeholder="Search room types..."
           prepend-inner-icon="mdi-magnify"
           density="compact"
           variant="outlined"
           hide-details
           clearable
-          style="min-width: 265px"
           @update:model-value="currentPage = 1"
         />
-
-        <v-btn
-          prepend-icon="mdi-plus"
-          class="btn-gold px-4"
-          height="40"
-          @click="openAddDialog"
-        >
-          Add Room Type
-        </v-btn>
       </div>
     </div>
 
-    <!-- Business Rule Banner -->
-    <v-alert
-      variant="tonal"
-      color="secondary"
-      density="compact"
-      icon="mdi-information-outline"
-      class="mb-4 text-caption"
-    >
-      <strong>Booking Category Policy:</strong> Guests reserve a <em>Room Type</em> rather than a specific room number. Only <strong>Active</strong> room types are available for new reservations and new physical room assignments.
-    </v-alert>
-
-    <!-- Room Types Table -->
+    <!-- Minimalist Room Types Table: Room Type | Base Price / Night | Max Occupancy | Bed Type | Status | Actions -->
     <v-table class="resotel-table">
       <thead>
         <tr>
-          <th>Room Type Name</th>
-          <th>Description</th>
+          <th>Room Type</th>
           <th>Base Price / Night</th>
           <th>Max Occupancy</th>
           <th>Bed Type</th>
@@ -76,70 +73,87 @@
             :key="rt.id"
             class="table-hover-row"
           >
-            <td>
-              <div class="font-weight-bold">{{ rt.name }}</div>
-              <div class="text-caption text-medium-emphasis">
-                {{ rt.id }} • {{ getPhysicalRoomCountByType(rt.id) }} linked room(s)
-              </div>
+            <td class="font-weight-semibold">
+              {{ rt.name }}
             </td>
-            <td style="max-width: 310px">
-              <div class="text-body-2 text-truncate" :title="rt.description">
-                {{ rt.description }}
-              </div>
-            </td>
-            <td class="font-weight-bold text-no-wrap">
+
+            <td class="font-weight-semibold text-no-wrap">
               {{ formatCurrency(rt.base_price) }}
-              <span class="text-caption text-medium-emphasis font-weight-regular">/ night</span>
             </td>
-            <td class="text-no-wrap">
-              <v-icon icon="mdi-account-multiple-outline" size="16" class="mr-1 text-medium-emphasis" />
+
+            <td class="text-no-wrap text-medium-emphasis">
               {{ rt.max_occupancy }} {{ rt.max_occupancy === 1 ? 'Guest' : 'Guests' }}
             </td>
-            <td class="text-no-wrap">
-              <v-icon icon="mdi-bed-king-outline" size="16" class="mr-1 text-medium-emphasis" />
+
+            <td class="text-no-wrap text-medium-emphasis">
               {{ rt.bed_type }}
             </td>
+
             <td>
               <StatusChip :status="rt.status" />
             </td>
+
             <td class="text-right text-no-wrap">
               <v-btn
                 size="small"
-                variant="tonal"
+                variant="text"
                 color="primary"
-                class="text-none font-weight-semibold mr-1"
-                prepend-icon="mdi-eye-outline"
+                class="text-none font-weight-semibold"
                 @click="openViewDialog(rt)"
               >
                 View
               </v-btn>
+
               <v-btn
                 size="small"
-                variant="tonal"
+                variant="text"
                 color="secondary"
-                class="text-none font-weight-semibold mr-1"
-                prepend-icon="mdi-pencil-outline"
+                class="text-none font-weight-semibold"
                 @click="openEditDialog(rt)"
               >
                 Edit
               </v-btn>
-              <v-btn
-                size="small"
-                variant="text"
-                :color="rt.status === 'Active' ? 'error' : 'success'"
-                class="text-none font-weight-semibold"
-                :prepend-icon="rt.status === 'Active' ? 'mdi-cancel' : 'mdi-check-circle-outline'"
-                @click="promptToggleStatus(rt)"
-              >
-                {{ rt.status === 'Active' ? 'Deactivate' : 'Activate' }}
-              </v-btn>
+
+              <v-menu location="bottom end">
+                <template #activator="{ props }">
+                  <v-btn
+                    v-bind="props"
+                    icon="mdi-dots-vertical"
+                    variant="text"
+                    size="small"
+                    color="medium-emphasis"
+                    aria-label="More actions"
+                  />
+                </template>
+                <v-card min-width="170" class="resotel-card pa-1">
+                  <v-list density="compact">
+                    <v-list-item
+                      prepend-icon="mdi-eye-outline"
+                      title="View Details"
+                      @click="openViewDialog(rt)"
+                    />
+                    <v-list-item
+                      prepend-icon="mdi-pencil-outline"
+                      title="Edit Room Type"
+                      @click="openEditDialog(rt)"
+                    />
+                    <v-divider class="my-1" />
+                    <v-list-item
+                      :prepend-icon="rt.status === 'Active' ? 'mdi-cancel' : 'mdi-check-circle-outline'"
+                      :title="rt.status === 'Active' ? 'Deactivate' : 'Activate'"
+                      :base-color="rt.status === 'Active' ? 'error' : 'success'"
+                      @click="promptToggleStatus(rt)"
+                    />
+                  </v-list>
+                </v-card>
+              </v-menu>
             </td>
           </tr>
         </template>
         <tr v-else>
-          <td colspan="7" class="text-center py-8 text-medium-emphasis">
-            <v-icon icon="mdi-bed-empty" size="28" class="mb-2 d-block mx-auto" />
-            No room types match your current search or status filter.
+          <td colspan="6" class="text-center py-8 text-medium-emphasis">
+            <v-icon icon="mdi-bed-empty" size="26" class="mb-2 d-block mx-auto" />
+            No room types match your search or filter.
             <div class="mt-2">
               <v-btn
                 size="small"
@@ -156,15 +170,12 @@
       </tbody>
     </v-table>
 
-    <!-- Pagination Footer -->
+    <!-- Compact Pagination Footer -->
     <v-divider class="mt-2 mb-3" />
     <div class="d-flex flex-column flex-sm-row align-center justify-space-between ga-3">
       <div class="text-caption text-medium-emphasis">
-        Showing
-        <span class="font-weight-semibold">{{ paginationRangeText }}</span>
-        of
+        Showing <span class="font-weight-semibold">{{ paginationRangeText }}</span> of
         <span class="font-weight-semibold">{{ filteredRoomTypes.length }}</span>
-        sample room types
       </div>
 
       <div class="d-flex align-center ga-3">
@@ -176,7 +187,7 @@
             density="compact"
             variant="outlined"
             hide-details
-            style="width: 74px"
+            style="width: 72px"
             @update:model-value="currentPage = 1"
           />
         </div>
@@ -193,17 +204,12 @@
     </div>
 
     <!-- Add / Edit Room Type Dialog -->
-    <v-dialog v-model="formDialog" max-width="580" persistent>
+    <v-dialog v-model="formDialog" max-width="540" persistent>
       <v-card class="resotel-card pa-5">
         <div class="d-flex align-center justify-space-between mb-3">
-          <div>
-            <span class="dummy-badge mb-1">
-              {{ isEditMode ? 'Edit Sample Category' : 'New Sample Category' }}
-            </span>
-            <h3 class="text-h6 font-weight-bold">
-              {{ isEditMode ? 'Edit Room Type' : 'Add Room Type' }}
-            </h3>
-          </div>
+          <h3 class="text-h6 font-weight-bold">
+            {{ isEditMode ? 'Edit Room Type' : 'Add Room Type' }}
+          </h3>
           <v-btn icon="mdi-close" variant="text" size="small" @click="closeFormDialog" />
         </div>
 
@@ -235,7 +241,7 @@
 
             <v-col cols="12" sm="6">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Base Price per Night (₱) *
+                Base Price / Night (₱) *
               </label>
               <v-text-field
                 v-model.number="formData.base_price"
@@ -250,7 +256,7 @@
 
             <v-col cols="12" sm="6">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Maximum Occupancy (Guests) *
+                Max Occupancy (Guests) *
               </label>
               <v-text-field
                 v-model.number="formData.max_occupancy"
@@ -264,7 +270,7 @@
 
             <v-col cols="12">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Bed Type Configuration *
+                Bed Type *
               </label>
               <v-select
                 v-model="formData.bed_type"
@@ -284,21 +290,11 @@
                 density="comfortable"
                 rows="3"
                 hide-details="auto"
-                placeholder="Describe room layout, signature amenities, and views..."
+                placeholder="Describe room layout, amenities, and views..."
                 :rules="rules.description"
               />
             </v-col>
           </v-row>
-
-          <v-alert
-            v-if="isEditMode && originalStatus === 'Active' && formData.status === 'Inactive'"
-            type="warning"
-            variant="tonal"
-            density="compact"
-            class="mt-3 text-caption"
-          >
-            Setting this Room Type to <strong>Inactive</strong> will require confirmation and will hide it from new reservation offerings and new physical room creation.
-          </v-alert>
 
           <v-divider class="my-4" />
 
@@ -307,19 +303,19 @@
               Cancel
             </v-btn>
             <v-btn type="submit" class="btn-gold px-5">
-              {{ isEditMode ? 'Save Changes' : 'Create Room Type' }}
+              {{ isEditMode ? 'Save Changes' : 'Add Room Type' }}
             </v-btn>
           </div>
         </v-form>
       </v-card>
     </v-dialog>
 
-    <!-- View Room Type Details Dialog -->
-    <v-dialog v-model="viewDialog" max-width="500">
+    <!-- View Room Type Details Dialog (Includes ID, Description & Linked Physical Rooms count) -->
+    <v-dialog v-model="viewDialog" max-width="480">
       <v-card v-if="viewingRoomType" class="resotel-card pa-5">
         <div class="d-flex align-center justify-space-between mb-3">
           <div>
-            <span class="dummy-badge mb-1">Room Category Details (Sample)</span>
+            <div class="text-caption text-medium-emphasis">{{ viewingRoomType.id }}</div>
             <h3 class="text-h6 font-weight-bold">{{ viewingRoomType.name }}</h3>
           </div>
           <v-btn icon="mdi-close" variant="text" size="small" @click="viewDialog = false" />
@@ -329,21 +325,17 @@
 
         <div class="d-flex flex-column ga-3 text-body-2">
           <div class="d-flex justify-space-between align-center">
-            <span class="text-medium-emphasis">Category ID</span>
-            <span class="font-weight-semibold">{{ viewingRoomType.id }}</span>
-          </div>
-          <div class="d-flex justify-space-between align-center">
             <span class="text-medium-emphasis">Status</span>
             <StatusChip :status="viewingRoomType.status" />
           </div>
           <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Base Price per Night</span>
-            <span class="text-subtitle-2 font-weight-bold">
-              {{ formatCurrency(viewingRoomType.base_price) }} / night
+            <span class="text-medium-emphasis">Base Price / Night</span>
+            <span class="font-weight-bold">
+              {{ formatCurrency(viewingRoomType.base_price) }}
             </span>
           </div>
           <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Maximum Occupancy</span>
+            <span class="text-medium-emphasis">Max Occupancy</span>
             <span class="font-weight-semibold">
               {{ viewingRoomType.max_occupancy }} {{ viewingRoomType.max_occupancy === 1 ? 'Guest' : 'Guests' }}
             </span>
@@ -377,53 +369,35 @@
             prepend-icon="mdi-pencil-outline"
             @click="switchFromViewToEdit(viewingRoomType)"
           >
-            Edit Category
+            Edit
           </v-btn>
         </div>
       </v-card>
     </v-dialog>
 
     <!-- Deactivation Confirmation Dialog -->
-    <v-dialog v-model="confirmDeactivateDialog" max-width="460" persistent>
+    <v-dialog v-model="confirmDeactivateDialog" max-width="440" persistent>
       <v-card v-if="pendingDeactivationTarget" class="resotel-card pa-5">
         <div class="d-flex align-center ga-3 mb-3">
-          <v-avatar color="error" variant="tonal" size="44">
-            <v-icon icon="mdi-alert-outline" size="24" />
+          <v-avatar color="error" variant="tonal" size="40">
+            <v-icon icon="mdi-alert-outline" size="22" />
           </v-avatar>
           <div>
             <h3 class="text-subtitle-1 font-weight-bold">
-              Confirm Room Type Deactivation
+              Deactivate Room Type?
             </h3>
             <span class="text-caption text-medium-emphasis">
-              {{ pendingDeactivationTarget.name }} ({{ pendingDeactivationTarget.id }})
+              {{ pendingDeactivationTarget.name }}
             </span>
           </div>
         </div>
 
-        <p class="text-body-2 text-medium-emphasis mb-3">
-          Are you sure you want to set <strong>{{ pendingDeactivationTarget.name }}</strong> to
-          <strong>Inactive</strong>?
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          Inactive room types cannot be used for new reservations or assigned when creating new physical rooms.
         </p>
 
-        <v-alert
-          type="warning"
-          variant="tonal"
-          density="compact"
-          class="text-caption mb-4"
-        >
-          Inactive room types cannot be offered for new reservations and cannot be selected when creating new physical rooms.
-          <div class="mt-1">
-            Currently linked physical rooms:
-            <strong>{{ getPhysicalRoomCountByType(pendingDeactivationTarget.id) }}</strong>
-          </div>
-        </v-alert>
-
         <div class="d-flex justify-end ga-2">
-          <v-btn
-            variant="text"
-            class="text-none"
-            @click="cancelDeactivation"
-          >
+          <v-btn variant="text" class="text-none" @click="cancelDeactivation">
             Cancel
           </v-btn>
           <v-btn
@@ -432,7 +406,7 @@
             class="text-none font-weight-semibold px-4"
             @click="confirmDeactivation"
           >
-            Deactivate Room Type
+            Deactivate
           </v-btn>
         </div>
       </v-card>
@@ -602,7 +576,6 @@ async function handleSaveRoomType() {
   const { valid } = await formRef.value.validate()
   if (!valid) return
 
-  // If deactivating an active room type (or creating an inactive one), require confirmation
   if (
     formData.value.status === 'Inactive' &&
     (!isEditMode.value || originalStatus.value === 'Active')
@@ -625,7 +598,7 @@ function commitFormSave() {
     emit('notify', `Room type "${formData.value.name}" updated.`)
   } else {
     const created = addRoomType({ ...formData.value })
-    emit('notify', `Room type "${created.name}" (${created.id}) created.`)
+    emit('notify', `Room type "${created.name}" created.`)
   }
   formDialog.value = false
 }

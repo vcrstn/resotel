@@ -1,7 +1,8 @@
 <template>
   <div>
-    <!-- Status Filter Pills Row -->
-    <div class="d-flex flex-column flex-lg-row align-stretch align-lg-center justify-space-between ga-3 mb-3">
+    <!-- Compact Toolbar: Status Filter Pills + Search & Filters -->
+    <div class="d-flex flex-column flex-xl-row align-stretch align-xl-center justify-space-between ga-3 mb-4">
+      <!-- Status Filter Pills -->
       <div class="d-flex flex-wrap align-center ga-1">
         <v-btn
           v-for="st in statusFilterOptions"
@@ -19,87 +20,56 @@
         </v-btn>
       </div>
 
-      <div class="d-flex justify-end">
-        <v-btn
-          prepend-icon="mdi-plus"
-          class="btn-gold px-4"
-          height="40"
-          @click="openAddDialog"
-        >
-          Add Room
-        </v-btn>
-      </div>
-    </div>
-
-    <!-- Search & Multi-Filter Row: Room Number Search, Room Type Filter, Floor Filter -->
-    <v-row dense class="mb-4">
-      <v-col cols="12" sm="4" md="4">
-        <v-text-field
-          v-model="searchQuery"
-          placeholder="Search by room number (e.g., 304)..."
-          prepend-inner-icon="mdi-magnify"
-          density="compact"
-          variant="outlined"
-          hide-details
-          clearable
-          @update:model-value="currentPage = 1"
-        />
-      </v-col>
-
-      <v-col cols="12" sm="4" md="4">
+      <!-- Compact Filters: Room Type, Floor & Search -->
+      <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center ga-2">
         <v-select
           v-model="selectedRoomTypeId"
           :items="roomTypeFilterItems"
           item-title="title"
           item-value="value"
-          prepend-inner-icon="mdi-bed-outline"
           density="compact"
           variant="outlined"
           hide-details
+          style="min-width: 175px"
           @update:model-value="currentPage = 1"
         />
-      </v-col>
 
-      <v-col cols="12" sm="4" md="4">
-        <div class="d-flex align-center ga-2">
-          <v-select
-            v-model="selectedFloor"
-            :items="floorFilterItems"
-            prepend-inner-icon="mdi-layers-outline"
-            density="compact"
-            variant="outlined"
-            hide-details
-            class="flex-grow-1"
-            @update:model-value="currentPage = 1"
-          />
+        <v-select
+          v-model="selectedFloor"
+          :items="floorFilterItems"
+          density="compact"
+          variant="outlined"
+          hide-details
+          style="min-width: 140px"
+          @update:model-value="currentPage = 1"
+        />
 
-          <v-btn
-            v-if="hasActiveFilters"
-            variant="tonal"
-            color="secondary"
-            size="small"
-            height="40"
-            class="text-none font-weight-semibold px-3"
-            @click="resetFilters"
-          >
-            Reset
-          </v-btn>
-        </div>
-      </v-col>
-    </v-row>
+        <v-text-field
+          v-model="searchQuery"
+          placeholder="Search room #..."
+          prepend-inner-icon="mdi-magnify"
+          density="compact"
+          variant="outlined"
+          hide-details
+          clearable
+          style="min-width: 190px"
+          @update:model-value="currentPage = 1"
+        />
 
-    <!-- Operational Status Business Rule Banner -->
-    <v-alert
-      variant="tonal"
-      color="info"
-      density="compact"
-      icon="mdi-Information-outline"
-      class="mb-4 text-caption"
-    >
-      <strong>Operational Condition Note:</strong> Physical room status reflects current front-desk / housekeeping condition (<em>Available</em>, <em>Occupied</em>, <em>Cleaning</em>, <em>Maintenance</em>, <em>Inactive</em>). Front-desk staff assign physical rooms at check-in; future date availability is determined by reservation overlap per room category.
-    </v-alert>
+        <v-btn
+          v-if="hasActiveFilters"
+          variant="text"
+          color="secondary"
+          size="small"
+          class="text-none font-weight-semibold"
+          @click="resetFilters"
+        >
+          Reset
+        </v-btn>
+      </div>
+    </div>
 
-    <!-- Physical Rooms Table -->
+    <!-- Minimalist Physical Rooms Table: Room Number | Room Type | Floor | Status | Actions -->
     <v-table class="resotel-table">
       <thead>
         <tr>
@@ -107,7 +77,6 @@
           <th>Room Type</th>
           <th>Floor</th>
           <th>Status</th>
-          <th>Description</th>
           <th class="text-right">Actions</th>
         </tr>
       </thead>
@@ -118,54 +87,34 @@
             :key="room.id"
             class="table-hover-row"
           >
-            <td>
-              <div class="d-flex align-center ga-2">
-                <v-avatar size="34" color="primary" variant="tonal" class="font-weight-bold text-body-2">
-                  {{ room.room_number }}
-                </v-avatar>
-                <div>
-                  <div class="font-weight-bold">Room {{ room.room_number }}</div>
-                  <div class="text-caption text-medium-emphasis">{{ room.id }}</div>
-                </div>
-              </div>
+            <td class="font-weight-bold text-no-wrap">
+              Room {{ room.room_number }}
             </td>
 
             <td>
-              <div class="font-weight-semibold">{{ room.roomTypeName }}</div>
-              <div class="text-caption text-medium-emphasis">
-                {{ formatCurrency(room.basePrice) }} / night
-                <span
-                  v-if="room.roomTypeStatus === 'Inactive'"
-                  class="text-error font-weight-semibold ml-1"
-                >
-                  (Inactive Type)
-                </span>
-              </div>
+              <span class="font-weight-medium">{{ room.roomTypeName }}</span>
+              <span
+                v-if="room.roomTypeStatus === 'Inactive'"
+                class="text-caption text-error font-weight-semibold ml-1"
+              >
+                (Inactive)
+              </span>
             </td>
 
-            <td class="text-no-wrap">
-              <v-chip size="x-small" variant="outlined" class="font-weight-medium">
-                {{ room.floor }}
-              </v-chip>
+            <td class="text-no-wrap text-medium-emphasis">
+              {{ room.floor }}
             </td>
 
             <td>
               <StatusChip :status="room.status" />
             </td>
 
-            <td style="max-width: 300px">
-              <div class="text-body-2 text-truncate" :title="room.description">
-                {{ room.description || '—' }}
-              </div>
-            </td>
-
             <td class="text-right text-no-wrap">
               <v-btn
                 size="small"
-                variant="tonal"
+                variant="text"
                 color="primary"
-                class="text-none font-weight-semibold mr-1"
-                prepend-icon="mdi-eye-outline"
+                class="text-none font-weight-semibold"
                 @click="openViewDialog(room)"
               >
                 View
@@ -173,31 +122,29 @@
 
               <v-btn
                 size="small"
-                variant="tonal"
+                variant="text"
                 color="secondary"
-                class="text-none font-weight-semibold mr-1"
-                prepend-icon="mdi-pencil-outline"
+                class="text-none font-weight-semibold"
                 @click="openEditDialog(room)"
               >
                 Edit
               </v-btn>
 
-              <!-- Quick Status Change Menu with Confirmation for Important Transitions -->
+              <!-- Compact Overflow Menu for Quick Status Change -->
               <v-menu location="bottom end">
                 <template #activator="{ props }">
                   <v-btn
                     v-bind="props"
-                    size="small"
+                    icon="mdi-dots-vertical"
                     variant="text"
-                    class="text-none font-weight-semibold"
-                    append-icon="mdi-chevron-down"
-                  >
-                    Status
-                  </v-btn>
+                    size="small"
+                    color="medium-emphasis"
+                    aria-label="Room actions"
+                  />
                 </template>
-                <v-card min-width="195" class="resotel-card pa-1">
-                  <div class="text-caption font-weight-bold px-3 py-1 text-medium-emphasis">
-                    Set Operational Status
+                <v-card min-width="185" class="resotel-card pa-1">
+                  <div class="text-caption font-weight-semibold px-3 py-1 text-medium-emphasis">
+                    Change Status
                   </div>
                   <v-divider class="mb-1" />
                   <v-list density="compact">
@@ -225,9 +172,9 @@
         </template>
 
         <tr v-else>
-          <td colspan="6" class="text-center py-8 text-medium-emphasis">
-            <v-icon icon="mdi-door-closed-lock" size="28" class="mb-2 d-block mx-auto" />
-            No physical rooms match your current search or filter selection.
+          <td colspan="5" class="text-center py-8 text-medium-emphasis">
+            <v-icon icon="mdi-door-closed-lock" size="26" class="mb-2 d-block mx-auto" />
+            No physical rooms match your search or filters.
             <div class="mt-2">
               <v-btn
                 size="small"
@@ -236,7 +183,7 @@
                 class="text-none"
                 @click="resetFilters"
               >
-                Reset All Filters
+                Reset Filters
               </v-btn>
             </div>
           </td>
@@ -244,15 +191,12 @@
       </tbody>
     </v-table>
 
-    <!-- Pagination Footer -->
+    <!-- Compact Pagination Footer -->
     <v-divider class="mt-2 mb-3" />
     <div class="d-flex flex-column flex-sm-row align-center justify-space-between ga-3">
       <div class="text-caption text-medium-emphasis">
-        Showing
-        <span class="font-weight-semibold">{{ paginationRangeText }}</span>
-        of
+        Showing <span class="font-weight-semibold">{{ paginationRangeText }}</span> of
         <span class="font-weight-semibold">{{ filteredRooms.length }}</span>
-        sample physical rooms
       </div>
 
       <div class="d-flex align-center ga-3">
@@ -264,7 +208,7 @@
             density="compact"
             variant="outlined"
             hide-details
-            style="width: 74px"
+            style="width: 72px"
             @update:model-value="currentPage = 1"
           />
         </div>
@@ -281,17 +225,12 @@
     </div>
 
     <!-- Add / Edit Physical Room Dialog -->
-    <v-dialog v-model="formDialog" max-width="560" persistent>
+    <v-dialog v-model="formDialog" max-width="540" persistent>
       <v-card class="resotel-card pa-5">
         <div class="d-flex align-center justify-space-between mb-3">
-          <div>
-            <span class="dummy-badge mb-1">
-              {{ isEditMode ? 'Edit Sample Physical Room' : 'New Sample Physical Room' }}
-            </span>
-            <h3 class="text-h6 font-weight-bold">
-              {{ isEditMode ? `Edit Room ${originalRoomNumber}` : 'Add Physical Room' }}
-            </h3>
-          </div>
+          <h3 class="text-h6 font-weight-bold">
+            {{ isEditMode ? `Edit Room ${originalRoomNumber}` : 'Add Physical Room' }}
+          </h3>
           <v-btn icon="mdi-close" variant="text" size="small" @click="closeFormDialog" />
         </div>
 
@@ -301,12 +240,11 @@
           <v-row dense>
             <v-col cols="12" sm="6">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Room Number (Unique) *
+                Room Number *
               </label>
               <v-text-field
                 v-model="formData.room_number"
                 placeholder="e.g., 305 or 502A"
-                prepend-inner-icon="mdi-pound"
                 :rules="rules.roomNumber"
               />
             </v-col>
@@ -325,21 +263,21 @@
 
             <v-col cols="12" sm="7">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Room Type {{ !isEditMode ? '(Active Categories Only)' : '' }} *
+                Room Type *
               </label>
               <v-select
                 v-model="formData.room_type_id"
                 :items="selectableRoomTypesForForm"
                 item-title="displayLabel"
                 item-value="id"
-                placeholder="Select room category"
+                placeholder="Select room type"
                 :rules="rules.roomType"
               />
             </v-col>
 
             <v-col cols="12" sm="5">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Operational Status *
+                Status *
               </label>
               <v-select
                 v-model="formData.status"
@@ -350,7 +288,7 @@
 
             <v-col cols="12">
               <label class="text-caption font-weight-semibold d-block mb-1">
-                Operational Description / Notes *
+                Description *
               </label>
               <v-textarea
                 v-model="formData.description"
@@ -358,21 +296,11 @@
                 density="comfortable"
                 rows="3"
                 hide-details="auto"
-                placeholder="Location wing, view orientation, accessibility notes, or maintenance remarks..."
+                placeholder="Location wing, view orientation, or notes..."
                 :rules="rules.description"
               />
             </v-col>
           </v-row>
-
-          <v-alert
-            v-if="requiresStatusConfirmation(originalStatus, formData.status)"
-            type="warning"
-            variant="tonal"
-            density="compact"
-            class="mt-3 text-caption"
-          >
-            Changing room status to <strong>{{ formData.status }}</strong> affects operational readiness and will ask for confirmation before saving.
-          </v-alert>
 
           <v-divider class="my-4" />
 
@@ -381,19 +309,19 @@
               Cancel
             </v-btn>
             <v-btn type="submit" class="btn-gold px-5">
-              {{ isEditMode ? 'Save Room Changes' : 'Create Physical Room' }}
+              {{ isEditMode ? 'Save Changes' : 'Add Physical Room' }}
             </v-btn>
           </div>
         </v-form>
       </v-card>
     </v-dialog>
 
-    <!-- View Physical Room Details Dialog -->
-    <v-dialog v-model="viewDialog" max-width="500">
+    <!-- View Physical Room Details Dialog (Includes ID, Base Rate & Description) -->
+    <v-dialog v-model="viewDialog" max-width="480">
       <v-card v-if="viewingRoom" class="resotel-card pa-5">
         <div class="d-flex align-center justify-space-between mb-3">
           <div>
-            <span class="dummy-badge mb-1">Physical Room Record (Sample)</span>
+            <div class="text-caption text-medium-emphasis">{{ viewingRoom.id }}</div>
             <h3 class="text-h6 font-weight-bold">Room {{ viewingRoom.room_number }}</h3>
           </div>
           <v-btn icon="mdi-close" variant="text" size="small" @click="viewDialog = false" />
@@ -403,27 +331,23 @@
 
         <div class="d-flex flex-column ga-3 text-body-2">
           <div class="d-flex justify-space-between align-center">
-            <span class="text-medium-emphasis">Internal Room ID</span>
-            <span class="font-weight-semibold">{{ viewingRoom.id }}</span>
-          </div>
-          <div class="d-flex justify-space-between align-center">
-            <span class="text-medium-emphasis">Operational Status</span>
+            <span class="text-medium-emphasis">Status</span>
             <StatusChip :status="viewingRoom.status" />
           </div>
           <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Room Category</span>
+            <span class="text-medium-emphasis">Room Type</span>
             <span class="font-weight-semibold">{{ viewingRoom.roomTypeName }}</span>
           </div>
           <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Category Base Rate</span>
-            <span class="font-weight-bold">{{ formatCurrency(viewingRoom.basePrice) }} / night</span>
+            <span class="text-medium-emphasis">Base Price / Night</span>
+            <span class="font-weight-bold">{{ formatCurrency(viewingRoom.basePrice) }}</span>
           </div>
           <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Floor Level</span>
+            <span class="text-medium-emphasis">Floor</span>
             <span class="font-weight-semibold">{{ viewingRoom.floor }}</span>
           </div>
           <div>
-            <div class="text-medium-emphasis mb-1">Description &amp; Notes</div>
+            <div class="text-medium-emphasis mb-1">Description</div>
             <div class="pa-3 rounded-lg bg-surface-variant text-body-2">
               {{ viewingRoom.description || 'No description provided.' }}
             </div>
@@ -441,26 +365,26 @@
             prepend-icon="mdi-pencil-outline"
             @click="switchFromViewToEdit(viewingRoom)"
           >
-            Edit Room
+            Edit
           </v-btn>
         </div>
       </v-card>
     </v-dialog>
 
     <!-- Important Status Change Confirmation Dialog -->
-    <v-dialog v-model="confirmStatusDialog" max-width="460" persistent>
+    <v-dialog v-model="confirmStatusDialog" max-width="440" persistent>
       <v-card v-if="pendingStatusChange" class="resotel-card pa-5">
         <div class="d-flex align-center ga-3 mb-3">
           <v-avatar
             :color="pendingStatusChange.nextStatus === 'Inactive' ? 'error' : 'warning'"
             variant="tonal"
-            size="44"
+            size="40"
           >
-            <v-icon icon="mdi-shield-alert-outline" size="24" />
+            <v-icon icon="mdi-shield-alert-outline" size="22" />
           </v-avatar>
           <div>
             <h3 class="text-subtitle-1 font-weight-bold">
-              Confirm Room Status Change
+              Confirm Status Change
             </h3>
             <span class="text-caption text-medium-emphasis">
               Room {{ pendingStatusChange.roomNumber }}
@@ -468,21 +392,11 @@
           </div>
         </div>
 
-        <p class="text-body-2 text-medium-emphasis mb-3">
-          Are you sure you want to change the status of
-          <strong>Room {{ pendingStatusChange.roomNumber }}</strong>
-          from <strong>{{ pendingStatusChange.previousStatus }}</strong> to
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          Change <strong>Room {{ pendingStatusChange.roomNumber }}</strong> from
+          <strong>{{ pendingStatusChange.previousStatus }}</strong> to
           <strong>{{ pendingStatusChange.nextStatus }}</strong>?
         </p>
-
-        <v-alert
-          :type="pendingStatusChange.nextStatus === 'Inactive' ? 'error' : 'warning'"
-          variant="tonal"
-          density="compact"
-          class="text-caption mb-4"
-        >
-          {{ getStatusChangeAdvisory(pendingStatusChange.nextStatus) }}
-        </v-alert>
 
         <div class="d-flex justify-end ga-2">
           <v-btn variant="text" class="text-none" @click="cancelPendingStatusChange">
@@ -494,7 +408,7 @@
             class="text-none font-weight-semibold px-4"
             @click="confirmPendingStatusChange"
           >
-            Confirm ({{ pendingStatusChange.nextStatus }})
+            Confirm
           </v-btn>
         </div>
       </v-card>
@@ -527,7 +441,7 @@ const {
 const statusFilterOptions = ['All', ...PHYSICAL_ROOM_STATUSES]
 const selectedStatus = ref('All')
 const selectedRoomTypeId = ref('All')
-const selectedFloor = ref('All')
+const selectedFloor = ref('All Floors')
 const searchQuery = ref('')
 const currentPage = ref(1)
 const itemsPerPage = ref(8)
@@ -535,7 +449,7 @@ const itemsPerPage = ref(8)
 const roomTypeFilterItems = computed(() => [
   { title: 'All Room Types', value: 'All' },
   ...roomTypes.value.map((rt) => ({
-    title: `${rt.name}${rt.status === 'Inactive' ? ' (Inactive)' : ''}`,
+    title: rt.name,
     value: rt.id,
   })),
 ])
@@ -635,8 +549,6 @@ const formData = ref({
 /**
  * Business Rule:
  * - Only Active room types are available when creating new physical rooms.
- * - When editing an existing room whose current type was later deactivated,
- *   we still allow viewing it or switching to an Active room type.
  */
 const selectableRoomTypesForForm = computed(() => {
   const list = [...activeRoomTypes.value]
@@ -723,25 +635,11 @@ const pendingStatusChange = ref(null)
 function requiresStatusConfirmation(prevStatus, nextStatus) {
   if (!nextStatus) return false
   if (isEditMode.value && prevStatus === nextStatus) return false
-  // Confirm when placing a room into Maintenance, Inactive, or releasing from Occupied
   return (
     nextStatus === 'Maintenance' ||
     nextStatus === 'Inactive' ||
     (isEditMode.value && prevStatus === 'Occupied' && nextStatus !== 'Occupied')
   )
-}
-
-function getStatusChangeAdvisory(nextStatus) {
-  switch (nextStatus) {
-    case 'Maintenance':
-      return 'Placing a room Under Maintenance removes it from immediate front-desk check-in assignment and increments the Under Maintenance summary count.'
-    case 'Inactive':
-      return 'Marking a physical room as Inactive takes it out of operational service until reactivated.'
-    case 'Available':
-      return 'Confirming Available indicates housekeeping/inspection is complete and the room is operationally ready for check-in assignment.'
-    default:
-      return 'This action updates the operational condition of the physical room and refreshes the summary statistics.'
-  }
 }
 
 async function handleSaveRoom() {
@@ -770,7 +668,7 @@ function commitFormSave() {
     emit('notify', `Room ${formData.value.room_number} updated.`)
   } else {
     const created = addPhysicalRoom({ ...formData.value })
-    emit('notify', `Room ${created.room_number} added to ${created.floor}.`)
+    emit('notify', `Room ${created.room_number} added.`)
   }
   formDialog.value = false
 }
@@ -797,7 +695,7 @@ function handleQuickStatusChange(room, nextStatus) {
   }
 
   updatePhysicalRoom(room.id, { ...room, status: nextStatus })
-  emit('notify', `Room ${room.room_number} status changed to ${nextStatus}.`)
+  emit('notify', `Room ${room.room_number} marked ${nextStatus}.`)
 }
 
 function confirmPendingStatusChange() {
@@ -808,7 +706,7 @@ function confirmPendingStatusChange() {
   } else if (pendingStatusChange.value.source === 'quick') {
     const { room, nextStatus } = pendingStatusChange.value
     updatePhysicalRoom(room.id, { ...room, status: nextStatus })
-    emit('notify', `Room ${room.room_number} status updated to ${nextStatus}.`)
+    emit('notify', `Room ${room.room_number} marked ${nextStatus}.`)
   }
 
   confirmStatusDialog.value = false

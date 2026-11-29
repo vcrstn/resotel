@@ -1,33 +1,24 @@
 <template>
   <div>
-    <!-- Page Header -->
+    <!-- Simplified Page Header with Single Contextual Primary Action -->
     <PageHeader
-      title="Rooms Management"
-      subtitle="Manage room categories, physical rooms, pricing, and room status."
+      title="Rooms"
+      subtitle="Manage your hotel's room inventory."
+      :show-sample-badge="false"
     >
       <template #actions>
-        <v-btn
-          variant="outlined"
-          color="secondary"
-          prepend-icon="mdi-shape-plus-outline"
-          class="text-none font-weight-semibold"
-          height="40"
-          @click="triggerAddRoomType"
-        >
-          New Room Type
-        </v-btn>
         <v-btn
           prepend-icon="mdi-plus"
           class="btn-gold px-4"
           height="40"
-          @click="triggerAddPhysicalRoom"
+          @click="handlePrimaryAddAction"
         >
-          Add Physical Room
+          {{ activeTab === 'room-types' ? 'Add Room Type' : 'Add Physical Room' }}
         </v-btn>
       </template>
     </PageHeader>
 
-    <!-- Dynamic Summary Cards (Derived directly from current physicalRooms dummy records) -->
+    <!-- Minimalist Summary Cards (Dynamically derived from dummy room records) -->
     <v-row dense class="mb-4">
       <v-col
         v-for="card in roomsSummaryStats"
@@ -36,35 +27,27 @@
         sm="6"
         lg="3"
       >
-        <v-card class="resotel-card pa-4 h-100 d-flex flex-column justify-space-between">
-          <div class="d-flex align-center justify-space-between mb-3">
-            <div
-              class="summary-icon-box d-flex align-center justify-center rounded-lg"
-              :style="{
-                backgroundColor: isDark && card.darkIconBg ? card.darkIconBg : card.iconBg,
-              }"
-            >
-              <v-icon
-                :icon="card.icon"
-                :color="isDark && card.darkIconColor ? card.darkIconColor : card.iconColor"
-                size="22"
-              />
-            </div>
-            <span class="dummy-badge">Derived Sample</span>
-          </div>
-
+        <v-card class="resotel-card pa-4 h-100 d-flex align-center justify-space-between">
           <div>
             <div class="text-caption text-medium-emphasis font-weight-semibold text-uppercase mb-1">
               {{ card.title }}
             </div>
-            <div class="d-flex align-baseline justify-space-between flex-wrap ga-1">
-              <span class="text-h4 font-weight-bold" style="letter-spacing: -0.02em">
-                {{ card.value }}
-              </span>
-              <span class="text-caption text-medium-emphasis font-weight-medium">
-                {{ card.subtitle }}
-              </span>
+            <div class="text-h4 font-weight-bold" style="letter-spacing: -0.02em; line-height: 1.15">
+              {{ card.value }}
             </div>
+          </div>
+
+          <div
+            class="summary-icon-box d-flex align-center justify-center rounded-lg flex-shrink-0"
+            :style="{
+              backgroundColor: isDark && card.darkIconBg ? card.darkIconBg : card.iconBg,
+            }"
+          >
+            <v-icon
+              :icon="card.icon"
+              :color="isDark && card.darkIconColor ? card.darkIconColor : card.iconColor"
+              size="22"
+            />
           </div>
         </v-card>
       </v-col>
@@ -72,7 +55,7 @@
 
     <!-- Main Tabbed Workspace Card: 1. Room Types | 2. Physical Rooms -->
     <v-card class="resotel-card overflow-hidden">
-      <div class="rooms-tabs-header px-4 pt-3 d-flex flex-wrap align-center justify-space-between ga-2">
+      <div class="rooms-tabs-header px-4 pt-2">
         <v-tabs
           v-model="activeTab"
           color="secondary"
@@ -80,7 +63,6 @@
           class="rooms-tabs"
         >
           <v-tab value="room-types" class="text-none font-weight-bold">
-            <v-icon icon="mdi-tag-multiple-outline" size="18" class="mr-2" />
             Room Types
             <v-chip
               size="x-small"
@@ -93,7 +75,6 @@
           </v-tab>
 
           <v-tab value="physical-rooms" class="text-none font-weight-bold">
-            <v-icon icon="mdi-door-closed" size="18" class="mr-2" />
             Physical Rooms
             <v-chip
               size="x-small"
@@ -105,11 +86,6 @@
             </v-chip>
           </v-tab>
         </v-tabs>
-
-        <div class="text-caption text-medium-emphasis pb-2 d-none d-md-flex align-center ga-1">
-          <v-icon icon="mdi-database-check-outline" size="15" color="secondary" />
-          Interactive frontend state (updates summary cards in real time)
-        </div>
       </div>
 
       <v-divider />
@@ -140,7 +116,7 @@
       v-model="snackbar.show"
       color="primary"
       location="bottom end"
-      timeout="3200"
+      timeout="3000"
       rounded="lg"
     >
       <div class="d-flex align-center ga-2">
@@ -163,7 +139,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import RoomTypesManager from '@/components/rooms/RoomTypesManager.vue'
 import PhysicalRoomsManager from '@/components/rooms/PhysicalRoomsManager.vue'
@@ -187,16 +163,12 @@ function showFeedback(message) {
   snackbar.value.show = true
 }
 
-async function triggerAddRoomType() {
-  activeTab.value = 'room-types'
-  await nextTick()
-  roomTypesManagerRef.value?.openAddDialog()
-}
-
-async function triggerAddPhysicalRoom() {
-  activeTab.value = 'physical-rooms'
-  await nextTick()
-  physicalRoomsManagerRef.value?.openAddDialog()
+function handlePrimaryAddAction() {
+  if (activeTab.value === 'room-types') {
+    roomTypesManagerRef.value?.openAddDialog()
+  } else {
+    physicalRoomsManagerRef.value?.openAddDialog()
+  }
 }
 </script>
 
@@ -207,10 +179,10 @@ async function triggerAddPhysicalRoom() {
 }
 
 .rooms-tabs-header {
-  background-color: rgba(20, 43, 73, 0.02);
+  background-color: rgba(20, 43, 73, 0.015);
 }
 
 .v-theme--resotelDark .rooms-tabs-header {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: rgba(255, 255, 255, 0.015);
 }
 </style>

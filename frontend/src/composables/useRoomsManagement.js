@@ -75,51 +75,46 @@ export function useRoomsManagement() {
     const available = physicalRooms.value.filter((r) => r.status === 'Available').length
     const occupied = physicalRooms.value.filter((r) => r.status === 'Occupied').length
     const maintenance = physicalRooms.value.filter((r) => r.status === 'Maintenance').length
-    const cleaning = physicalRooms.value.filter((r) => r.status === 'Cleaning').length
 
     return [
       {
         id: 'summary-total-rooms',
         title: 'Total Rooms',
         value: String(total),
-        subtitle: `${activeRoomTypes.value.length} active categories`,
-        icon: 'mdi-office-building-marker-outline',
-        iconBg: 'rgba(20, 43, 73, 0.12)',
+        icon: 'mdi-door-closed',
+        iconBg: 'rgba(20, 43, 73, 0.1)',
         iconColor: '#142B49',
-        darkIconBg: 'rgba(213, 173, 82, 0.16)',
+        darkIconBg: 'rgba(213, 173, 82, 0.14)',
         darkIconColor: '#D5AD52',
       },
       {
         id: 'summary-available-rooms',
         title: 'Available Rooms',
         value: String(available),
-        subtitle: `${cleaning} currently in cleaning`,
         icon: 'mdi-bed-outline',
-        iconBg: 'rgba(46, 125, 50, 0.14)',
+        iconBg: 'rgba(46, 125, 50, 0.12)',
         iconColor: '#2E7D32',
-        darkIconBg: 'rgba(72, 187, 120, 0.16)',
+        darkIconBg: 'rgba(72, 187, 120, 0.15)',
         darkIconColor: '#48BB78',
       },
       {
         id: 'summary-occupied-rooms',
         title: 'Occupied Rooms',
         value: String(occupied),
-        subtitle: total > 0 ? `${Math.round((occupied / total) * 100)}% of sample rooms` : '0%',
         icon: 'mdi-account-key-outline',
-        iconBg: 'rgba(43, 108, 176, 0.14)',
+        iconBg: 'rgba(43, 108, 176, 0.12)',
         iconColor: '#2B6CB0',
-        darkIconBg: 'rgba(99, 179, 237, 0.16)',
+        darkIconBg: 'rgba(99, 179, 237, 0.15)',
         darkIconColor: '#63B3ED',
       },
       {
         id: 'summary-maintenance-rooms',
-        title: 'Under Maintenance',
+        title: 'Maintenance',
         value: String(maintenance),
-        subtitle: 'Operational hold / repair',
         icon: 'mdi-tools',
-        iconBg: 'rgba(217, 119, 6, 0.15)',
+        iconBg: 'rgba(217, 119, 6, 0.13)',
         iconColor: '#D97706',
-        darkIconBg: 'rgba(246, 173, 85, 0.16)',
+        darkIconBg: 'rgba(246, 173, 85, 0.15)',
         darkIconColor: '#F6AD55',
       },
     ]

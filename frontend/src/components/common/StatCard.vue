@@ -5,7 +5,7 @@
     class="resotel-card resotel-card--interactive stat-card pa-4 h-100 d-flex flex-column justify-space-between text-decoration-none"
   >
     <div class="d-flex align-center justify-space-between mb-3">
-      <span class="text-caption text-medium-emphasis font-weight-semibold text-uppercase">
+      <span class="text-caption text-medium-emphasis font-weight-medium text-uppercase">
         {{ item.title }}
       </span>
 

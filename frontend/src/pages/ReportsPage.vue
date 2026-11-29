@@ -34,13 +34,13 @@
     <v-row>
       <v-col cols="12" md="7">
         <v-card class="resotel-card pa-6 h-100">
-          <div class="text-subtitle-2 text-medium-emphasis mb-1">Revenue Overview (Sample Data)</div>
+          <div class="text-subtitle-2 text-medium-emphasis mb-1">Revenue Overview</div>
           <div class="d-flex align-baseline ga-3 mb-6">
             <span class="text-h4 font-weight-bold">₱245,800</span>
             <span class="text-caption font-weight-bold text-success">+15% vs last period</span>
           </div>
 
-          <!-- Sample Gold Bar Chart Preview -->
+          <!-- Gold Bar Chart Preview -->
           <div class="d-flex align-end justify-space-between ga-2 pt-4" style="height: 160px">
             <div
               v-for="(bar, idx) in sampleBars"
@@ -65,7 +65,7 @@
 
       <v-col cols="12" md="5">
         <v-card class="resotel-card pa-6 h-100 d-flex flex-column align-center justify-center text-center">
-          <div class="text-subtitle-1 font-weight-bold mb-4">Occupancy Rate (Sample)</div>
+          <div class="text-subtitle-1 font-weight-bold mb-4">Occupancy Rate</div>
           <v-progress-circular
             :model-value="78"
             :size="136"

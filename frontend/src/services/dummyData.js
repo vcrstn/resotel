@@ -70,7 +70,7 @@ export const reservationOverviewPeriods = {
   week: {
     key: 'week',
     label: 'This Week',
-    subtitle: 'Daily reservation activity vs previous week (Sample Data)',
+    subtitle: 'Daily reservation activity vs previous week',
     currentLegend: 'This Week',
     previousLegend: 'Last Week',
     yMax: 75,
@@ -82,7 +82,7 @@ export const reservationOverviewPeriods = {
   month: {
     key: 'month',
     label: 'This Month',
-    subtitle: 'Weekly reservation totals vs previous month (Sample Data)',
+    subtitle: 'Weekly reservation totals vs previous month',
     currentLegend: 'This Month',
     previousLegend: 'Last Month',
     yMax: 150,
@@ -94,7 +94,7 @@ export const reservationOverviewPeriods = {
   year: {
     key: 'year',
     label: 'This Year',
-    subtitle: 'Bi-monthly reservation volume vs previous year (Sample Data)',
+    subtitle: 'Bi-monthly reservation volume vs previous year',
     currentLegend: 'This Year',
     previousLegend: 'Last Year',
     yMax: 600,

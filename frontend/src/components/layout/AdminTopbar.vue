@@ -93,7 +93,6 @@
         <v-card width="330" class="resotel-card pa-2">
           <div class="d-flex align-center justify-space-between px-3 py-2">
             <span class="text-subtitle-2 font-weight-bold">Notifications</span>
-            <span class="dummy-badge">Sample Data</span>
           </div>
           <v-divider class="mb-1" />
           <v-list density="compact" lines="two">

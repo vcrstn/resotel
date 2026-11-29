@@ -5,16 +5,13 @@
          ==================================================================== -->
     <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between mb-4 ga-2">
       <div>
-        <div class="d-flex align-center ga-2 flex-wrap">
-          <h1 class="text-h5 font-weight-bold">{{ dynamicGreeting }}, Admin</h1>
-          <span class="dummy-badge">Sample Data</span>
-        </div>
+        <h1 class="page-title-display">{{ dynamicGreeting }}, Admin</h1>
         <p class="text-body-2 text-medium-emphasis mt-1 mb-0">
           Here's your hotel's overview for today.
         </p>
       </div>
 
-      <div class="text-caption text-medium-emphasis font-weight-medium">
+      <div class="text-caption text-medium-emphasis font-weight-medium tabular-nums">
         {{ formattedDate }}
       </div>
     </div>
@@ -248,7 +245,7 @@
               </svg>
 
               <div class="position-absolute text-center">
-                <div class="text-h5 font-weight-bold" style="line-height: 1.1">
+                <div class="text-h5 font-weight-bold tabular-nums" style="line-height: 1.1">
                   {{ roomAvailabilityStats.availablePercentage }}%
                 </div>
                 <div class="text-caption text-medium-emphasis" style="font-size: 0.7rem">
@@ -259,7 +256,7 @@
           </div>
 
           <!-- Compact Breakdown Legend with Counts & Percentages -->
-          <div class="d-flex flex-column ga-2">
+          <div class="d-flex flex-column ga-2 tabular-nums">
             <div
               v-for="row in roomAvailabilityStats.breakdown"
               :key="row.key"
@@ -439,7 +436,7 @@ import {
 const { isDark } = useAppTheme()
 
 // Dynamic Greeting & Subtle Current Date
-const dynamicGreeting = ref('Good afternoon')
+const dynamicGreeting = ref('Good afternoon!')
 const formattedDate = ref('')
 
 function updateHeaderDateAndGreeting() {

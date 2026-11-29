@@ -112,11 +112,14 @@ defineProps({
 
 <style scoped>
 .resotel-logo__title {
-  letter-spacing: 0.18em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.16em;
   line-height: 1.15;
 }
 
 .resotel-logo__tagline {
+  font-family: var(--font-sans);
   color: #D5AD52;
   letter-spacing: 0.08em;
   font-weight: 500;

@@ -4,7 +4,6 @@
     <PageHeader
       title="Rooms"
       subtitle="Manage your hotel's room inventory."
-      :show-sample-badge="false"
     >
       <template #actions>
         <v-btn
@@ -29,10 +28,10 @@
       >
         <v-card class="resotel-card pa-4 h-100 d-flex align-center justify-space-between">
           <div>
-            <div class="text-caption text-medium-emphasis font-weight-semibold text-uppercase mb-1">
+            <div class="text-caption text-medium-emphasis font-weight-medium text-uppercase mb-1">
               {{ card.title }}
             </div>
-            <div class="text-h4 font-weight-bold" style="letter-spacing: -0.02em; line-height: 1.15">
+            <div class="text-h4 font-weight-bold kpi-value" style="letter-spacing: -0.02em; line-height: 1.15">
               {{ card.value }}
             </div>
           </div>

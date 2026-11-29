@@ -65,8 +65,7 @@
             class="bg-surface d-flex flex-column justify-center pa-8 pa-md-12"
           >
             <div class="text-center mb-7">
-              <span class="dummy-badge mb-3">UI Preview Only — No Auth Yet</span>
-              <h1 class="text-h5 font-weight-bold mb-1">Welcome Back!</h1>
+              <h1 class="page-title-display mb-1">Welcome Back!</h1>
               <p class="text-body-2 text-medium-emphasis mb-0">
                 Sign in to your Resotel management account
               </p>

@@ -14,7 +14,7 @@
           </v-avatar>
           <h2 class="text-h6 font-weight-bold mb-1">Check In</h2>
           <p class="text-body-2 text-medium-emphasis mb-6">
-            Start a new guest stay and assign room keys. (Placeholder UI)
+            Start a new guest stay and assign room keys.
           </p>
           <v-btn
             class="btn-navy px-8"
@@ -33,7 +33,7 @@
           </v-avatar>
           <h2 class="text-h6 font-weight-bold mb-1">Check Out</h2>
           <p class="text-body-2 text-medium-emphasis mb-6">
-            End a guest stay, settle final folio charges, and release room. (Placeholder UI)
+            End a guest stay, settle final folio charges, and release room.
           </p>
           <v-btn
             class="btn-navy px-8"

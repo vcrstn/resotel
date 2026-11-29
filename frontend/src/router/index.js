@@ -63,7 +63,7 @@ const routes = [
         component: GuestsPage,
         meta: {
           title: 'Guests',
-          subtitle: 'Manage your hotel guests.',
+          subtitle: 'Manage guest profiles and information.',
           searchPlaceholder: 'Search guests...',
         },
       },

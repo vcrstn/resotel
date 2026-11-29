@@ -164,14 +164,35 @@ export function useReservationsManagement() {
   }
 
   function registerNewGuest(guestPayload) {
-    const nextIdx = guestsDirectory.value.length + 1
+    const highestNum = guestsDirectory.value.reduce((maxVal, item) => {
+      const match = String(item.id).match(/(\d+)$/)
+      const num = match ? Number(match[1]) : 0
+      return num > maxVal ? num : maxVal
+    }, 8)
+
+    const rawName = (guestPayload.name || '').trim()
+    const nameParts = rawName.split(/\s+/)
+    const firstName = guestPayload.firstName
+      ? guestPayload.firstName.trim()
+      : nameParts[0] || ''
+    const lastName = guestPayload.lastName
+      ? guestPayload.lastName.trim()
+      : nameParts.slice(1).join(' ') || ''
+    const middleName = (guestPayload.middleName || '').trim()
+    const fullName = [firstName, lastName].filter(Boolean).join(' ') || rawName
+
+    const nowIso = new Date().toISOString().slice(0, 10)
+
     const newGuest = {
-      id: `G-${String(nextIdx).padStart(3, '0')}`,
-      name: guestPayload.name.trim(),
-      email: guestPayload.email.trim(),
-      phone: guestPayload.phone.trim(),
-      totalStays: 1,
-      vipStatus: 'Regular',
+      id: `G-${String(highestNum + 1).padStart(3, '0')}`,
+      firstName,
+      middleName,
+      lastName,
+      name: fullName,
+      email: (guestPayload.email || '').trim(),
+      phone: (guestPayload.phone || '').trim(),
+      address: (guestPayload.address || '').trim(),
+      registeredAt: guestPayload.registeredAt || nowIso,
     }
     guestsDirectory.value.unshift(newGuest)
     return newGuest

@@ -1,5 +1,5 @@
 <template>
-  <v-layout class="fill-height">
+  <v-layout class="admin-shell">
     <!-- Collapsible Sidebar Navigation -->
     <AdminSidebar
       v-model:drawer="drawer"
@@ -14,11 +14,13 @@
       @toggle-sidebar="handleToggleSidebar"
     />
 
-    <!-- Main Content Container -->
-    <v-main class="bg-background">
-      <v-container fluid class="pa-5 pa-md-7" style="max-width: 1480px">
-        <router-view />
-      </v-container>
+    <!-- Main Content Container with Spotify-style hover scrollbar -->
+    <v-main class="bg-background admin-main">
+      <div class="admin-scroll-area spotify-scroll">
+        <v-container fluid class="pa-4 pa-md-6" style="max-width: 1480px">
+          <router-view />
+        </v-container>
+      </div>
     </v-main>
   </v-layout>
 </template>
@@ -55,3 +57,22 @@ function handleToggleSidebar() {
   }
 }
 </script>
+
+<style scoped>
+.admin-shell {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.admin-main {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-scroll-area {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+</style>

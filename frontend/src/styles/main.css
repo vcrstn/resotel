@@ -1,0 +1,85 @@
+:root {
+  --resotel-navy: #142B49;
+  --resotel-deep-navy: #111C2B;
+  --resotel-gold: #D5AD52;
+  --resotel-gold-hover: #C49B3E;
+  --resotel-offwhite: #F5F6F8;
+  --resotel-charcoal: #263445;
+}
+
+html,
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-serif-brand {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+/* Subtle luxury card border and elevation that adapts to light/dark themes */
+.resotel-card {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 2px 10px rgba(17, 28, 43, 0.04) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.v-theme--resotelDark .resotel-card {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* Gold primary action button styling */
+.btn-gold {
+  background-color: #D5AD52 !important;
+  color: #142B49 !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.2px !important;
+  text-transform: none !important;
+}
+
+.btn-gold:hover {
+  background-color: #C59D43 !important;
+}
+
+.btn-navy {
+  background-color: #142B49 !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.2px !important;
+  text-transform: none !important;
+}
+
+/* Clean table styling */
+.resotel-table th {
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+
+.resotel-table td {
+  font-size: 0.875rem !important;
+  height: 54px !important;
+}
+
+/* Dummy data badge indicator */
+.dummy-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: rgba(213, 173, 82, 0.16);
+  color: #B38A2E;
+  border: 1px solid rgba(213, 173, 82, 0.35);
+}
+
+.v-theme--resotelDark .dummy-badge {
+  color: #E5C168;
+}

@@ -1,0 +1,125 @@
+<template>
+  <div
+    class="resotel-logo d-inline-flex"
+    :class="[
+      stacked ? 'flex-column align-center text-center' : 'align-center',
+      compact ? 'ga-0' : 'ga-3',
+    ]"
+  >
+    <!-- Architectural Hotel Crest SVG matching uploaded Resotel brand logo -->
+    <svg
+      :width="iconSize"
+      :height="iconSize"
+      viewBox="0 0 120 105"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      class="resotel-logo__svg flex-shrink-0"
+      aria-label="Resotel Logo"
+    >
+      <defs>
+        <linearGradient id="resotelGold" x1="10%" y1="0%" x2="90%" y2="100%">
+          <stop offset="0%" stop-color="#F5DC90" />
+          <stop offset="50%" stop-color="#D5AD52" />
+          <stop offset="100%" stop-color="#AC832A" />
+        </linearGradient>
+      </defs>
+
+      <!-- Left Building Wing -->
+      <path d="M22 78 V48 L40 36 V78 H33 V50 L28 54 V78 Z" fill="url(#resotelGold)" />
+
+      <!-- Center Main Tower -->
+      <path
+        d="M44 74 V24 L60 12 L76 24 V74 H68 V27 L60 21 L53 27 V74 Z"
+        fill="url(#resotelGold)"
+      />
+
+      <!-- Right Building Wing -->
+      <path d="M68 78 V32 L98 50 V82 H89 V53 L76 44 V78 Z" fill="url(#resotelGold)" />
+
+      <!-- Central Archway & 4-Pane Window -->
+      <path
+        d="M47 78 C47 67 73 67 73 78"
+        stroke="url(#resotelGold)"
+        stroke-width="4.5"
+        stroke-linecap="round"
+        fill="none"
+      />
+      <rect x="55" y="70" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
+      <rect x="61" y="70" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
+      <rect x="55" y="75.5" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
+      <rect x="61" y="75.5" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
+
+      <!-- Sweeping Golden Horizon Wave -->
+      <path
+        d="M10 89 Q54 71 110 89 Q56 79 10 89 Z"
+        fill="url(#resotelGold)"
+      />
+    </svg>
+
+    <div v-if="!compact" class="resotel-logo__text">
+      <div
+        class="resotel-logo__title font-weight-bold"
+        :style="{
+          color: lightText ? '#FFFFFF' : 'rgb(var(--v-theme-on-surface))',
+          fontSize: titleSize,
+        }"
+      >
+        RESOTEL
+      </div>
+      <div
+        v-if="showTagline"
+        class="resotel-logo__tagline"
+        :style="{ fontSize: taglineSize }"
+      >
+        Stay. Relax. Reconnect.
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+defineProps({
+  stacked: {
+    type: Boolean,
+    default: true,
+  },
+  compact: {
+    type: Boolean,
+    default: false,
+  },
+  showTagline: {
+    type: Boolean,
+    default: true,
+  },
+  lightText: {
+    type: Boolean,
+    default: true,
+  },
+  iconSize: {
+    type: [Number, String],
+    default: 56,
+  },
+  titleSize: {
+    type: String,
+    default: '1.25rem',
+  },
+  taglineSize: {
+    type: String,
+    default: '0.68rem',
+  },
+})
+</script>
+
+<style scoped>
+.resotel-logo__title {
+  letter-spacing: 0.18em;
+  line-height: 1.15;
+}
+
+.resotel-logo__tagline {
+  color: #D5AD52;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+  margin-top: 2px;
+}
+</style>

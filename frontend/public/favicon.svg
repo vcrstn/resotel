@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D785" />
+      <stop offset="50%" stop-color="#D5AD52" />
+      <stop offset="100%" stop-color="#B0872F" />
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="26" fill="#142B49" stroke="url(#goldGrad)" stroke-width="4" />
+  <!-- Left wing -->
+  <path d="M24 85 V55 L38 45 V85 Z" fill="url(#goldGrad)" />
+  <path d="M30 85 V60 L34 57 V85 Z" fill="#142B49" />
+  <!-- Center tower -->
+  <path d="M44 85 V34 L60 22 L76 34 V85 Z" fill="url(#goldGrad)" />
+  <path d="M51 74 V38 L60 31 V74 Z" fill="#142B49" />
+  <!-- Right wing -->
+  <path d="M68 85 V40 L94 56 V88 Z" fill="url(#goldGrad)" />
+  <path d="M75 86 V52 L87 60 V87 Z" fill="#142B49" />
+  <!-- Center arch & window -->
+  <path d="M48 85 A12 12 0 0 1 72 85 Z" fill="#142B49" stroke="url(#goldGrad)" stroke-width="3" />
+  <rect x="55" y="75" width="4" height="4" fill="url(#goldGrad)" />
+  <rect x="61" y="75" width="4" height="4" fill="url(#goldGrad)" />
+  <rect x="55" y="80" width="4" height="4" fill="url(#goldGrad)" />
+  <rect x="61" y="80" width="4" height="4" fill="url(#goldGrad)" />
+  <!-- Horizon curve -->
+  <path d="M16 94 Q55 78 104 94 Q55 85 16 94 Z" fill="url(#goldGrad)" />
+</svg>

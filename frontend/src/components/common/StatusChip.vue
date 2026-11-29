@@ -31,19 +31,22 @@ const chipConfig = computed(() => {
     case 'available':
     case 'active':
     case 'confirmed':
-    case 'checked in':
     case 'paid':
     case 'completed':
       return { color: 'success', icon: 'mdi-check-circle-outline' }
+    case 'checked in':
     case 'occupied':
     case 'in progress':
-      return { color: 'info', icon: 'mdi-account-clock-outline' }
+      return { color: 'info', icon: 'mdi-account-check-outline' }
     case 'cleaning':
     case 'checked out':
-      return { color: 'secondary', icon: 'mdi-sparkles' }
+    case 'refunded':
+      return { color: 'secondary', icon: 'mdi-clock-check-outline' }
     case 'maintenance':
     case 'pending':
-      return { color: 'warning', icon: 'mdi-wrench-clock' }
+    case 'partial':
+    case 'unpaid':
+      return { color: 'warning', icon: 'mdi-clock-outline' }
     case 'cancelled':
     case 'inactive':
       return { color: 'error', icon: 'mdi-close-circle-outline' }

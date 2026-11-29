@@ -53,7 +53,7 @@ const routes = [
         component: ReservationsPage,
         meta: {
           title: 'Reservations',
-          subtitle: 'View and manage all reservations.',
+          subtitle: 'Manage guest bookings and reservation records.',
           searchPlaceholder: 'Search reservations...',
         },
       },

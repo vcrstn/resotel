@@ -133,11 +133,18 @@
             <tr
               v-for="guest in paginatedGuests"
               :key="guest.id"
-              class="table-hover-row"
+              class="clickable-row"
+              tabindex="0"
+              role="button"
+              :aria-label="`View details for ${guest.fullDisplayName || guest.name}`"
+              @click="openViewDialog(guest)"
+              @keydown="onClickableRowKeydown($event, () => openViewDialog(guest))"
             >
               <td class="py-2">
                 <div class="d-flex align-center flex-wrap ga-2">
-                  <span class="font-weight-semibold">{{ guest.fullDisplayName || guest.name }}</span>
+                  <span class="clickable-row__title font-weight-semibold">
+                    {{ guest.fullDisplayName || guest.name }}
+                  </span>
                   <StatusChip
                     v-if="guest.isCurrentlyStaying"
                     status="Checked In"
@@ -169,19 +176,9 @@
                 <v-btn
                   size="small"
                   variant="text"
-                  color="primary"
-                  class="text-none font-weight-semibold"
-                  @click="openViewDialog(guest)"
-                >
-                  View
-                </v-btn>
-
-                <v-btn
-                  size="small"
-                  variant="text"
                   color="secondary"
                   class="text-none font-weight-semibold"
-                  @click="openEditDialog(guest)"
+                  @click.stop="openEditDialog(guest)"
                 >
                   Edit
                 </v-btn>
@@ -313,6 +310,7 @@ import ReservationFormDialog from '@/components/reservations/ReservationFormDial
 import { useGuestsManagement } from '@/composables/useGuestsManagement'
 import { useReservationsManagement } from '@/composables/useReservationsManagement'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { onClickableRowKeydown } from '@/composables/useClickableRow'
 
 const { isDark } = useAppTheme()
 const { enrichedGuests, guestSummaryStats } = useGuestsManagement()
@@ -557,13 +555,5 @@ function handleReservationSaved({ mode, reservation }) {
 
 .sortable-th:hover {
   opacity: 1 !important;
-}
-
-.table-hover-row {
-  transition: background-color 0.14s ease;
-}
-
-.table-hover-row:hover {
-  background-color: rgba(239, 191, 4, 0.05);
 }
 </style>

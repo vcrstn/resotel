@@ -107,17 +107,17 @@
             <tr
               v-for="res in guest.reservations"
               :key="res.id"
-              class="history-row"
+              class="clickable-row"
+              tabindex="0"
+              role="button"
+              :aria-label="`View details for reservation ${res.id}`"
               @click="$emit('inspect-reservation', res)"
+              @keydown="onClickableRowKeydown($event, () => $emit('inspect-reservation', res))"
             >
               <td class="font-weight-semibold tabular-nums text-no-wrap">
-                <button
-                  type="button"
-                  class="reservation-link-btn tabular-nums"
-                  @click.stop="$emit('inspect-reservation', res)"
-                >
+                <span class="clickable-row__title">
                   {{ res.id }}
-                </button>
+                </span>
               </td>
               <td class="text-no-wrap">{{ res.roomType }}</td>
               <td class="text-medium-emphasis tabular-nums text-no-wrap">{{ res.checkIn }}</td>
@@ -172,6 +172,7 @@
 
 <script setup>
 import StatusChip from '@/components/common/StatusChip.vue'
+import { onClickableRowKeydown } from '@/composables/useClickableRow'
 
 defineProps({
   modelValue: {
@@ -202,32 +203,5 @@ defineEmits(['update:modelValue', 'edit', 'inspect-reservation', 'new-reservatio
 .history-table :deep(td) {
   padding-left: 12px !important;
   padding-right: 12px !important;
-}
-
-.history-row {
-  cursor: pointer;
-  transition: background-color 0.14s ease;
-}
-
-.history-row:hover {
-  background-color: rgba(239, 191, 4, 0.06);
-}
-
-.reservation-link-btn {
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: inherit;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: rgba(239, 191, 4, 0.7);
-  text-underline-offset: 3px;
-  white-space: nowrap;
-}
-
-.reservation-link-btn:hover {
-  color: #EFBF04;
 }
 </style>

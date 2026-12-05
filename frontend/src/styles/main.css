@@ -266,3 +266,36 @@ svg text {
   height: 52px !important;
   font-variant-numeric: tabular-nums;
 }
+
+/* Clickable table row & hover-only gold underline for primary record identifier */
+.resotel-table tbody tr.clickable-row {
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.resotel-table tbody tr.clickable-row:hover {
+  background-color: rgba(20, 34, 71, 0.04) !important;
+}
+
+.v-theme--resotelDark .resotel-table tbody tr.clickable-row:hover {
+  background-color: rgba(239, 191, 4, 0.08) !important;
+}
+
+.resotel-table tbody tr.clickable-row:focus-visible {
+  outline: 2px solid #EFBF04;
+  outline-offset: -2px;
+  background-color: rgba(239, 191, 4, 0.08) !important;
+}
+
+.clickable-row__title {
+  text-decoration: none;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+  transition: text-decoration-color 0.16s ease;
+}
+
+.clickable-row:hover .clickable-row__title,
+.clickable-row:focus-visible .clickable-row__title {
+  text-decoration: underline;
+  text-decoration-color: #EFBF04;
+}

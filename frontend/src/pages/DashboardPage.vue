@@ -309,16 +309,24 @@
             <th>Check-out</th>
             <th>Total</th>
             <th>Status</th>
-            <th class="text-right">Action</th>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="res in fiveRecentReservations"
             :key="res.id"
-            class="reservation-row"
+            class="clickable-row"
+            tabindex="0"
+            role="button"
+            :aria-label="`View details for reservation ${res.id}`"
+            @click="openReservationDetail(res)"
+            @keydown="onClickableRowKeydown($event, () => openReservationDetail(res))"
           >
-            <td class="font-weight-semibold text-no-wrap">{{ res.id }}</td>
+            <td class="font-weight-semibold text-no-wrap">
+              <span class="clickable-row__title">
+                {{ res.id }}
+              </span>
+            </td>
             <td class="font-weight-medium">{{ res.guestName }}</td>
             <td>
               <span>{{ res.roomType }}</span>
@@ -329,17 +337,6 @@
             <td class="font-weight-semibold text-no-wrap">{{ res.amount }}</td>
             <td>
               <StatusChip :status="res.status" />
-            </td>
-            <td class="text-right">
-              <v-btn
-                size="small"
-                variant="text"
-                color="secondary"
-                class="text-none font-weight-semibold"
-                @click="openReservationDetail(res)"
-              >
-                View
-              </v-btn>
             </td>
           </tr>
         </tbody>
@@ -426,6 +423,7 @@ import { ref, computed, onMounted } from 'vue'
 import StatCard from '@/components/common/StatCard.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import {
   dashboardKpis,
   reservationOverviewPeriods,
@@ -571,13 +569,5 @@ function openReservationDetail(reservation) {
   background-color: #EFBF04;
   color: #142247 !important;
   opacity: 1;
-}
-
-.reservation-row {
-  transition: background-color 0.14s ease;
-}
-
-.reservation-row:hover {
-  background-color: rgba(239, 191, 4, 0.05);
 }
 </style>

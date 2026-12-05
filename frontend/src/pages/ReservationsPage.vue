@@ -151,10 +151,17 @@
             <tr
               v-for="item in paginatedReservations"
               :key="item.id"
-              class="table-hover-row"
+              class="clickable-row"
+              tabindex="0"
+              role="button"
+              :aria-label="`View details for reservation ${item.id}`"
+              @click="openViewDialog(item)"
+              @keydown="onClickableRowKeydown($event, () => openViewDialog(item))"
             >
               <td class="font-weight-semibold text-no-wrap tabular-nums">
-                {{ item.id }}
+                <span class="clickable-row__title">
+                  {{ item.id }}
+                </span>
               </td>
 
               <td class="font-weight-medium">
@@ -195,25 +202,16 @@
                 <v-btn
                   size="small"
                   variant="text"
-                  color="primary"
-                  class="text-none font-weight-semibold"
-                  @click="openViewDialog(item)"
-                >
-                  View
-                </v-btn>
-
-                <v-btn
-                  size="small"
-                  variant="text"
                   color="secondary"
                   class="text-none font-weight-semibold"
-                  @click="openEditDialog(item)"
+                  @click.stop="openEditDialog(item)"
                 >
                   Edit
                 </v-btn>
 
                 <!-- Contextual Overflow Action Menu -->
-                <v-menu location="bottom end">
+                <span class="d-inline-block" @click.stop>
+                  <v-menu location="bottom end">
                   <template #activator="{ props }">
                     <v-btn
                       v-bind="props"
@@ -227,11 +225,6 @@
 
                   <v-card min-width="190" class="resotel-card pa-1">
                     <v-list density="compact">
-                      <v-list-item
-                        prepend-icon="mdi-eye-outline"
-                        title="View Details"
-                        @click="openViewDialog(item)"
-                      />
                       <v-list-item
                         prepend-icon="mdi-pencil-outline"
                         title="Edit Reservation"
@@ -260,7 +253,8 @@
                       </v-list-item>
                     </v-list>
                   </v-card>
-                </v-menu>
+                  </v-menu>
+                </span>
               </td>
             </tr>
           </template>
@@ -409,6 +403,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
 import ReservationFormDialog from '@/components/reservations/ReservationFormDialog.vue'
 import ReservationDetailsDialog from '@/components/reservations/ReservationDetailsDialog.vue'
+import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import {
   useReservationsManagement,
   RESERVATION_STATUSES,
@@ -639,13 +634,5 @@ function cancelStatusChange() {
 
 .sortable-th:hover {
   opacity: 1 !important;
-}
-
-.table-hover-row {
-  transition: background-color 0.14s ease;
-}
-
-.table-hover-row:hover {
-  background-color: rgba(239, 191, 4, 0.05);
 }
 </style>

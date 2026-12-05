@@ -85,10 +85,17 @@
           <tr
             v-for="room in paginatedRooms"
             :key="room.id"
-            class="table-hover-row"
+            class="clickable-row"
+            tabindex="0"
+            role="button"
+            :aria-label="`View details for Room ${room.room_number}`"
+            @click="openViewDialog(room)"
+            @keydown="onClickableRowKeydown($event, () => openViewDialog(room))"
           >
             <td class="font-weight-bold text-no-wrap">
-              Room {{ room.room_number }}
+              <span class="clickable-row__title">
+                Room {{ room.room_number }}
+              </span>
             </td>
 
             <td>
@@ -113,25 +120,16 @@
               <v-btn
                 size="small"
                 variant="text"
-                color="primary"
-                class="text-none font-weight-semibold"
-                @click="openViewDialog(room)"
-              >
-                View
-              </v-btn>
-
-              <v-btn
-                size="small"
-                variant="text"
                 color="secondary"
                 class="text-none font-weight-semibold"
-                @click="openEditDialog(room)"
+                @click.stop="openEditDialog(room)"
               >
                 Edit
               </v-btn>
 
               <!-- Compact Overflow Menu for Quick Status Change -->
-              <v-menu location="bottom end">
+              <span class="d-inline-block" @click.stop>
+                <v-menu location="bottom end">
                 <template #activator="{ props }">
                   <v-btn
                     v-bind="props"
@@ -166,7 +164,8 @@
                     </v-list-item>
                   </v-list>
                 </v-card>
-              </v-menu>
+                </v-menu>
+              </span>
             </td>
           </tr>
         </template>
@@ -419,6 +418,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import StatusChip from '@/components/common/StatusChip.vue'
+import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import {
   useRoomsManagement,
   FLOOR_OPTIONS,
@@ -736,13 +736,3 @@ defineExpose({
   openAddDialog,
 })
 </script>
-
-<style scoped>
-.table-hover-row {
-  transition: background-color 0.14s ease;
-}
-
-.table-hover-row:hover {
-  background-color: rgba(239, 191, 4, 0.06);
-}
-</style>

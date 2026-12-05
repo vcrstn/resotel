@@ -71,10 +71,17 @@
           <tr
             v-for="rt in paginatedRoomTypes"
             :key="rt.id"
-            class="table-hover-row"
+            class="clickable-row"
+            tabindex="0"
+            role="button"
+            :aria-label="`View details for room type ${rt.name}`"
+            @click="openViewDialog(rt)"
+            @keydown="onClickableRowKeydown($event, () => openViewDialog(rt))"
           >
             <td class="font-weight-semibold">
-              {{ rt.name }}
+              <span class="clickable-row__title">
+                {{ rt.name }}
+              </span>
             </td>
 
             <td class="font-weight-semibold text-no-wrap">
@@ -97,24 +104,15 @@
               <v-btn
                 size="small"
                 variant="text"
-                color="primary"
-                class="text-none font-weight-semibold"
-                @click="openViewDialog(rt)"
-              >
-                View
-              </v-btn>
-
-              <v-btn
-                size="small"
-                variant="text"
                 color="secondary"
                 class="text-none font-weight-semibold"
-                @click="openEditDialog(rt)"
+                @click.stop="openEditDialog(rt)"
               >
                 Edit
               </v-btn>
 
-              <v-menu location="bottom end">
+              <span class="d-inline-block" @click.stop>
+                <v-menu location="bottom end">
                 <template #activator="{ props }">
                   <v-btn
                     v-bind="props"
@@ -127,11 +125,6 @@
                 </template>
                 <v-card min-width="170" class="resotel-card pa-1">
                   <v-list density="compact">
-                    <v-list-item
-                      prepend-icon="mdi-eye-outline"
-                      title="View Details"
-                      @click="openViewDialog(rt)"
-                    />
                     <v-list-item
                       prepend-icon="mdi-pencil-outline"
                       title="Edit Room Type"
@@ -146,7 +139,8 @@
                     />
                   </v-list>
                 </v-card>
-              </v-menu>
+                </v-menu>
+              </span>
             </td>
           </tr>
         </template>
@@ -417,6 +411,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import StatusChip from '@/components/common/StatusChip.vue'
+import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import {
   useRoomsManagement,
   BED_TYPE_OPTIONS,
@@ -651,13 +646,3 @@ defineExpose({
   openAddDialog,
 })
 </script>
-
-<style scoped>
-.table-hover-row {
-  transition: background-color 0.14s ease;
-}
-
-.table-hover-row:hover {
-  background-color: rgba(239, 191, 4, 0.06);
-}
-</style>

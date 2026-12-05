@@ -1,11 +1,12 @@
 <template>
   <v-navigation-drawer
     :model-value="drawer"
-    :rail="rail && !isMobile"
-    :permanent="!isMobile"
     :temporary="isMobile"
-    width="260"
-    rail-width="76"
+    :scrim="isMobile"
+    mobile-breakpoint="lg"
+    disable-resize-watcher
+    order="0"
+    :width="width"
     color="sidebar"
     class="admin-sidebar border-0"
     :class="{ 'admin-sidebar--compact': isCompactHeight }"
@@ -16,9 +17,9 @@
       class="sidebar-brand d-flex flex-column justify-center px-4"
       :class="brandContainerClasses"
     >
-      <router-link to="/" class="text-decoration-none">
+      <router-link to="/" class="text-decoration-none" @click="handleNavClick">
         <ResotelLogo
-          :compact="isRailCollapsed"
+          :compact="false"
           :stacked="!isCompactHeight"
           :icon-size="logoProps.iconSize"
           :title-size="logoProps.titleSize"
@@ -48,94 +49,47 @@
         class="sidebar-nav-item"
         :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
         active-class="sidebar-nav-item--active"
+        @click="handleNavClick"
+      />
+
+      <!-- Collapsible "More" Group -->
+      <v-list-item
+        prepend-icon="mdi-dots-horizontal"
+        title="More"
+        rounded="lg"
+        class="sidebar-nav-item sidebar-more-toggle"
+        :class="[
+          isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1',
+          { 'sidebar-more-toggle--active-child': isMoreRouteActive && !moreExpanded },
+        ]"
+        :aria-expanded="moreExpanded"
+        @click="moreExpanded = !moreExpanded"
       >
-        <template v-if="isRailCollapsed" #append>
-          <v-tooltip activator="parent" location="end">
-            {{ item.title }}
-          </v-tooltip>
+        <template #append>
+          <v-icon
+            :icon="moreExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+            size="18"
+            class="sidebar-more-chevron"
+          />
         </template>
       </v-list-item>
 
-      <!-- Collapsible "More" Group (Expanded / Mobile Drawer) -->
-      <template v-if="!isRailCollapsed">
-        <v-list-item
-          prepend-icon="mdi-dots-horizontal"
-          title="More"
-          rounded="lg"
-          class="sidebar-nav-item sidebar-more-toggle"
-          :class="[
-            isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1',
-            { 'sidebar-more-toggle--active-child': isMoreRouteActive && !moreExpanded },
-          ]"
-          :aria-expanded="moreExpanded"
-          @click="moreExpanded = !moreExpanded"
-        >
-          <template #append>
-            <v-icon
-              :icon="moreExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              size="18"
-              class="sidebar-more-chevron"
-            />
-          </template>
-        </v-list-item>
-
-        <v-expand-transition>
-          <div v-show="moreExpanded" class="sidebar-more-group pl-2">
-            <v-list-item
-              v-for="item in moreNavItems"
-              :key="item.to"
-              :to="item.to"
-              :prepend-icon="item.icon"
-              :title="item.title"
-              rounded="lg"
-              class="sidebar-nav-item sidebar-sub-item"
-              :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
-              active-class="sidebar-nav-item--active"
-            />
-          </div>
-        </v-expand-transition>
-      </template>
-
-      <!-- Collapsed Rail Popover Menu for "More" Items -->
-      <v-menu v-else location="end" offset="8">
-        <template #activator="{ props }">
+      <v-expand-transition>
+        <div v-show="moreExpanded" class="sidebar-more-group pl-2">
           <v-list-item
-            v-bind="props"
-            prepend-icon="mdi-dots-horizontal"
-            title="More"
+            v-for="item in moreNavItems"
+            :key="item.to"
+            :to="item.to"
+            :prepend-icon="item.icon"
+            :title="item.title"
             rounded="lg"
-            class="sidebar-nav-item sidebar-more-toggle"
-            :class="[
-              isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1',
-              { 'sidebar-more-toggle--active-child': isMoreRouteActive },
-            ]"
-          >
-            <template #append>
-              <v-tooltip activator="parent" location="end">
-                More
-              </v-tooltip>
-            </template>
-          </v-list-item>
-        </template>
-
-        <v-card min-width="200" class="pa-1 resotel-card">
-          <div class="text-caption font-weight-semibold px-3 py-1 text-medium-emphasis text-uppercase">
-            More
-          </div>
-          <v-divider class="mb-1" />
-          <v-list density="compact" nav>
-            <v-list-item
-              v-for="item in moreNavItems"
-              :key="item.to"
-              :to="item.to"
-              :prepend-icon="item.icon"
-              :title="item.title"
-              rounded="lg"
-              active-class="sidebar-rail-menu-item--active"
-            />
-          </v-list>
-        </v-card>
-      </v-menu>
+            class="sidebar-nav-item sidebar-sub-item"
+            :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
+            active-class="sidebar-nav-item--active"
+            @click="handleNavClick"
+          />
+        </div>
+      </v-expand-transition>
     </v-list>
 
     <!-- Bottom-Anchored Admin User Card -->
@@ -173,12 +127,14 @@
                 prepend-icon="mdi-cog-outline"
                 title="Account Settings"
                 to="/settings"
+                @click="handleNavClick"
               />
               <v-divider class="my-1" />
               <v-list-item
                 prepend-icon="mdi-logout"
                 title="Sign Out (Login UI)"
                 to="/login"
+                @click="handleNavClick"
               />
             </v-list>
           </v-card>
@@ -197,11 +153,11 @@ import ResotelLogo from '@/components/common/ResotelLogo.vue'
 const props = defineProps({
   drawer: {
     type: Boolean,
-    default: true,
-  },
-  rail: {
-    type: Boolean,
     default: false,
+  },
+  width: {
+    type: [Number, String],
+    default: 260,
   },
   isMobile: {
     type: Boolean,
@@ -209,7 +165,7 @@ const props = defineProps({
   },
 })
 
-defineEmits(['update:drawer', 'toggle-rail'])
+const emit = defineEmits(['update:drawer'])
 
 const route = useRoute()
 const { height } = useDisplay()
@@ -231,8 +187,6 @@ const moreNavItems = [
   { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings' },
 ]
 
-const isRailCollapsed = computed(() => props.rail && !props.isMobile)
-
 // Compact layout for shorter laptop screens (e.g. 1366x768)
 const isCompactHeight = computed(() => height.value > 0 && height.value <= 820)
 
@@ -251,21 +205,17 @@ watch(
   }
 )
 
-const brandContainerClasses = computed(() => {
-  if (isRailCollapsed.value) {
-    return isCompactHeight.value ? 'align-center py-3' : 'align-center py-4'
+function handleNavClick() {
+  if (props.isMobile) {
+    emit('update:drawer', false)
   }
-  return isCompactHeight.value ? 'align-start py-3' : 'align-center pt-6 pb-4'
-})
+}
+
+const brandContainerClasses = computed(() =>
+  isCompactHeight.value ? 'align-start py-3' : 'align-center pt-6 pb-4'
+)
 
 const logoProps = computed(() => {
-  if (isRailCollapsed.value) {
-    return {
-      iconSize: isCompactHeight.value ? 36 : 42,
-      titleSize: '1.1rem',
-      taglineSize: '0.62rem',
-    }
-  }
   if (isCompactHeight.value) {
     return {
       iconSize: 38,
@@ -284,11 +234,19 @@ const logoProps = computed(() => {
 <style scoped>
 .admin-sidebar {
   background: #142247 !important;
+  transition-duration: 0.3s !important;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .v-theme--resotelDark .admin-sidebar {
   background: #142247 !important;
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar {
+    transition: none !important;
+  }
 }
 
 .sidebar-nav-item {
@@ -337,16 +295,6 @@ const logoProps = computed(() => {
 .sidebar-nav-item--active :deep(.v-icon) {
   color: #142247 !important;
   opacity: 1 !important;
-}
-
-.sidebar-rail-menu-item--active {
-  background: rgba(239, 191, 4, 0.16) !important;
-  color: #142247 !important;
-  font-weight: 600 !important;
-}
-
-.v-theme--resotelDark .sidebar-rail-menu-item--active {
-  color: #EFBF04 !important;
 }
 
 .sidebar-user-card {

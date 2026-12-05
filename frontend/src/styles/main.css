@@ -328,3 +328,23 @@ svg text {
   outline: 2px solid #EFBF04;
   outline-offset: 2px;
 }
+
+/* High-contrast topbar menu tooltip in both Light and Dark modes */
+.v-tooltip > .v-overlay__content.resotel-nav-tooltip {
+  background-color: #142247 !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  padding: 5px 10px !important;
+  box-shadow: 0 6px 16px rgba(13, 22, 46, 0.24);
+}
+
+.v-theme--resotelDark .v-overlay__content.resotel-nav-tooltip {
+  background-color: #0D162E !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}

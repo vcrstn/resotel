@@ -1,16 +1,16 @@
 <template>
   <v-layout class="admin-shell">
-    <!-- Collapsible Sidebar Navigation -->
+    <!-- Sidebar Navigation: Pushes layout on desktop (lg+), fixed overlay drawer on < lg -->
     <AdminSidebar
       v-model:drawer="drawer"
-      :rail="rail"
+      :width="SIDEBAR_WIDTH"
       :is-mobile="mobile"
     />
 
-    <!-- Top Navigation Bar -->
+    <!-- Top Navigation Bar (shifts right on desktop when sidebar opens; stays above scrim on mobile/tablet) -->
     <AdminTopbar
-      :rail="rail"
-      :is-mobile="mobile"
+      :drawer="drawer"
+      :order="mobile ? -1 : 1"
       @toggle-sidebar="handleToggleSidebar"
     />
 
@@ -26,35 +26,22 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useDisplay } from 'vuetify'
 import AdminSidebar from '@/components/layout/AdminSidebar.vue'
 import AdminTopbar from '@/components/layout/AdminTopbar.vue'
 
+// Shared single source of truth for sidebar width (used by Vuetify layout for desktop push offset)
+const SIDEBAR_WIDTH = 260
+
+// Vuetify mobile breakpoint defaults to 'lg' (1280px): true on < lg, false on lg+
 const { mobile } = useDisplay()
 
-const drawer = ref(true)
-const rail = ref(false)
-
-watch(
-  mobile,
-  (isMobileView) => {
-    if (isMobileView) {
-      drawer.value = false
-      rail.value = false
-    } else {
-      drawer.value = true
-    }
-  },
-  { immediate: true }
-)
+// Single source of truth for GitHub-style sidebar state (closed on initial load)
+const drawer = ref(false)
 
 function handleToggleSidebar() {
-  if (mobile.value) {
-    drawer.value = !drawer.value
-  } else {
-    rail.value = !rail.value
-  }
+  drawer.value = !drawer.value
 }
 </script>
 
@@ -66,13 +53,28 @@ function handleToggleSidebar() {
 
 .admin-main {
   height: 100vh;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  transition: padding 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .admin-scroll-area {
   flex: 1 1 auto;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.admin-shell :deep(.v-navigation-drawer__scrim) {
+  background-color: #0D162E !important;
+  opacity: 0.42 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-main {
+    transition: none !important;
+  }
 }
 </style>

@@ -2,21 +2,28 @@
   <v-app-bar
     flat
     height="72"
+    :order="order"
     color="surface"
     class="admin-topbar px-4"
   >
-    <!-- Sidebar Collapse / Hamburger Trigger -->
+    <!-- GitHub-Style Hamburger Menu Toggle -->
     <v-btn
       icon
       variant="text"
       size="small"
-      class="mr-2"
-      aria-label="Toggle Sidebar"
+      class="mr-2 topbar-menu-toggle"
+      :aria-expanded="drawer"
+      :aria-label="drawer ? 'Close menu' : 'Open menu'"
       @click="$emit('toggle-sidebar')"
     >
-      <v-icon :icon="rail && !isMobile ? 'mdi-menu-open' : 'mdi-menu'" size="22" />
-      <v-tooltip activator="parent" location="bottom">
-        {{ rail && !isMobile ? 'Expand sidebar' : 'Collapse sidebar' }}
+      <v-icon icon="mdi-menu" size="22" />
+      <v-tooltip
+        activator="parent"
+        location="bottom"
+        :offset="8"
+        content-class="resotel-nav-tooltip"
+      >
+        {{ drawer ? 'Close menu' : 'Open menu' }}
       </v-tooltip>
     </v-btn>
 
@@ -171,13 +178,13 @@ import { useRoute } from 'vue-router'
 import { useAppTheme } from '@/composables/useAppTheme'
 
 defineProps({
-  rail: {
+  drawer: {
     type: Boolean,
     default: false,
   },
-  isMobile: {
-    type: Boolean,
-    default: false,
+  order: {
+    type: [Number, String],
+    default: 1,
   },
 })
 
@@ -221,10 +228,18 @@ const sampleNotifications = [
 <style scoped>
 .admin-topbar {
   border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+  transition-duration: 0.3s !important;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .v-theme--resotelDark .admin-topbar {
   border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-topbar {
+    transition-property: box-shadow !important;
+  }
 }
 
 .topbar-search :deep(.v-field) {

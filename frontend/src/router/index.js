@@ -164,8 +164,7 @@ const router = createRouter({
 })
 
 router.afterEach((to) => {
-  const pageTitle = to.meta?.title ? `${to.meta.title} — Resotel` : 'Resotel'
-  document.title = pageTitle
+  document.title = to.meta?.title || 'Resotel'
 })
 
 export default router

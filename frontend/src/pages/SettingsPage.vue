@@ -1,9 +1,6 @@
 <template>
   <div>
-    <PageHeader
-      title="Settings"
-      subtitle="Manage your hotel preferences and system configuration."
-    />
+    <PageHeader title="Settings" />
 
     <v-row>
       <!-- Mobile / Small Viewport Horizontal Navigation -->

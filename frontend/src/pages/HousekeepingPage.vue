@@ -3,7 +3,6 @@
     <!-- Page Header -->
     <PageHeader
       title="Housekeeping"
-      subtitle="Track room cleaning schedules and housekeeping assignments."
       action-text="Assign Task"
       @action="openAssignDialog"
     />

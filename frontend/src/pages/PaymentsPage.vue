@@ -2,7 +2,6 @@
   <div>
     <PageHeader
       title="Payments"
-      subtitle="Manage transactions and payments."
       action-text="Record Payment"
       @action="openRecordDialog"
     />

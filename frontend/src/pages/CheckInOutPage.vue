@@ -1,9 +1,6 @@
 <template>
   <div>
-    <PageHeader
-      title="Check-in / Check-out"
-      subtitle="Manage guest check-ins and check-outs."
-    />
+    <PageHeader title="Check-in / Check-out" />
 
     <!-- Dual Action Cards matching Check-in / Check-out UI Mockup -->
     <v-row>

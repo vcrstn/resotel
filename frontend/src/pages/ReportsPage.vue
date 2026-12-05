@@ -1,10 +1,7 @@
 <template>
   <div>
     <!-- Page Header with Date Range Dropdown + Export Menu -->
-    <PageHeader
-      title="Reports"
-      subtitle="View reports and analytics."
-    >
+    <PageHeader title="Reports">
       <template #actions>
         <div class="d-flex flex-wrap align-center ga-2">
           <!-- Date Range Dropdown -->

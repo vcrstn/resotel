@@ -1,10 +1,7 @@
 <template>
   <div>
     <!-- Simplified Page Header with Single Contextual Primary Action -->
-    <PageHeader
-      title="Rooms"
-      subtitle="Manage your hotel's room inventory."
-    >
+    <PageHeader title="Rooms">
       <template #actions>
         <v-btn
           prepend-icon="mdi-plus"

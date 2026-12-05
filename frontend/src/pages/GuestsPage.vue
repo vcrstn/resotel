@@ -3,7 +3,6 @@
     <!-- Page Header -->
     <PageHeader
       title="Guests"
-      subtitle="Manage guest profiles and information."
       action-text="Add Guest"
       @action="openCreateDialog"
     />

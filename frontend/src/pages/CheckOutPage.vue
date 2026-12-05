@@ -1,9 +1,6 @@
 <template>
   <div>
-    <PageHeader
-      title="Check Out"
-      subtitle="Verify folio balances, check out guests, and release assigned rooms."
-    >
+    <PageHeader title="Check Out">
       <template #actions>
         <v-btn
           :to="{ name: 'CheckIn' }"

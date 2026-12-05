@@ -3,7 +3,6 @@
     <!-- Page Header -->
     <PageHeader
       title="Maintenance"
-      subtitle="Monitor facility maintenance requests and room repairs."
       action-text="Log Request"
       @action="openCreateDialog"
     />

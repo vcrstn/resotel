@@ -2,9 +2,6 @@
   <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between mb-4 ga-3">
     <div>
       <h1 class="page-title-display">{{ title }}</h1>
-      <p v-if="subtitle" class="text-body-2 text-medium-emphasis mt-1 mb-0">
-        {{ subtitle }}
-      </p>
     </div>
 
     <div class="d-flex align-center ga-2">
@@ -28,10 +25,6 @@ defineProps({
   title: {
     type: String,
     required: true,
-  },
-  subtitle: {
-    type: String,
-    default: '',
   },
   actionText: {
     type: String,

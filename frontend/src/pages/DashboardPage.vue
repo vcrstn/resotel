@@ -6,9 +6,6 @@
     <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between mb-4 ga-2">
       <div>
         <h1 class="page-title-display">{{ dynamicGreeting }}, Admin</h1>
-        <p class="text-body-2 text-medium-emphasis mt-1 mb-0">
-          Here's your hotel's overview for today.
-        </p>
       </div>
 
       <div class="text-caption text-medium-emphasis font-weight-medium tabular-nums">

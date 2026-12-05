@@ -3,7 +3,6 @@
     <!-- Page Header -->
     <PageHeader
       title="Reservations"
-      subtitle="Manage guest bookings and reservation records."
       action-text="Add Reservation"
       @action="openCreateDialog"
     />

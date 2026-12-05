@@ -11,7 +11,7 @@
       size="13"
       start
     />
-    {{ status }}
+    {{ label || status }}
   </v-chip>
 </template>
 
@@ -22,6 +22,10 @@ const props = defineProps({
   status: {
     type: String,
     required: true,
+  },
+  label: {
+    type: String,
+    default: '',
   },
 })
 

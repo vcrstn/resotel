@@ -68,7 +68,7 @@
           </v-btn>
         </div>
 
-        <!-- Search Input -->
+        <!-- Search Input (Widened so full placeholder is visible without truncation) -->
         <div class="d-flex align-center ga-2">
           <v-text-field
             v-model="searchQuery"
@@ -78,7 +78,7 @@
             variant="outlined"
             hide-details
             clearable
-            style="min-width: 255px"
+            class="guest-search-field"
             @update:model-value="currentPage = 1"
           />
 
@@ -135,13 +135,17 @@
               :key="guest.id"
               class="table-hover-row"
             >
-              <td>
-                <div class="d-flex align-center ga-2">
+              <td class="py-2">
+                <div class="d-flex align-center flex-wrap ga-2">
                   <span class="font-weight-semibold">{{ guest.fullDisplayName || guest.name }}</span>
                   <StatusChip
                     v-if="guest.isCurrentlyStaying"
                     status="Checked In"
+                    :label="guest.currentStayLabel"
                   />
+                </div>
+                <div class="text-caption text-medium-emphasis tabular-nums guest-id-sublabel">
+                  {{ guest.id }}
                 </div>
               </td>
 
@@ -211,6 +215,7 @@
         <div class="text-caption text-medium-emphasis tabular-nums">
           Showing <span class="font-weight-semibold">{{ paginationRangeText }}</span> of
           <span class="font-weight-semibold">{{ sortedGuests.length }}</span>
+          {{ sortedGuests.length === 1 ? 'guest' : 'guests' }}
         </div>
 
         <div class="d-flex align-center ga-3">
@@ -252,13 +257,22 @@
       :guest="activeViewingGuest"
       @edit="switchFromViewToEdit"
       @inspect-reservation="openReservationInspection"
+      @new-reservation="openNewReservationForGuest"
     />
 
-    <!-- Linked Reservation Details Modal -->
+    <!-- Linked Reservation Details Modal (Reusing Reservations Module Component) -->
     <ReservationDetailsDialog
       v-model="reservationDetailDialog"
-      :reservation="inspectingReservation"
-      @edit="reservationDetailDialog = false"
+      :reservation="activeInspectingReservation"
+      @edit="openEditReservationFromDetails"
+    />
+
+    <!-- Reused Add / Edit Reservation Modal (with Preselected Guest support) -->
+    <ReservationFormDialog
+      v-model="reservationFormDialog"
+      :editing-reservation="editingReservationRecord"
+      :preselected-guest-id="preselectedGuestId"
+      @saved="handleReservationSaved"
     />
 
     <!-- Feedback Snackbar -->
@@ -289,17 +303,20 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
 import GuestFormDialog from '@/components/guests/GuestFormDialog.vue'
 import GuestDetailsDialog from '@/components/guests/GuestDetailsDialog.vue'
 import ReservationDetailsDialog from '@/components/reservations/ReservationDetailsDialog.vue'
+import ReservationFormDialog from '@/components/reservations/ReservationFormDialog.vue'
 import { useGuestsManagement } from '@/composables/useGuestsManagement'
+import { useReservationsManagement } from '@/composables/useReservationsManagement'
 import { useAppTheme } from '@/composables/useAppTheme'
 
 const { isDark } = useAppTheme()
 const { enrichedGuests, guestSummaryStats } = useGuestsManagement()
+const { reservations } = useReservationsManagement()
 
 // Filters & Search
 const categoryFilters = [
@@ -401,6 +418,12 @@ const totalPages = computed(() =>
   Math.max(1, Math.ceil(sortedGuests.value.length / itemsPerPage.value))
 )
 
+watch(totalPages, (maxPages) => {
+  if (currentPage.value > maxPages) {
+    currentPage.value = maxPages
+  }
+})
+
 const paginatedGuests = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage.value
   return sortedGuests.value.slice(start, start + itemsPerPage.value)
@@ -414,20 +437,29 @@ const paginationRangeText = computed(() => {
   return `${start}–${end}`
 })
 
-// Dialog State
+// Guest Dialog State
 const formDialog = ref(false)
 const editingGuest = ref(null)
 
 const detailsDialog = ref(false)
 const viewingGuestId = ref(null)
 
-// Reactive computed reference so GuestDetailsDialog stays live after edits
+// Reactive computed reference so GuestDetailsDialog stays live after edits or new reservations
 const activeViewingGuest = computed(() =>
   enrichedGuests.value.find((g) => g.id === viewingGuestId.value) || null
 )
 
+// Reservation Details & Add/Edit Reservation State (Reusing Reservations module dialogs)
 const reservationDetailDialog = ref(false)
-const inspectingReservation = ref(null)
+const inspectingReservationId = ref(null)
+
+const activeInspectingReservation = computed(() =>
+  reservations.value.find((r) => r.id === inspectingReservationId.value) || null
+)
+
+const reservationFormDialog = ref(false)
+const editingReservationRecord = ref(null)
+const preselectedGuestId = ref('')
 
 const snackbar = ref({
   show: false,
@@ -460,8 +492,22 @@ function switchFromViewToEdit(guest) {
 }
 
 function openReservationInspection(reservation) {
-  inspectingReservation.value = reservation
+  inspectingReservationId.value = reservation.id
   reservationDetailDialog.value = true
+}
+
+function openEditReservationFromDetails(reservation) {
+  reservationDetailDialog.value = false
+  editingReservationRecord.value = reservation
+  preselectedGuestId.value = ''
+  reservationFormDialog.value = true
+}
+
+function openNewReservationForGuest(guest) {
+  detailsDialog.value = false
+  editingReservationRecord.value = null
+  preselectedGuestId.value = guest.id
+  reservationFormDialog.value = true
 }
 
 function handleGuestSaved({ mode, guest }) {
@@ -471,12 +517,36 @@ function handleGuestSaved({ mode, guest }) {
     showFeedback(`Guest profile for ${guest.name} updated.`)
   }
 }
+
+function handleReservationSaved({ mode, reservation }) {
+  if (mode === 'create') {
+    showFeedback(`Reservation ${reservation.id} created for ${reservation.guestName}.`)
+  } else {
+    showFeedback(`Reservation ${reservation.id} updated.`)
+  }
+}
 </script>
 
 <style scoped>
 .summary-icon-box {
   width: 42px;
   height: 42px;
+}
+
+.guest-search-field {
+  min-width: 280px;
+}
+
+@media (min-width: 600px) {
+  .guest-search-field {
+    min-width: 310px;
+  }
+}
+
+.guest-id-sublabel {
+  font-size: 0.74rem;
+  line-height: 1.25;
+  margin-top: 2px;
 }
 
 .sortable-th {

@@ -37,9 +37,25 @@ export function useGuestsManagement() {
         .sort((a, b) => (a.checkInDate < b.checkInDate ? 1 : -1))
 
       const totalReservations = associated.length
-      const completedStays = associated.filter((r) => r.status === 'Checked Out').length
+      const completedStaysList = associated
+        .filter((r) => r.status === 'Checked Out')
+        .sort((a, b) => ((a.checkOutDate || a.checkInDate) < (b.checkOutDate || b.checkInDate) ? 1 : -1))
+      const completedStays = completedStaysList.length
       const upcomingReservations = associated.filter((r) => r.status === 'Confirmed').length
-      const isCurrentlyStaying = associated.some((r) => r.status === 'Checked In')
+
+      // Active checked-in reservation & actual assigned physical room (never derived from room type)
+      const checkedInReservation = associated.find((r) => r.status === 'Checked In') || null
+      const isCurrentlyStaying = !!checkedInReservation
+      const rawAssignedRoom = checkedInReservation?.roomNumber
+      const currentRoomNumber =
+        rawAssignedRoom && String(rawAssignedRoom).trim().toLowerCase() !== 'unassigned'
+          ? String(rawAssignedRoom).trim()
+          : null
+      const currentStayLabel = isCurrentlyStaying
+        ? currentRoomNumber
+          ? `Checked In · Room ${currentRoomNumber}`
+          : 'Checked In'
+        : ''
 
       const validStaysCount = associated.filter((r) => r.status !== 'Cancelled').length
       const isReturningGuest = validStaysCount > 1
@@ -47,15 +63,11 @@ export function useGuestsManagement() {
       const regMonth = (guest.registeredAt || '').slice(0, 7)
       const isNewThisMonth = regMonth === '2026-11' || regMonth === currentYearMonth
 
-      // Determine most recent stay (Checked In or Checked Out, or latest booking)
-      const latestStayRecord =
-        associated.find((r) => r.status === 'Checked In' || r.status === 'Checked Out') ||
-        associated[0] ||
-        null
-
-      const lastStayDate = latestStayRecord ? latestStayRecord.checkInDate : ''
-      const lastStayLabel = latestStayRecord
-        ? formatDisplayDate(latestStayRecord.checkInDate)
+      // Last Stay reflects the most recent completed (Checked Out) stay, where applicable
+      const lastCompletedStay = completedStaysList[0] || null
+      const lastStayDate = lastCompletedStay ? lastCompletedStay.checkInDate : ''
+      const lastStayLabel = lastCompletedStay
+        ? formatDisplayDate(lastCompletedStay.checkInDate)
         : 'No stays yet'
 
       const fullDisplayName =
@@ -71,6 +83,8 @@ export function useGuestsManagement() {
         completedStays,
         upcomingReservations,
         isCurrentlyStaying,
+        currentRoomNumber,
+        currentStayLabel,
         isReturningGuest,
         isNewThisMonth,
         lastStayDate,

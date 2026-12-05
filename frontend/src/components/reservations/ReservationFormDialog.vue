@@ -352,6 +352,10 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  preselectedGuestId: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'saved'])
@@ -464,9 +468,15 @@ watch(
       }
     } else {
       const defaultType = activeRoomTypes.value[0]
+      const matchedPreselected =
+        props.preselectedGuestId &&
+        guestsDirectory.value.some((g) => g.id === props.preselectedGuestId)
+          ? props.preselectedGuestId
+          : guestsDirectory.value[0]?.id || ''
+
       form.value = {
         isNewGuest: false,
-        guestId: guestsDirectory.value[0]?.id || '',
+        guestId: matchedPreselected,
         newGuestName: '',
         newGuestEmail: '',
         newGuestPhone: '',

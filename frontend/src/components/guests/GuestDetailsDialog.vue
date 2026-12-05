@@ -1,7 +1,7 @@
 <template>
   <v-dialog
     :model-value="modelValue"
-    max-width="720"
+    max-width="920"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <v-card v-if="guest" class="resotel-card pa-5">
@@ -9,11 +9,12 @@
       <div class="d-flex align-start justify-space-between mb-3">
         <div>
           <div class="text-caption text-medium-emphasis tabular-nums">{{ guest.id }}</div>
-          <div class="d-flex align-center ga-2 mt-1">
+          <div class="d-flex align-center flex-wrap ga-2 mt-1">
             <h3 class="text-h6 font-weight-bold">{{ guest.fullDisplayName || guest.name }}</h3>
             <StatusChip
               v-if="guest.isCurrentlyStaying"
               status="Checked In"
+              :label="guest.currentStayLabel"
             />
           </div>
         </div>
@@ -21,6 +22,7 @@
           icon="mdi-close"
           variant="text"
           size="small"
+          aria-label="Close"
           @click="$emit('update:modelValue', false)"
         />
       </div>
@@ -35,21 +37,21 @@
             <div class="text-caption font-weight-semibold text-uppercase text-medium-emphasis mb-2">
               Guest Information
             </div>
-            <div class="d-flex justify-space-between py-1">
+            <div class="d-flex justify-space-between py-1 ga-3">
               <span class="text-medium-emphasis">Full Name</span>
-              <span class="font-weight-semibold">{{ guest.fullDisplayName || guest.name }}</span>
+              <span class="font-weight-semibold text-right">{{ guest.fullDisplayName || guest.name }}</span>
             </div>
-            <div class="d-flex justify-space-between py-1">
+            <div class="d-flex justify-space-between py-1 ga-3">
               <span class="text-medium-emphasis">Email</span>
-              <span>{{ guest.email }}</span>
+              <span class="text-right">{{ guest.email }}</span>
             </div>
-            <div class="d-flex justify-space-between py-1 tabular-nums">
+            <div class="d-flex justify-space-between py-1 ga-3 tabular-nums">
               <span class="text-medium-emphasis">Contact Number</span>
-              <span>{{ guest.phone }}</span>
+              <span class="text-right">{{ guest.phone }}</span>
             </div>
-            <div v-if="guest.address" class="d-flex justify-space-between py-1">
+            <div v-if="guest.address" class="d-flex justify-space-between py-1 ga-3">
               <span class="text-medium-emphasis">Address</span>
-              <span>{{ guest.address }}</span>
+              <span class="text-right">{{ guest.address }}</span>
             </div>
           </div>
         </v-col>
@@ -86,7 +88,11 @@
       </div>
 
       <div class="profile-section rounded-lg overflow-hidden">
-        <v-table v-if="guest.reservations && guest.reservations.length > 0" density="compact" class="resotel-table">
+        <v-table
+          v-if="guest.reservations && guest.reservations.length > 0"
+          density="compact"
+          class="resotel-table history-table"
+        >
           <thead>
             <tr>
               <th>Reservation ID</th>
@@ -104,14 +110,20 @@
               class="history-row"
               @click="$emit('inspect-reservation', res)"
             >
-              <td class="font-weight-semibold tabular-nums">
-                <span class="reservation-link">{{ res.id }}</span>
+              <td class="font-weight-semibold tabular-nums text-no-wrap">
+                <button
+                  type="button"
+                  class="reservation-link-btn tabular-nums"
+                  @click.stop="$emit('inspect-reservation', res)"
+                >
+                  {{ res.id }}
+                </button>
               </td>
-              <td>{{ res.roomType }}</td>
+              <td class="text-no-wrap">{{ res.roomType }}</td>
               <td class="text-medium-emphasis tabular-nums text-no-wrap">{{ res.checkIn }}</td>
               <td class="text-medium-emphasis tabular-nums text-no-wrap">{{ res.checkOut }}</td>
               <td class="font-weight-semibold tabular-nums text-no-wrap">{{ res.amount }}</td>
-              <td>
+              <td class="text-no-wrap">
                 <StatusChip :status="res.status" />
               </td>
             </tr>
@@ -125,7 +137,8 @@
 
       <v-divider class="my-4" />
 
-      <div class="d-flex justify-end ga-2">
+      <!-- Footer Actions: Close | Secondary New Reservation | Primary Edit Guest -->
+      <div class="d-flex flex-wrap justify-end align-center ga-2">
         <v-btn
           variant="text"
           size="small"
@@ -133,6 +146,16 @@
           @click="$emit('update:modelValue', false)"
         >
           Close
+        </v-btn>
+        <v-btn
+          variant="tonal"
+          color="primary"
+          height="38"
+          class="px-4 text-none font-weight-semibold"
+          prepend-icon="mdi-calendar-plus"
+          @click="$emit('new-reservation', guest)"
+        >
+          New Reservation
         </v-btn>
         <v-btn
           class="btn-gold px-4"
@@ -161,7 +184,7 @@ defineProps({
   },
 })
 
-defineEmits(['update:modelValue', 'edit', 'inspect-reservation'])
+defineEmits(['update:modelValue', 'edit', 'inspect-reservation', 'new-reservation'])
 </script>
 
 <style scoped>
@@ -175,6 +198,12 @@ defineEmits(['update:modelValue', 'edit', 'inspect-reservation'])
   border-color: rgba(255, 255, 255, 0.08);
 }
 
+.history-table :deep(th),
+.history-table :deep(td) {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
 .history-row {
   cursor: pointer;
   transition: background-color 0.14s ease;
@@ -184,9 +213,21 @@ defineEmits(['update:modelValue', 'edit', 'inspect-reservation'])
   background-color: rgba(239, 191, 4, 0.06);
 }
 
-.reservation-link {
+.reservation-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: rgba(239, 191, 4, 0.6);
+  text-decoration-color: rgba(239, 191, 4, 0.7);
   text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.reservation-link-btn:hover {
+  color: #EFBF04;
 }
 </style>

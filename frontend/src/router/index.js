@@ -39,6 +39,10 @@ const routes = [
         },
       },
       {
+        path: 'dashboard',
+        redirect: { name: 'Dashboard' },
+      },
+      {
         path: 'check-in',
         name: 'CheckIn',
         component: CheckInPage,
@@ -159,7 +163,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes,
 })
 

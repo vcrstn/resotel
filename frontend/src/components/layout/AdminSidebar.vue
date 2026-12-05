@@ -120,11 +120,12 @@ defineEmits(['update:drawer', 'toggle-rail'])
 
 const navItems = [
   { title: 'Dashboard', icon: 'mdi-home-outline', to: '/', exact: true },
+  { title: 'Check In', icon: 'mdi-door-open', to: '/check-in' },
+  { title: 'Check Out', icon: 'mdi-exit-run', to: '/check-out' },
   { title: 'Rooms', icon: 'mdi-bed-outline', to: '/rooms' },
   { title: 'Reservations', icon: 'mdi-calendar-check-outline', to: '/reservations' },
   { title: 'Guests', icon: 'mdi-account-group-outline', to: '/guests' },
   { title: 'Payments', icon: 'mdi-credit-card-outline', to: '/payments' },
-  { title: 'Check-in / Check-out', icon: 'mdi-door-open', to: '/check-in-out' },
   { title: 'Housekeeping', icon: 'mdi-broom', to: '/housekeeping' },
   { title: 'Maintenance', icon: 'mdi-tools', to: '/maintenance' },
   { title: 'Reports', icon: 'mdi-chart-box-outline', to: '/reports' },

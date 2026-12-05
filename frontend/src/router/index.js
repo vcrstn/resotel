@@ -7,7 +7,6 @@ import RoomsPage from '@/pages/RoomsPage.vue'
 import ReservationsPage from '@/pages/ReservationsPage.vue'
 import GuestsPage from '@/pages/GuestsPage.vue'
 import PaymentsPage from '@/pages/PaymentsPage.vue'
-import CheckInOutPage from '@/pages/CheckInOutPage.vue'
 import CheckInPage from '@/pages/CheckInPage.vue'
 import CheckOutPage from '@/pages/CheckOutPage.vue'
 import HousekeepingPage from '@/pages/HousekeepingPage.vue'
@@ -37,6 +36,26 @@ const routes = [
           title: 'Dashboard',
           subtitle: "Here's what's happening at Resotel today.",
           searchPlaceholder: 'Search anything...',
+        },
+      },
+      {
+        path: 'check-in',
+        name: 'CheckIn',
+        component: CheckInPage,
+        meta: {
+          title: 'Check In',
+          subtitle: 'Assign physical rooms and check in arriving guests.',
+          searchPlaceholder: 'Search arrivals...',
+        },
+      },
+      {
+        path: 'check-out',
+        name: 'CheckOut',
+        component: CheckOutPage,
+        meta: {
+          title: 'Check Out',
+          subtitle: 'Verify folio balances, check out guests, and release assigned rooms.',
+          searchPlaceholder: 'Search checked-in guests...',
         },
       },
       {
@@ -81,33 +100,15 @@ const routes = [
       },
       {
         path: 'check-in-out',
-        name: 'CheckInOut',
-        component: CheckInOutPage,
-        meta: {
-          title: 'Check-in / Check-out',
-          subtitle: 'Manage guest check-ins and check-outs.',
-          searchPlaceholder: 'Search reservation...',
-        },
+        redirect: { name: 'CheckIn' },
       },
       {
         path: 'check-in-out/check-in',
-        name: 'CheckIn',
-        component: CheckInPage,
-        meta: {
-          title: 'Check In',
-          subtitle: 'Assign physical rooms and check in arriving guests.',
-          searchPlaceholder: 'Search arrivals...',
-        },
+        redirect: { name: 'CheckIn' },
       },
       {
         path: 'check-in-out/check-out',
-        name: 'CheckOut',
-        component: CheckOutPage,
-        meta: {
-          title: 'Check Out',
-          subtitle: 'Verify balances and check out departing guests.',
-          searchPlaceholder: 'Search checked-in guests...',
-        },
+        redirect: { name: 'CheckOut' },
       },
       {
         path: 'housekeeping',

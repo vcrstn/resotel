@@ -197,6 +197,16 @@ export function useRoomsManagement() {
     return physicalRooms.value[idx]
   }
 
+  function updatePhysicalRoomHousekeeping(id, housekeepingInfo = {}) {
+    const idx = physicalRooms.value.findIndex((r) => r.id === id)
+    if (idx === -1) return null
+    physicalRooms.value[idx] = {
+      ...physicalRooms.value[idx],
+      ...housekeepingInfo,
+    }
+    return physicalRooms.value[idx]
+  }
+
   function isRoomNumberTaken(roomNumber, excludeId = null) {
     const normalized = String(roomNumber || '').trim().toLowerCase()
     if (!normalized) return false
@@ -224,6 +234,7 @@ export function useRoomsManagement() {
     addPhysicalRoom,
     updatePhysicalRoom,
     setPhysicalRoomStatus,
+    updatePhysicalRoomHousekeeping,
     isRoomNumberTaken,
     formatCurrency,
   }

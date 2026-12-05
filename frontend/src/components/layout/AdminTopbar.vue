@@ -123,7 +123,7 @@
             class="px-2 text-none"
           >
             <v-avatar size="36" color="primary" class="mr-2 elevation-1">
-              <span class="text-caption font-weight-bold" style="color: #D5AD52">AD</span>
+              <span class="text-caption font-weight-bold" style="color: #EFBF04">AD</span>
             </v-avatar>
             <div class="d-none d-sm-flex flex-column align-start mr-1 text-left">
               <span class="text-body-2 font-weight-semibold leading-tight">Admin</span>
@@ -251,8 +251,8 @@ const sampleNotifications = [
   width: 60px;
   height: 30px;
   border-radius: 999px;
-  background-color: rgba(20, 43, 73, 0.08);
-  border: 1px solid rgba(213, 173, 82, 0.45);
+  background-color: rgba(20, 34, 71, 0.08);
+  border: 1px solid rgba(239, 191, 4, 0.45);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -261,12 +261,12 @@ const sampleNotifications = [
 }
 
 .theme-pill-toggle--dark .theme-pill-toggle__track {
-  background-color: rgba(213, 173, 82, 0.15);
-  border-color: rgba(213, 173, 82, 0.65);
+  background-color: rgba(239, 191, 4, 0.15);
+  border-color: rgba(239, 191, 4, 0.65);
 }
 
 .theme-pill-toggle__sun {
-  color: #D5AD52;
+  color: #EFBF04;
   z-index: 1;
 }
 
@@ -276,7 +276,7 @@ const sampleNotifications = [
 }
 
 .theme-pill-toggle--dark .theme-pill-toggle__moon {
-  color: #F5DC90;
+  color: #F8DA5B;
 }
 
 .theme-pill-toggle__thumb {
@@ -286,12 +286,12 @@ const sampleNotifications = [
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: rgba(213, 173, 82, 0.28);
+  background: rgba(239, 191, 4, 0.28);
   transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .theme-pill-toggle--dark .theme-pill-toggle__thumb {
   transform: translateX(30px);
-  background: rgba(213, 173, 82, 0.35);
+  background: rgba(239, 191, 4, 0.35);
 }
 </style>

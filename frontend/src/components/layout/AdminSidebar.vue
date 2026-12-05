@@ -134,12 +134,12 @@ const navItems = [
 
 <style scoped>
 .admin-sidebar {
-  background: linear-gradient(180deg, #142B49 0%, #10233C 100%) !important;
+  background: #142247 !important;
 }
 
 .v-theme--resotelDark .admin-sidebar {
-  background: linear-gradient(180deg, #0E1826 0%, #0A121D 100%) !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+  background: #142247 !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
 .sidebar-nav-item {
@@ -149,20 +149,20 @@ const navItems = [
 }
 
 .sidebar-nav-item:hover {
-  background-color: rgba(213, 173, 82, 0.14) !important;
+  background-color: rgba(239, 191, 4, 0.14) !important;
   color: #FFFFFF !important;
 }
 
 /* Gold active item matching the uploaded design mockup */
 .sidebar-nav-item--active {
-  background: linear-gradient(90deg, #D5AD52 0%, #C79E42 100%) !important;
-  color: #142B49 !important;
+  background: linear-gradient(90deg, #EFBF04 0%, #D9AD04 100%) !important;
+  color: #142247 !important;
   font-weight: 700 !important;
-  box-shadow: 0 4px 12px rgba(213, 173, 82, 0.25);
+  box-shadow: 0 4px 12px rgba(239, 191, 4, 0.25);
 }
 
 .sidebar-nav-item--active :deep(.v-icon) {
-  color: #142B49 !important;
+  color: #142247 !important;
   opacity: 1 !important;
 }
 

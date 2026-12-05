@@ -18,9 +18,9 @@
     >
       <defs>
         <linearGradient id="resotelGold" x1="10%" y1="0%" x2="90%" y2="100%">
-          <stop offset="0%" stop-color="#F5DC90" />
-          <stop offset="50%" stop-color="#D5AD52" />
-          <stop offset="100%" stop-color="#AC832A" />
+          <stop offset="0%" stop-color="#F8DA5B" />
+          <stop offset="50%" stop-color="#EFBF04" />
+          <stop offset="100%" stop-color="#C29B03" />
         </linearGradient>
       </defs>
 
@@ -120,7 +120,7 @@ defineProps({
 
 .resotel-logo__tagline {
   font-family: var(--font-sans);
-  color: #D5AD52;
+  color: #EFBF04;
   letter-spacing: 0.08em;
   font-weight: 500;
   margin-top: 2px;

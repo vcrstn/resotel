@@ -385,7 +385,7 @@
       rounded="lg"
     >
       <div class="d-flex align-center ga-2">
-        <v-icon icon="mdi-check-circle" color="#D5AD52" size="20" />
+        <v-icon icon="mdi-check-circle" color="#EFBF04" size="20" />
         <span class="text-body-2 font-weight-medium">{{ snackbar.message }}</span>
       </div>
       <template #actions>
@@ -646,6 +646,6 @@ function cancelStatusChange() {
 }
 
 .table-hover-row:hover {
-  background-color: rgba(213, 173, 82, 0.05);
+  background-color: rgba(239, 191, 4, 0.05);
 }
 </style>

@@ -658,6 +658,6 @@ defineExpose({
 }
 
 .table-hover-row:hover {
-  background-color: rgba(213, 173, 82, 0.06);
+  background-color: rgba(239, 191, 4, 0.06);
 }
 </style>

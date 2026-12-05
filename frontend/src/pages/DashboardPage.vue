@@ -45,12 +45,12 @@
                 <span class="d-inline-flex align-center ga-1">
                   <span
                     class="legend-dot"
-                    :style="{ background: isDark ? '#7FA9E0' : '#142B49' }"
+                    :style="{ background: isDark ? '#7FA9E0' : '#142247' }"
                   />
                   {{ activeChartSeries.currentLegend }}
                 </span>
                 <span class="d-inline-flex align-center ga-1">
-                  <span class="legend-dot" style="background: #D5AD52" />
+                  <span class="legend-dot" style="background: #EFBF04" />
                   {{ activeChartSeries.previousLegend }}
                 </span>
               </div>
@@ -78,18 +78,18 @@
                 <linearGradient id="navyAreaGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop
                     offset="0%"
-                    :stop-color="isDark ? '#7FA9E0' : '#142B49'"
+                    :stop-color="isDark ? '#7FA9E0' : '#142247'"
                     stop-opacity="0.15"
                   />
                   <stop
                     offset="100%"
-                    :stop-color="isDark ? '#7FA9E0' : '#142B49'"
+                    :stop-color="isDark ? '#7FA9E0' : '#142247'"
                     stop-opacity="0.0"
                   />
                 </linearGradient>
                 <linearGradient id="goldAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#D5AD52" stop-opacity="0.18" />
-                  <stop offset="100%" stop-color="#D5AD52" stop-opacity="0.0" />
+                  <stop offset="0%" stop-color="#EFBF04" stop-opacity="0.18" />
+                  <stop offset="100%" stop-color="#EFBF04" stop-opacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -119,13 +119,13 @@
               <path :d="chartGeometry.previousAreaPath" fill="url(#goldAreaGrad)" />
               <polyline
                 fill="none"
-                stroke="#D5AD52"
+                stroke="#EFBF04"
                 stroke-width="2.2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 :points="chartGeometry.previousPolyline"
               />
-              <g fill="#D5AD52">
+              <g fill="#EFBF04">
                 <circle
                   v-for="(pt, idx) in chartGeometry.previousPoints"
                   :key="'prev-' + idx"
@@ -141,13 +141,13 @@
               <path :d="chartGeometry.currentAreaPath" fill="url(#navyAreaGrad)" />
               <polyline
                 fill="none"
-                :stroke="isDark ? '#7FA9E0' : '#142B49'"
+                :stroke="isDark ? '#7FA9E0' : '#142247'"
                 stroke-width="2.6"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 :points="chartGeometry.currentPolyline"
               />
-              <g :fill="isDark ? '#7FA9E0' : '#142B49'">
+              <g :fill="isDark ? '#7FA9E0' : '#142247'">
                 <circle
                   v-for="(pt, idx) in chartGeometry.currentPoints"
                   :key="'curr-' + idx"
@@ -209,7 +209,7 @@
                   cy="72"
                   r="54"
                   fill="none"
-                  :stroke="isDark ? '#5B8FD6' : '#142B49'"
+                  :stroke="isDark ? '#5B8FD6' : '#142247'"
                   stroke-width="15"
                   stroke-dasharray="264.65 339.29"
                   stroke-dashoffset="84.82"
@@ -222,7 +222,7 @@
                   cy="72"
                   r="54"
                   fill="none"
-                  stroke="#D5AD52"
+                  stroke="#EFBF04"
                   stroke-width="15"
                   stroke-dasharray="67.86 339.29"
                   stroke-dashoffset="-179.83"
@@ -568,8 +568,8 @@ function openReservationDetail(reservation) {
 }
 
 .period-filter-btn--active {
-  background-color: #D5AD52;
-  color: #142B49 !important;
+  background-color: #EFBF04;
+  color: #142247 !important;
   opacity: 1;
 }
 
@@ -578,6 +578,6 @@ function openReservationDetail(reservation) {
 }
 
 .reservation-row:hover {
-  background-color: rgba(213, 173, 82, 0.05);
+  background-color: rgba(239, 191, 4, 0.05);
 }
 </style>

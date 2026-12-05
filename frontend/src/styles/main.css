@@ -1,8 +1,8 @@
 :root {
-  --resotel-navy: #142B49;
-  --resotel-deep-navy: #111C2B;
-  --resotel-gold: #D5AD52;
-  --resotel-gold-hover: #C49B3E;
+  --resotel-navy: #142247;
+  --resotel-deep-navy: #0D162E;
+  --resotel-gold: #EFBF04;
+  --resotel-gold-hover: #D9AD04;
   --resotel-offwhite: #F5F6F8;
   --resotel-charcoal: #263445;
 
@@ -12,13 +12,13 @@
     'Helvetica Neue', Arial, sans-serif;
 
   --scrollbar-thumb-idle: rgba(0, 0, 0, 0);
-  --scrollbar-thumb-hover: rgba(20, 43, 73, 0.28);
-  --scrollbar-thumb-active: rgba(20, 43, 73, 0.46);
+  --scrollbar-thumb-hover: rgba(20, 34, 71, 0.28);
+  --scrollbar-thumb-active: rgba(20, 34, 71, 0.46);
 }
 
 .v-theme--resotelDark {
-  --scrollbar-thumb-hover: rgba(213, 173, 82, 0.34);
-  --scrollbar-thumb-active: rgba(213, 173, 82, 0.56);
+  --scrollbar-thumb-hover: rgba(239, 191, 4, 0.34);
+  --scrollbar-thumb-active: rgba(239, 191, 4, 0.56);
 }
 
 /* ==========================================================================
@@ -142,7 +142,7 @@ svg text {
 
 /* Sidebar uses light/gold thumb against dark navy drawer background */
 .admin-sidebar:hover .v-navigation-drawer__content {
-  scrollbar-color: rgba(213, 173, 82, 0.38) transparent;
+  scrollbar-color: rgba(239, 191, 4, 0.38) transparent;
 }
 
 /* Chromium / Safari / Edge WebKit scrollbar rules */
@@ -181,11 +181,11 @@ svg text {
 }
 
 .admin-sidebar:hover .v-navigation-drawer__content::-webkit-scrollbar-thumb {
-  background-color: rgba(213, 173, 82, 0.36);
+  background-color: rgba(239, 191, 4, 0.36);
 }
 
 .admin-sidebar .v-navigation-drawer__content::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(213, 173, 82, 0.6);
+  background-color: rgba(239, 191, 4, 0.6);
 }
 
 /* Preserve native touch momentum scrolling on mobile / touch devices */
@@ -201,7 +201,7 @@ svg text {
 /* Subtle luxury card border and elevation that adapts to light/dark themes */
 .resotel-card {
   border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 2px 10px rgba(17, 28, 43, 0.04) !important;
+  box-shadow: 0 2px 10px rgba(20, 34, 71, 0.04) !important;
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
@@ -217,30 +217,30 @@ svg text {
 
 .resotel-card--interactive:hover {
   transform: translateY(-2px);
-  border-color: rgba(213, 173, 82, 0.55) !important;
-  box-shadow: 0 8px 20px rgba(20, 43, 73, 0.09) !important;
+  border-color: rgba(239, 191, 4, 0.55) !important;
+  box-shadow: 0 8px 20px rgba(20, 34, 71, 0.09) !important;
 }
 
 .v-theme--resotelDark .resotel-card--interactive:hover {
-  border-color: rgba(213, 173, 82, 0.5) !important;
+  border-color: rgba(239, 191, 4, 0.5) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
 }
 
 /* Gold primary action button styling */
 .btn-gold {
-  background-color: #D5AD52 !important;
-  color: #142B49 !important;
+  background-color: #EFBF04 !important;
+  color: #142247 !important;
   font-weight: 600 !important;
   letter-spacing: 0.01em !important;
   text-transform: none !important;
 }
 
 .btn-gold:hover {
-  background-color: #C59D43 !important;
+  background-color: #D9AD04 !important;
 }
 
 .btn-navy {
-  background-color: #142B49 !important;
+  background-color: #142247 !important;
   color: #FFFFFF !important;
   font-weight: 600 !important;
   letter-spacing: 0.01em !important;

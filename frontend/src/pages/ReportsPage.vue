@@ -52,7 +52,7 @@
                 :style="{
                   height: bar.height + 'px',
                   maxWidth: '28px',
-                  backgroundColor: '#D5AD52',
+                  backgroundColor: '#EFBF04',
                 }"
               />
               <span class="text-caption text-medium-emphasis mt-2" style="font-size: 0.7rem">

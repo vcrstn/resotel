@@ -163,7 +163,7 @@ defineEmits(['update:modelValue', 'edit'])
 
 <style scoped>
 .detail-section {
-  background-color: rgba(20, 43, 73, 0.03);
+  background-color: rgba(20, 34, 71, 0.03);
   border: 1px solid rgba(148, 163, 184, 0.16);
 }
 

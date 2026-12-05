@@ -166,7 +166,7 @@ defineEmits(['update:modelValue', 'edit', 'inspect-reservation'])
 
 <style scoped>
 .profile-section {
-  background-color: rgba(20, 43, 73, 0.03);
+  background-color: rgba(20, 34, 71, 0.03);
   border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
@@ -181,12 +181,12 @@ defineEmits(['update:modelValue', 'edit', 'inspect-reservation'])
 }
 
 .history-row:hover {
-  background-color: rgba(213, 173, 82, 0.06);
+  background-color: rgba(239, 191, 4, 0.06);
 }
 
 .reservation-link {
   text-decoration: underline;
-  text-decoration-color: rgba(213, 173, 82, 0.6);
+  text-decoration-color: rgba(239, 191, 4, 0.6);
   text-underline-offset: 3px;
 }
 </style>

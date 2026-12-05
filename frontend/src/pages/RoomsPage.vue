@@ -119,7 +119,7 @@
       rounded="lg"
     >
       <div class="d-flex align-center ga-2">
-        <v-icon icon="mdi-check-circle" color="#D5AD52" size="20" />
+        <v-icon icon="mdi-check-circle" color="#EFBF04" size="20" />
         <span class="text-body-2 font-weight-medium">{{ snackbar.message }}</span>
       </div>
       <template #actions>
@@ -178,7 +178,7 @@ function handlePrimaryAddAction() {
 }
 
 .rooms-tabs-header {
-  background-color: rgba(20, 43, 73, 0.015);
+  background-color: rgba(20, 34, 71, 0.015);
 }
 
 .v-theme--resotelDark .rooms-tabs-header {

@@ -47,11 +47,11 @@
 
               <div class="d-flex justify-center ga-4 mt-8 text-caption text-grey-lighten-1">
                 <span class="d-inline-flex align-center ga-1">
-                  <v-icon icon="mdi-shield-check-outline" size="16" color="#D5AD52" />
+                  <v-icon icon="mdi-shield-check-outline" size="16" color="#EFBF04" />
                   Front Desk Portal
                 </span>
                 <span class="d-inline-flex align-center ga-1">
-                  <v-icon icon="mdi-star-four-points-outline" size="16" color="#D5AD52" />
+                  <v-icon icon="mdi-star-four-points-outline" size="16" color="#EFBF04" />
                   Resotel Suite v1.0
                 </span>
               </div>
@@ -111,7 +111,7 @@
                 <a
                   href="#"
                   class="text-caption font-weight-semibold text-decoration-none"
-                  style="color: #D5AD52"
+                  style="color: #EFBF04"
                   @click.prevent
                 >
                   Forgot your password?
@@ -158,9 +158,9 @@ function handleUiSignIn() {
   min-height: 100vh;
   position: relative;
   background:
-    radial-gradient(circle at 18% 82%, rgba(213, 173, 82, 0.18) 0%, transparent 45%),
-    radial-gradient(circle at 85% 18%, rgba(213, 173, 82, 0.12) 0%, transparent 45%),
-    linear-gradient(135deg, #0D1828 0%, #142B49 55%, #0F1D31 100%);
+    radial-gradient(circle at 18% 82%, rgba(239, 191, 4, 0.16) 0%, transparent 45%),
+    radial-gradient(circle at 85% 18%, rgba(239, 191, 4, 0.1) 0%, transparent 45%),
+    #142247;
 }
 
 .login-topbar {
@@ -171,14 +171,14 @@ function handleUiSignIn() {
 }
 
 .login-container-card {
-  border: 1px solid rgba(213, 173, 82, 0.28);
+  border: 1px solid rgba(239, 191, 4, 0.28);
 }
 
 .login-brand-panel {
   position: relative;
   background:
-    radial-gradient(circle at 50% 35%, rgba(213, 173, 82, 0.22) 0%, transparent 65%),
-    linear-gradient(160deg, #142B49 0%, #0E1B2E 100%);
-  border-right: 1px solid rgba(213, 173, 82, 0.18);
+    radial-gradient(circle at 50% 35%, rgba(239, 191, 4, 0.18) 0%, transparent 65%),
+    #142247;
+  border-right: 1px solid rgba(239, 191, 4, 0.18);
 }
 </style>

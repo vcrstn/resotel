@@ -589,7 +589,7 @@ async function handleSubmit() {
 .new-guest-link {
   border: none;
   background: transparent;
-  color: #D5AD52;
+  color: #EFBF04;
   cursor: pointer;
   padding: 2px 4px;
   transition: opacity 0.15s ease;
@@ -649,7 +649,7 @@ async function handleSubmit() {
 }
 
 .pricing-summary-card {
-  background-color: rgba(20, 43, 73, 0.035);
+  background-color: rgba(20, 34, 71, 0.035);
   border: 1px solid rgba(148, 163, 184, 0.18);
 }
 
@@ -663,7 +663,7 @@ async function handleSubmit() {
 }
 
 .total-gold {
-  color: #D5AD52;
+  color: #EFBF04;
   letter-spacing: -0.01em;
 }
 </style>

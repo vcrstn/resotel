@@ -17,6 +17,7 @@
             Start a new guest stay and assign room keys.
           </p>
           <v-btn
+            :to="{ name: 'CheckIn' }"
             class="btn-navy px-8"
             height="42"
             append-icon="mdi-arrow-right"
@@ -36,6 +37,7 @@
             End a guest stay, settle final folio charges, and release room.
           </p>
           <v-btn
+            :to="{ name: 'CheckOut' }"
             class="btn-navy px-8"
             height="42"
             append-icon="mdi-arrow-right"

@@ -80,6 +80,7 @@ export function usePaymentsManagement() {
         totalPaid: 0,
         outstandingBalance: 0,
         paymentCount: 0,
+        recordedPayments: [],
       }
     }
 
@@ -109,6 +110,7 @@ export function usePaymentsManagement() {
       totalPaid,
       outstandingBalance,
       paymentCount: recordedPayments.length,
+      recordedPayments,
     }
   }
 

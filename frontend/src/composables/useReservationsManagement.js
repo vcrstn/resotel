@@ -365,6 +365,57 @@ export function useReservationsManagement() {
     return reservations.value[idx]
   }
 
+  function applyCheckInUpdate(id, { roomId = '', roomNumber }) {
+    const idx = reservations.value.findIndex((r) => r.id === id)
+    if (idx === -1) return null
+
+    const existing = reservations.value[idx]
+    const timestamp = getCurrentTimestampLabel()
+    const updatedHistory = [
+      ...(existing.history || []),
+      {
+        action: `Guest checked in (Assigned Room ${roomNumber})`,
+        timestamp,
+      },
+    ]
+
+    reservations.value[idx] = {
+      ...existing,
+      status: 'Checked In',
+      roomId: roomId || existing.roomId || '',
+      roomNumber,
+      actualCheckIn: timestamp,
+      history: updatedHistory,
+    }
+
+    return reservations.value[idx]
+  }
+
+  function applyCheckOutUpdate(id, releasedRoomNumber = '') {
+    const idx = reservations.value.findIndex((r) => r.id === id)
+    if (idx === -1) return null
+
+    const existing = reservations.value[idx]
+    const timestamp = getCurrentTimestampLabel()
+    const roomSuffix = releasedRoomNumber ? ` (Released Room ${releasedRoomNumber})` : ''
+    const updatedHistory = [
+      ...(existing.history || []),
+      {
+        action: `Guest checked out${roomSuffix}`,
+        timestamp,
+      },
+    ]
+
+    reservations.value[idx] = {
+      ...existing,
+      status: 'Checked Out',
+      actualCheckOut: timestamp,
+      history: updatedHistory,
+    }
+
+    return reservations.value[idx]
+  }
+
   return {
     reservations,
     guestsDirectory,
@@ -376,6 +427,8 @@ export function useReservationsManagement() {
     updateReservation,
     updateReservationStatus,
     updateReservationPaymentState,
+    applyCheckInUpdate,
+    applyCheckOutUpdate,
     formatPeso,
     formatDisplayDate,
     calculateNights,

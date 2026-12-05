@@ -299,3 +299,32 @@ svg text {
   text-decoration: underline;
   text-decoration-color: #EFBF04;
 }
+
+/* Standalone clickable identifier button (for tables where whole rows are not clickable) */
+.id-link {
+  display: inline-block;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+  border-radius: 3px;
+  transition: color 0.14s ease, text-decoration-color 0.14s ease;
+}
+
+.id-link:hover,
+.id-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: #EFBF04;
+}
+
+.id-link:focus-visible {
+  outline: 2px solid #EFBF04;
+  outline-offset: 2px;
+}

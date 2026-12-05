@@ -9,9 +9,9 @@ export const RESERVATION_STATUSES = [
   'Cancelled',
 ]
 
-export const PAYMENT_STATUSES = ['Paid', 'Pending', 'Unpaid']
+export const PAYMENT_STATUSES = ['Paid', 'Partial', 'Pending', 'Unpaid']
 
-export const PAYMENT_METHODS = ['Card', 'Cash', 'Online']
+export const PAYMENT_METHODS = ['Cash', 'Card', 'Online']
 
 // Shared reactive frontend state for Reservations and Registered Guests
 const reservations = ref(
@@ -342,6 +342,29 @@ export function useReservationsManagement() {
     return reservations.value[idx]
   }
 
+  function updateReservationPaymentState(id, nextPaymentStatus, historyAction = '') {
+    const idx = reservations.value.findIndex((r) => r.id === id)
+    if (idx === -1) return null
+
+    const existing = reservations.value[idx]
+    const timestamp = getCurrentTimestampLabel()
+    const updatedHistory = [...(existing.history || [])]
+    if (historyAction) {
+      updatedHistory.push({
+        action: historyAction,
+        timestamp,
+      })
+    }
+
+    reservations.value[idx] = {
+      ...existing,
+      paymentStatus: nextPaymentStatus,
+      history: updatedHistory,
+    }
+
+    return reservations.value[idx]
+  }
+
   return {
     reservations,
     guestsDirectory,
@@ -352,6 +375,7 @@ export function useReservationsManagement() {
     addReservation,
     updateReservation,
     updateReservationStatus,
+    updateReservationPaymentState,
     formatPeso,
     formatDisplayDate,
     calculateNights,

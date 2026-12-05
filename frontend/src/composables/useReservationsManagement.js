@@ -133,9 +133,12 @@ export function useReservationsManagement() {
   ) {
     if (!roomTypeId) return 0
 
-    // Total reservable physical rooms belonging to this category
+    // Total reservable physical rooms belonging to this category (excluding Inactive and Under Maintenance)
     const totalPhysicalForType = physicalRooms.value.filter(
-      (rm) => rm.room_type_id === roomTypeId && rm.status !== 'Inactive'
+      (rm) =>
+        rm.room_type_id === roomTypeId &&
+        rm.status !== 'Inactive' &&
+        rm.status !== 'Maintenance'
     ).length
 
     if (!checkInIso || !checkOutIso || calculateNights(checkInIso, checkOutIso) <= 0) {

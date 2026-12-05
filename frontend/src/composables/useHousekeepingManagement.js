@@ -276,11 +276,19 @@ export function useHousekeepingManagement() {
     }
   }
 
+  function hasActiveTaskForRoom(roomId) {
+    if (!roomId) return false
+    return housekeepingTasks.value.some(
+      (t) => t.roomId === roomId && (t.status === 'Pending' || t.status === 'In Progress')
+    )
+  }
+
   return {
     housekeepingTasks,
     enrichedTasks,
     eligibleRooms,
     summaryStats,
+    hasActiveTaskForRoom,
     assignTask,
     updateTask,
     reassignTask,

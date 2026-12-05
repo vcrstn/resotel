@@ -177,6 +177,14 @@ const props = defineProps({
     type: String,
     default: 'create', // 'create' | 'edit' | 'reassign'
   },
+  preselectedRoomId: {
+    type: String,
+    default: '',
+  },
+  preselectedTaskType: {
+    type: String,
+    default: 'Cleaning',
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'saved'])
@@ -243,8 +251,10 @@ watch(
       }
     } else {
       form.value = {
-        roomId: null,
-        taskType: 'Cleaning',
+        roomId: props.preselectedRoomId || null,
+        taskType: HOUSEKEEPING_TASK_TYPES.includes(props.preselectedTaskType)
+          ? props.preselectedTaskType
+          : 'Cleaning',
         assignedStaff: '',
         priority: 'Normal',
         notes: '',

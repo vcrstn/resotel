@@ -130,12 +130,12 @@
             class="px-2 text-none"
           >
             <v-avatar size="36" color="primary" class="mr-2 elevation-1">
-              <span class="text-caption font-weight-bold" style="color: #EFBF04">AD</span>
+              <span class="text-caption font-weight-bold" style="color: #EFBF04">{{ userInitials }}</span>
             </v-avatar>
             <div class="d-none d-sm-flex flex-column align-start mr-1 text-left">
-              <span class="text-body-2 font-weight-semibold leading-tight">Admin</span>
+              <span class="text-body-2 font-weight-semibold leading-tight">{{ displayName }}</span>
               <span class="text-caption text-medium-emphasis" style="font-size: 0.7rem; line-height: 1">
-                Front Desk Manager
+                {{ displayRole }}
               </span>
             </div>
             <v-icon icon="mdi-chevron-down" size="18" class="text-medium-emphasis" />
@@ -144,8 +144,8 @@
 
         <v-card min-width="220" class="resotel-card pa-1">
           <div class="px-4 py-3">
-            <div class="text-subtitle-2 font-weight-bold">Admin User</div>
-            <div class="text-caption text-medium-emphasis">admin@resotel.hotel</div>
+            <div class="text-subtitle-2 font-weight-bold">{{ displayName }}</div>
+            <div class="text-caption text-medium-emphasis">{{ displayEmail }}</div>
           </div>
           <v-divider />
           <v-list density="compact" class="py-1">
@@ -162,8 +162,9 @@
             <v-divider class="my-1" />
             <v-list-item
               prepend-icon="mdi-logout"
-              title="View Login Page"
-              to="/login"
+              title="Sign Out"
+              :disabled="isLoggingOut"
+              @click="handleSignOut"
             />
           </v-list>
         </v-card>
@@ -174,8 +175,9 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { useAuth } from '@/composables/useAuth'
 
 defineProps({
   drawer: {
@@ -191,9 +193,27 @@ defineProps({
 defineEmits(['toggle-sidebar'])
 
 const route = useRoute()
+const router = useRouter()
 const { isDark, toggleTheme } = useAppTheme()
+const { user, userInitials, logout } = useAuth()
 
 const searchQuery = ref('')
+const isLoggingOut = ref(false)
+
+const displayName = computed(() => user.value?.name || 'Resotel User')
+const displayEmail = computed(() => user.value?.email || '')
+const displayRole = computed(() => user.value?.role_label || user.value?.role || 'Staff')
+
+async function handleSignOut() {
+  if (isLoggingOut.value) return
+  isLoggingOut.value = true
+  try {
+    await logout()
+    await router.replace('/login')
+  } finally {
+    isLoggingOut.value = false
+  }
+}
 
 const pageTitle = computed(() => route.meta?.title || 'Dashboard')
 const searchPlaceholder = computed(

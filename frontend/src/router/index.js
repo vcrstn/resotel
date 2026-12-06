@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { setOnUnauthorizedHandler, useAuth } from '@/composables/useAuth'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import LoginPage from '@/pages/LoginPage.vue'
@@ -22,11 +23,15 @@ const routes = [
     meta: {
       title: 'Sign In',
       subtitle: 'Access the Resotel Management Portal',
+      guestOnly: true,
     },
   },
   {
     path: '/',
     component: AdminLayout,
+    meta: {
+      requiresAuth: true,
+    },
     children: [
       {
         path: '',
@@ -165,6 +170,42 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+})
+
+setOnUnauthorizedHandler(() => {
+  const current = router.currentRoute.value
+  if (current?.name === 'Login') return
+  const redirect = current?.fullPath && current.fullPath !== '/' ? current.fullPath : undefined
+  router.replace({
+    name: 'Login',
+    query: redirect ? { redirect } : undefined,
+  })
+})
+
+router.beforeEach(async (to) => {
+  const requiresAuth = to.matched.some((record) => record.meta?.requiresAuth)
+  const guestOnly = to.matched.some((record) => record.meta?.guestOnly)
+
+  if (!requiresAuth && !guestOnly) {
+    return true
+  }
+
+  const { ensureAuth } = useAuth()
+  const authenticated = await ensureAuth()
+
+  if (requiresAuth && !authenticated) {
+    const redirect = to.fullPath && to.fullPath !== '/' ? to.fullPath : undefined
+    return {
+      name: 'Login',
+      query: redirect ? { redirect } : undefined,
+    }
+  }
+
+  if (guestOnly && authenticated) {
+    return { name: 'Dashboard' }
+  }
+
+  return true
 })
 
 router.afterEach((to) => {

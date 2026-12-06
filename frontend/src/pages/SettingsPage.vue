@@ -595,99 +595,64 @@
               <div>
                 <h2 class="text-subtitle-1 font-weight-bold mb-0">My Account</h2>
                 <div class="text-caption text-medium-emphasis">
-                  Administrator display profile for this session.
+                  Authenticated user profile for this session.
                 </div>
               </div>
               <v-chip
-                v-if="isSectionDirty('account')"
-                color="warning"
+                :color="authUser?.is_active !== false ? 'success' : 'error'"
                 variant="tonal"
                 size="x-small"
                 class="font-weight-semibold"
               >
-                Unsaved changes
+                {{ authUser?.is_active !== false ? 'Active Account' : 'Inactive' }}
               </v-chip>
             </div>
 
             <v-divider class="mb-5" />
 
-            <v-form ref="accountFormRef" @submit.prevent="handleSaveSection('account')">
-              <v-alert
-                v-if="sectionError"
-                type="error"
-                variant="tonal"
-                density="compact"
-                class="mb-4 text-body-2"
-                closable
-                @click:close="sectionError = ''"
-              >
-                {{ sectionError }}
-              </v-alert>
+            <v-row dense>
+              <v-col cols="12" sm="6">
+                <label class="field-label">Full Name</label>
+                <v-text-field
+                  :model-value="authUser?.name || '—'"
+                  readonly
+                  variant="solo-filled"
+                  flat
+                  density="compact"
+                  hide-details
+                />
+              </v-col>
 
-              <v-row dense>
-                <v-col cols="12" sm="6">
-                  <label class="field-label">Full Name</label>
-                  <v-text-field
-                    v-model="drafts.account.name"
-                    density="compact"
-                    variant="outlined"
-                    hide-details="auto"
-                    :rules="[(v) => !!(v && v.trim()) || 'Name is required']"
-                  />
-                </v-col>
+              <v-col cols="12" sm="6">
+                <label class="field-label">Email Address</label>
+                <v-text-field
+                  :model-value="authUser?.email || '—'"
+                  readonly
+                  variant="solo-filled"
+                  flat
+                  density="compact"
+                  hide-details
+                />
+              </v-col>
 
-                <v-col cols="12" sm="6">
-                  <label class="field-label">Email Address</label>
-                  <v-text-field
-                    v-model="drafts.account.email"
-                    type="email"
-                    density="compact"
-                    variant="outlined"
-                    hide-details="auto"
-                    :rules="emailRules"
-                  />
-                </v-col>
+              <v-col cols="12" sm="6" class="mt-2">
+                <label class="field-label">Role</label>
+                <v-text-field
+                  :model-value="authUser?.role_label || authUser?.role || '—'"
+                  readonly
+                  variant="solo-filled"
+                  flat
+                  density="compact"
+                  hide-details
+                />
+              </v-col>
+            </v-row>
 
-                <v-col cols="12" sm="6" class="mt-2">
-                  <label class="field-label">Role</label>
-                  <v-text-field
-                    :model-value="drafts.account.role"
-                    readonly
-                    variant="solo-filled"
-                    flat
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-              </v-row>
+            <v-divider class="my-5" />
 
-              <v-divider class="my-5" />
-
-              <div class="d-flex flex-wrap align-center justify-space-between ga-3">
-                <div class="text-caption text-medium-emphasis">
-                  Password updates require backend authentication integration (frontend preview mode active).
-                </div>
-
-                <div class="d-flex align-center ga-2 ml-auto">
-                  <v-btn
-                    variant="text"
-                    class="text-none font-weight-semibold px-4"
-                    :disabled="!isSectionDirty('account')"
-                    @click="handleCancelSection('account')"
-                  >
-                    Cancel
-                  </v-btn>
-                  <v-btn
-                    type="submit"
-                    class="btn-gold px-5"
-                    height="38"
-                    :disabled="!isSectionDirty('account')"
-                  >
-                    Save Changes
-                  </v-btn>
-                </div>
-              </div>
-            </v-form>
+            <div class="text-caption text-medium-emphasis">
+              Account details are synced from your authenticated Resotel session. Profile and password updates will be added in a subsequent release.
+            </div>
           </template>
         </v-card>
       </v-col>
@@ -712,6 +677,7 @@ import { ref, reactive } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { useAuth } from '@/composables/useAuth'
 import {
   RESERVATION_STATUSES,
   PAYMENT_METHODS,
@@ -725,6 +691,7 @@ import {
 } from '@/composables/useSettingsManagement'
 
 const { isDark, setTheme } = useAppTheme()
+const { user: authUser } = useAuth()
 const { settingsState, getSectionSnapshot, saveSection } = useSettingsManagement()
 
 const sections = [
@@ -754,7 +721,6 @@ const logoInputRef = ref(null)
 const hotelProfileFormRef = ref(null)
 const generalFormRef = ref(null)
 const reservationFormRef = ref(null)
-const accountFormRef = ref(null)
 
 // Per-section drafts preserved while switching tabs so unsaved edits are never silently lost
 const drafts = reactive({
@@ -762,7 +728,6 @@ const drafts = reactive({
   general: getSectionSnapshot('general'),
   reservation: getSectionSnapshot('reservation'),
   notifications: getSectionSnapshot('notifications'),
-  account: getSectionSnapshot('account'),
 })
 
 const snackbar = ref({
@@ -776,7 +741,7 @@ const emailRules = [
 ]
 
 function isSectionDirty(key) {
-  if (key === 'appearance') return false
+  if (key === 'appearance' || key === 'account') return false
   return JSON.stringify(drafts[key]) !== JSON.stringify(settingsState.value[key])
 }
 
@@ -788,8 +753,6 @@ function getFormRef(key) {
       return generalFormRef.value
     case 'reservation':
       return reservationFormRef.value
-    case 'account':
-      return accountFormRef.value
     default:
       return null
   }

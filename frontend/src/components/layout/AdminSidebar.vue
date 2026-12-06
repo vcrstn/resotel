@@ -106,14 +106,14 @@
             >
               <template #prepend>
                 <v-avatar :size="isCompactHeight ? 34 : 38" color="secondary" class="font-weight-bold text-primary">
-                  <span>AA</span>
+                  <span>{{ userInitials }}</span>
                 </v-avatar>
               </template>
               <v-list-item-title class="text-white font-weight-semibold text-body-2">
-                Admin User
+                {{ displayName }}
               </v-list-item-title>
               <v-list-item-subtitle class="text-grey-lighten-1 text-caption">
-                System Admin
+                {{ displayRole }}
               </v-list-item-subtitle>
               <template #append>
                 <v-icon icon="mdi-chevron-up" size="18" color="grey-lighten-1" />
@@ -132,9 +132,9 @@
               <v-divider class="my-1" />
               <v-list-item
                 prepend-icon="mdi-logout"
-                title="Sign Out (Login UI)"
-                to="/login"
-                @click="handleNavClick"
+                title="Sign Out"
+                :disabled="isLoggingOut"
+                @click="handleSignOut"
               />
             </v-list>
           </v-card>
@@ -146,9 +146,10 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
+import { useAuth } from '@/composables/useAuth'
 
 const props = defineProps({
   drawer: {
@@ -168,7 +169,25 @@ const props = defineProps({
 const emit = defineEmits(['update:drawer'])
 
 const route = useRoute()
+const router = useRouter()
 const { height } = useDisplay()
+const { user, userInitials, logout } = useAuth()
+
+const isLoggingOut = ref(false)
+const displayName = computed(() => user.value?.name || 'Resotel User')
+const displayRole = computed(() => user.value?.role_label || user.value?.role || 'Staff')
+
+async function handleSignOut() {
+  if (isLoggingOut.value) return
+  isLoggingOut.value = true
+  try {
+    handleNavClick()
+    await logout()
+    await router.replace('/login')
+  } finally {
+    isLoggingOut.value = false
+  }
+}
 
 const primaryNavItems = [
   { title: 'Dashboard', icon: 'mdi-home-outline', to: '/', exact: true },

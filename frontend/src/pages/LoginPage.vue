@@ -1,6 +1,6 @@
 <template>
   <div class="login-page fill-height d-flex align-center justify-center pa-4">
-    <!-- Top-Right Theme Toggle & Quick Preview Link -->
+    <!-- Top-Right Theme Toggle -->
     <div class="login-topbar d-flex align-center ga-3">
       <v-btn
         variant="tonal"
@@ -11,16 +11,6 @@
         @click="toggleTheme"
       >
         {{ isDark ? 'Light Mode' : 'Dark Mode' }}
-      </v-btn>
-      <v-btn
-        to="/"
-        variant="outlined"
-        color="secondary"
-        size="small"
-        append-icon="mdi-arrow-right"
-        class="text-none"
-      >
-        Go to Dashboard
       </v-btn>
     </div>
 
@@ -71,7 +61,31 @@
               </p>
             </div>
 
-            <v-form @submit.prevent="handleUiSignIn">
+            <v-alert
+              v-if="errorMessage"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="mb-4 text-body-2"
+              closable
+              @click:close="errorMessage = ''"
+            >
+              {{ errorMessage }}
+            </v-alert>
+
+            <v-alert
+              v-if="infoMessage"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-4 text-body-2"
+              closable
+              @click:close="infoMessage = ''"
+            >
+              {{ infoMessage }}
+            </v-alert>
+
+            <v-form ref="loginFormRef" @submit.prevent="handleSignIn">
               <div class="mb-4">
                 <label class="text-caption font-weight-semibold d-block mb-1">
                   Email Address
@@ -82,6 +96,9 @@
                   placeholder="admin@resotel.hotel"
                   prepend-inner-icon="mdi-email-outline"
                   autocomplete="username"
+                  :rules="emailRules"
+                  :disabled="isSubmitting"
+                  hide-details="auto"
                 />
               </div>
 
@@ -96,6 +113,9 @@
                   prepend-inner-icon="mdi-lock-outline"
                   :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
                   autocomplete="current-password"
+                  :rules="passwordRules"
+                  :disabled="isSubmitting"
+                  hide-details="auto"
                   @click:append-inner="showPassword = !showPassword"
                 />
               </div>
@@ -107,12 +127,13 @@
                   density="compact"
                   hide-details
                   color="secondary"
+                  :disabled="isSubmitting"
                 />
                 <a
                   href="#"
                   class="text-caption font-weight-semibold text-decoration-none"
                   style="color: #EFBF04"
-                  @click.prevent
+                  @click.prevent="handleForgotPassword"
                 >
                   Forgot your password?
                 </a>
@@ -123,6 +144,8 @@
                 block
                 height="46"
                 class="btn-gold text-body-1"
+                :loading="isSubmitting"
+                :disabled="isSubmitting"
               >
                 Sign In
               </v-btn>
@@ -136,20 +159,70 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { extractAuthErrorMessage, useAuth } from '@/composables/useAuth'
 
+const route = useRoute()
 const router = useRouter()
 const { isDark, toggleTheme } = useAppTheme()
+const { login } = useAuth()
 
-const email = ref('admin@resotel.hotel')
-const password = ref('••••••••••••')
+const loginFormRef = ref(null)
+const email = ref('')
+const password = ref('')
 const showPassword = ref(false)
-const rememberMe = ref(true)
+const rememberMe = ref(false)
+const isSubmitting = ref(false)
+const errorMessage = ref('')
+const infoMessage = ref('')
 
-function handleUiSignIn() {
-  router.push('/')
+const emailRules = [
+  (value) => Boolean(value && value.trim()) || 'Email address is required.',
+  (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value).trim()) || 'Enter a valid email address.',
+]
+
+const passwordRules = [
+  (value) => Boolean(value && value.length > 0) || 'Password is required.',
+]
+
+function resolveRedirectTarget() {
+  const redirect = route.query?.redirect
+  if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')) {
+    return redirect
+  }
+  return '/'
+}
+
+function handleForgotPassword() {
+  errorMessage.value = ''
+  infoMessage.value = 'Please contact your Resotel system administrator to reset your account password.'
+}
+
+async function handleSignIn() {
+  errorMessage.value = ''
+  infoMessage.value = ''
+
+  const validation = await loginFormRef.value?.validate()
+  if (validation && !validation.valid) {
+    return
+  }
+
+  isSubmitting.value = true
+  try {
+    await login({
+      email: email.value,
+      password: password.value,
+      rememberMe: rememberMe.value,
+    })
+    password.value = ''
+    await router.replace(resolveRedirectTarget())
+  } catch (error) {
+    errorMessage.value = extractAuthErrorMessage(error)
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 

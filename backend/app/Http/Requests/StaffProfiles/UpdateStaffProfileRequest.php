@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Requests\StaffProfiles;
+
+use App\Enums\EmploymentStatus;
+use App\Enums\StaffDepartment;
+use App\Models\StaffProfile;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+class UpdateStaffProfileRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('staff_profiles.manage') ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $normalized = [];
+
+        foreach (['employee_number', 'first_name', 'middle_name', 'last_name', 'position', 'contact_number', 'notes'] as $field) {
+            if ($this->has($field) && is_string($this->input($field))) {
+                $trimmed = trim($this->input($field));
+                $normalized[$field] = $trimmed === '' ? null : $trimmed;
+            }
+        }
+
+        foreach (['department', 'employment_status'] as $enumField) {
+            if ($this->has($enumField) && is_string($this->input($enumField))) {
+                $normalized[$enumField] = strtolower(trim($this->input($enumField)));
+            }
+        }
+
+        if ($normalized !== []) {
+            $this->merge($normalized);
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        /** @var StaffProfile $staffProfile */
+        $staffProfile = $this->route('staffProfile');
+
+        return [
+            'user_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                'exists:users,id',
+                Rule::unique('staff_profiles', 'user_id')->ignore($staffProfile->id),
+            ],
+            'employee_number' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('staff_profiles', 'employee_number')->ignore($staffProfile->id),
+            ],
+            'first_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'middle_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'last_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'department' => ['sometimes', 'required', 'string', Rule::enum(StaffDepartment::class)],
+            'position' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'contact_number' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'employment_status' => ['sometimes', 'required', 'string', Rule::enum(EmploymentStatus::class)],
+            'hire_date' => ['sometimes', 'nullable', 'date'],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                /** @var StaffProfile $staffProfile */
+                $staffProfile = $this->route('staffProfile');
+
+                $effectiveUserId = $this->exists('user_id')
+                    ? $this->input('user_id')
+                    : $staffProfile->user_id;
+
+                $effectiveDepartment = $this->exists('department')
+                    ? $this->input('department')
+                    : $staffProfile->department?->value;
+
+                if (
+                    $effectiveUserId !== null
+                    && in_array($effectiveDepartment, [StaffDepartment::HOUSEKEEPING->value, StaffDepartment::MAINTENANCE->value], true)
+                ) {
+                    $validator->errors()->add(
+                        'user_id',
+                        'Housekeeping and maintenance employees do not hold system login accounts; detach user_id first.'
+                    );
+                }
+            },
+        ];
+    }
+}

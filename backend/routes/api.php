@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\RoomTypeController;
+use App\Http\Controllers\Api\StaffProfileController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -37,4 +39,42 @@ Route::prefix('auth')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])
         ->middleware('auth:sanctum')
         ->name('api.auth.logout');
+});
+
+Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    Route::prefix('staff-profiles')->name('api.staff-profiles.')->group(function (): void {
+        Route::get('/', [StaffProfileController::class, 'index'])
+            ->middleware('permission:staff_profiles.view')
+            ->name('index');
+        Route::post('/', [StaffProfileController::class, 'store'])
+            ->middleware('permission:staff_profiles.manage')
+            ->name('store');
+        Route::get('/{staffProfile}', [StaffProfileController::class, 'show'])
+            ->middleware('permission:staff_profiles.view')
+            ->name('show');
+        Route::match(['put', 'patch'], '/{staffProfile}', [StaffProfileController::class, 'update'])
+            ->middleware('permission:staff_profiles.manage')
+            ->name('update');
+        Route::delete('/{staffProfile}', [StaffProfileController::class, 'destroy'])
+            ->middleware('permission:staff_profiles.manage')
+            ->name('destroy');
+    });
+
+    Route::prefix('room-types')->name('api.room-types.')->group(function (): void {
+        Route::get('/', [RoomTypeController::class, 'index'])
+            ->middleware('permission:room_types.view')
+            ->name('index');
+        Route::post('/', [RoomTypeController::class, 'store'])
+            ->middleware('permission:room_types.manage')
+            ->name('store');
+        Route::get('/{roomType}', [RoomTypeController::class, 'show'])
+            ->middleware('permission:room_types.view')
+            ->name('show');
+        Route::match(['put', 'patch'], '/{roomType}', [RoomTypeController::class, 'update'])
+            ->middleware('permission:room_types.manage')
+            ->name('update');
+        Route::delete('/{roomType}', [RoomTypeController::class, 'destroy'])
+            ->middleware('permission:room_types.manage')
+            ->name('destroy');
+    });
 });

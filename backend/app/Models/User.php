@@ -23,6 +23,13 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     /**
+     * Per-instance memoized permission names for the user's assigned role.
+     *
+     * @var list<string>|null
+     */
+    private ?array $cachedPermissionNames = null;
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -57,6 +64,60 @@ class User extends Authenticatable
         }
 
         return false;
+    }
+
+    /**
+     * Resolve permission names granted to this user's role from the RBAC tables.
+     *
+     * @return list<string>
+     */
+    public function permissionNames(): array
+    {
+        if ($this->role === null) {
+            return [];
+        }
+
+        if ($this->cachedPermissionNames !== null) {
+            return $this->cachedPermissionNames;
+        }
+
+        if ($this->relationLoaded('roleDefinition') && $this->roleDefinition?->relationLoaded('permissions')) {
+            return $this->cachedPermissionNames = $this->roleDefinition->permissions
+                ->pluck('name')
+                ->values()
+                ->all();
+        }
+
+        $roleSlug = $this->role->value;
+
+        return $this->cachedPermissionNames = Permission::query()
+            ->whereHas('roles', static function ($query) use ($roleSlug): void {
+                $query->where('slug', $roleSlug);
+            })
+            ->pluck('name')
+            ->values()
+            ->all();
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return in_array($permission, $this->permissionNames(), true);
+    }
+
+    public function hasAnyPermission(string ...$permissions): bool
+    {
+        foreach ($permissions as $permission) {
+            if ($this->hasPermission($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function flushPermissionCache(): void
+    {
+        $this->cachedPermissionNames = null;
     }
 
     /**

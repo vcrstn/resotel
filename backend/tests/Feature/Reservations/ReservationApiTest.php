@@ -1,0 +1,473 @@
+<?php
+
+namespace Tests\Feature\Reservations;
+
+use App\Enums\PaymentMethod;
+use App\Enums\ReservationRoomStatus;
+use App\Enums\ReservationStatus;
+use App\Enums\RoomStatus;
+use App\Enums\RoomTypeStatus;
+use App\Enums\UserRole;
+use App\Models\Guest;
+use App\Models\Permission;
+use App\Models\Reservation;
+use App\Models\Role;
+use App\Models\Room;
+use App\Models\RoomType;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ReservationApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolePermissionSeeder::class);
+    }
+
+    /**
+     * @return array{deluxe: RoomType, suite: RoomType, r301: Room, r302: Room, r501: Room, r502: Room}
+     */
+    private function seedInventory(): array
+    {
+        $deluxe = RoomType::query()->create([
+            'name' => 'Deluxe Room',
+            'base_price' => 3500.00,
+            'max_occupancy' => 2,
+            'bed_type' => '1 King Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $suite = RoomType::query()->create([
+            'name' => 'Executive Suite',
+            'base_price' => 6000.00,
+            'max_occupancy' => 3,
+            'bed_type' => '1 King Bed + Sofa Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $r301 = Room::query()->create([
+            'room_type_id' => $deluxe->id,
+            'room_number' => '301',
+            'floor' => 3,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+
+        $r302 = Room::query()->create([
+            'room_type_id' => $deluxe->id,
+            'room_number' => '302',
+            'floor' => 3,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+
+        $r501 = Room::query()->create([
+            'room_type_id' => $suite->id,
+            'room_number' => '501',
+            'floor' => 5,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+
+        // Maintenance room must NOT be counted as reservable inventory
+        $r502 = Room::query()->create([
+            'room_type_id' => $suite->id,
+            'room_number' => '502',
+            'floor' => 5,
+            'status' => RoomStatus::MAINTENANCE,
+        ]);
+
+        return compact('deluxe', 'suite', 'r301', 'r302', 'r501', 'r502');
+    }
+
+    private function createGuest(string $first, string $last, ?string $email = null): Guest
+    {
+        return Guest::query()->create([
+            'first_name' => $first,
+            'last_name' => $last,
+            'email' => $email,
+            'phone' => '+63 917 '.random_int(100, 999).' '.random_int(1000, 9999),
+        ]);
+    }
+
+    public function test_unauthenticated_and_unauthorized_requests_are_rejected_on_reservation_endpoints(): void
+    {
+        $this->getJson('/api/reservations')->assertUnauthorized();
+        $this->getJson('/api/reservations/availability?check_in_date=2026-12-20&check_out_date=2026-12-22')->assertUnauthorized();
+        $this->postJson('/api/reservations', [])->assertUnauthorized();
+
+        $frontDesk = User::factory()->create();
+        $role = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
+        $cancelPerm = Permission::query()->where('name', 'reservations.cancel')->firstOrFail();
+        $role->permissions()->detach($cancelPerm->id);
+
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Maria', 'Santos', 'maria@email.com');
+
+        Sanctum::actingAs($frontDesk);
+
+        $created = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])->assertCreated();
+
+        // Cancel denied because reservations.cancel was detached in DB
+        $this->postJson("/api/reservations/{$created->json('data.id')}/cancel", [
+            'cancellation_reason' => 'Guest request',
+        ])->assertForbidden();
+    }
+
+    public function test_can_create_multi_room_multi_guest_reservation_with_totals_and_primary_guest(): void
+    {
+        $frontDesk = User::factory()->create();
+        $inv = $this->seedInventory();
+        $primary = $this->createGuest('Maria', 'Santos', 'maria@email.com');
+        $companion1 = $this->createGuest('Jose', 'Santos');
+        $companion2 = $this->createGuest('Clara', 'Santos');
+
+        Sanctum::actingAs($frontDesk);
+
+        $response = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $primary->id,
+            'guest_ids' => [$companion1->id, $companion2->id],
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-23', // 3 nights
+            'guests_count' => 4,
+            'preferred_payment_method' => PaymentMethod::CARD->value,
+            'special_requests' => 'High floor if possible',
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'quantity' => 2], // 2 * 3500 * 3 = 21,000
+                ['room_type_id' => $inv['suite']->id, 'room_id' => $inv['r501']->id], // 1 * 6000 * 3 = 18,000
+            ],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.reservation_code', 'RSV-2026-0001')
+            ->assertJsonPath('data.primary_guest_id', $primary->id)
+            ->assertJsonPath('data.nights', 3)
+            ->assertJsonPath('data.rooms_count', 3)
+            ->assertJsonPath('data.guests_count', 4)
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.payment_status', 'unpaid')
+            ->assertJsonPath('data.total_amount', 39000)
+            ->assertJsonCount(3, 'data.guests')
+            ->assertJsonCount(3, 'data.reservation_rooms');
+
+        $reservationId = $response->json('data.id');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => Reservation::class,
+            'subject_id' => $reservationId,
+            'event' => 'created',
+            'causer_id' => $frontDesk->id,
+        ]);
+
+        // Verify listing filters
+        $this->getJson("/api/reservations?status=confirmed&primary_guest_id={$primary->id}&search=RSV-2026-0001")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $reservationId);
+    }
+
+    public function test_date_validation_and_occupancy_capacity_validation(): void
+    {
+        $frontDesk = User::factory()->create();
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Juan', 'Dela Cruz', 'juan@email.com');
+
+        Sanctum::actingAs($frontDesk);
+
+        // Check-out equal to or before check-in rejected
+        $this->getJson('/api/reservations/availability?check_in_date=2026-12-22&check_out_date=2026-12-22')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['check_out_date']);
+
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-25',
+            'check_out_date' => '2026-12-24',
+            'guests_count' => 1,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['check_out_date']);
+
+        // Guests count exceeds combined max_occupancy (Deluxe max_occupancy = 2)
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-25',
+            'check_out_date' => '2026-12-27',
+            'guests_count' => 3,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['guests_count']);
+    }
+
+    public function test_date_based_availability_prevents_overlap_allows_back_to_back_and_does_not_rely_only_on_room_status(): void
+    {
+        $frontDesk = User::factory()->create();
+        $inv = $this->seedInventory();
+        $guestA = $this->createGuest('Guest', 'Alpha', 'alpha@email.com');
+        $guestB = $this->createGuest('Guest', 'Beta', 'beta@email.com');
+
+        // Mark r301 currently OCCUPIED (e.g. a stay ending Dec 14) to verify it IS bookable for future Dec 20-23
+        $inv['r301']->update(['status' => RoomStatus::OCCUPIED]);
+
+        Sanctum::actingAs($frontDesk);
+
+        // Availability for Dec 20-23:
+        // Deluxe has 2 reservable rooms (301 occupied today + 302 available today); Suite has 1 (501 available; 502 maintenance excluded)
+        $availBefore = $this->getJson('/api/reservations/availability?check_in_date=2026-12-20&check_out_date=2026-12-23')
+            ->assertOk();
+
+        $typesBefore = collect($availBefore->json('data.room_types'))->keyBy('room_type.name');
+        $this->assertSame(2, $typesBefore['Deluxe Room']['available_rooms_count']);
+        $this->assertSame(1, $typesBefore['Executive Suite']['available_rooms_count']);
+
+        // Book r302 specifically for Dec 20-23 (even though r302.status stays 'available'!)
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestA->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-23',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'room_id' => $inv['r302']->id],
+            ],
+        ])->assertCreated();
+
+        // Overlapping booking on the SAME physical room r302 (Dec 22-24) MUST be rejected
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestB->id,
+            'check_in_date' => '2026-12-22',
+            'check_out_date' => '2026-12-24',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'room_id' => $inv['r302']->id],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms.0.room_id']);
+
+        // Back-to-back booking on r302 starting on Dec 23 (same day as previous check-out) MUST succeed
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestB->id,
+            'check_in_date' => '2026-12-23',
+            'check_out_date' => '2026-12-25',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'room_id' => $inv['r302']->id],
+            ],
+        ])->assertCreated();
+
+        // Now Deluxe has 1 remaining room for Dec 20-23; requesting 2 Deluxe rooms MUST fail (overbooking guard)
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestB->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-23',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'quantity' => 2],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms']);
+
+        // Competing bookings for the last single Executive Suite (r501): first wins, second is rejected
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestA->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['suite']->id],
+            ],
+        ])->assertCreated();
+
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestB->id,
+            'check_in_date' => '2026-12-21',
+            'check_out_date' => '2026-12-23',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['suite']->id],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms']);
+    }
+
+    public function test_cancelled_reservation_releases_inventory_for_new_bookings(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $inv = $this->seedInventory();
+        $guestA = $this->createGuest('Carlo', 'Mendoza', 'carlo@email.com');
+        $guestB = $this->createGuest('Elena', 'Villanueva', 'elena@email.com');
+
+        Sanctum::actingAs($manager);
+
+        // Book the only reservable Executive Suite (r501)
+        $firstBooking = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestA->id,
+            'check_in_date' => '2026-12-26',
+            'check_out_date' => '2026-12-28',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['suite']->id, 'room_id' => $inv['r501']->id],
+            ],
+        ])->assertCreated();
+
+        $reservationId = $firstBooking->json('data.id');
+
+        // Confirm availability is now 0 for Executive Suite
+        $availZero = $this->getJson("/api/reservations/availability?check_in_date=2026-12-26&check_out_date=2026-12-28&room_type_id={$inv['suite']->id}")
+            ->assertOk();
+        $this->assertSame(0, $availZero->json('data.room_types.0.available_rooms_count'));
+
+        // Cancel the reservation
+        $this->postJson("/api/reservations/{$reservationId}/cancel", [
+            'cancellation_reason' => 'Guest changed travel plans',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')
+            ->assertJsonPath('data.cancelled_by', $manager->id)
+            ->assertJsonPath('data.cancellation_reason', 'Guest changed travel plans')
+            ->assertJsonPath('data.reservation_rooms.0.status', ReservationRoomStatus::CANCELLED->value);
+
+        // Double cancellation rejected
+        $this->postJson("/api/reservations/{$reservationId}/cancel")->assertUnprocessable();
+
+        // Editing a cancelled reservation rejected
+        $this->patchJson("/api/reservations/{$reservationId}", ['special_requests' => 'Too late'])
+            ->assertUnprocessable();
+
+        // Inventory is immediately available again and can be rebooked
+        $availRestored = $this->getJson("/api/reservations/availability?check_in_date=2026-12-26&check_out_date=2026-12-28&room_type_id={$inv['suite']->id}")
+            ->assertOk();
+        $this->assertSame(1, $availRestored->json('data.room_types.0.available_rooms_count'));
+
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guestB->id,
+            'check_in_date' => '2026-12-26',
+            'check_out_date' => '2026-12-28',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['suite']->id, 'room_id' => $inv['r501']->id],
+            ],
+        ])->assertCreated();
+    }
+
+    public function test_rate_per_night_snapshot_is_preserved_when_room_type_price_changes_and_stay_is_updated(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Sofia', 'Lim', 'sofia@email.com');
+
+        Sanctum::actingAs($manager);
+
+        // Create 2-night Deluxe booking at base_price 3500 -> total 7000
+        $created = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-15',
+            'check_out_date' => '2026-12-17',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])->assertCreated();
+
+        $reservationId = $created->json('data.id');
+        $this->assertSame(3500, $created->json('data.reservation_rooms.0.rate_per_night'));
+        $this->assertSame(7000, $created->json('data.total_amount'));
+
+        // Later, room type rate increases from 3500 to 5000
+        $inv['deluxe']->update(['base_price' => 5000.00]);
+
+        // Extend stay from 2 nights to 4 nights -> rate snapshot MUST stay 3500 (4 * 3500 = 14000, NOT 20000)
+        $updated = $this->patchJson("/api/reservations/{$reservationId}", [
+            'check_out_date' => '2026-12-19',
+            'special_requests' => 'Extended by 2 nights',
+        ]);
+
+        $updated->assertOk()
+            ->assertJsonPath('data.nights', 4)
+            ->assertJsonPath('data.reservation_rooms.0.rate_per_night', 3500)
+            ->assertJsonPath('data.reservation_rooms.0.subtotal', 14000)
+            ->assertJsonPath('data.total_amount', 14000)
+            ->assertJsonPath('data.status', ReservationStatus::CONFIRMED->value);
+
+        // Updating rooms payload while keeping existing reservation_room id preserves its 3500 snapshot;
+        // adding a second Deluxe room uses the new base_price 5000 -> (3500 + 5000) * 4 = 34000
+        $existingRoomLineId = $updated->json('data.reservation_rooms.0.id');
+        $withAddedRoom = $this->patchJson("/api/reservations/{$reservationId}", [
+            'rooms' => [
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id],
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ]);
+
+        $withAddedRoom->assertOk()
+            ->assertJsonPath('data.rooms_count', 2)
+            ->assertJsonPath('data.reservation_rooms.0.rate_per_night', 3500)
+            ->assertJsonPath('data.reservation_rooms.1.rate_per_night', 5000)
+            ->assertJsonPath('data.total_amount', 34000);
+    }
+
+    public function test_arbitrary_rate_per_night_overrides_are_rejected_on_create_and_update(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Rafael', 'Aquino', 'rafael@email.com');
+
+        Sanctum::actingAs($admin);
+
+        // Create with client-supplied rate_per_night MUST be rejected (422)
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'rate_per_night' => 100.00],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms.0.rate_per_night']);
+
+        // Valid creation derives rate from RoomType.base_price (3500)
+        $created = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])->assertCreated();
+
+        $reservationId = $created->json('data.id');
+        $roomLineId = $created->json('data.reservation_rooms.0.id');
+
+        // Update with client-supplied rate_per_night MUST be rejected (422)
+        $this->patchJson("/api/reservations/{$reservationId}", [
+            'rooms' => [
+                ['id' => $roomLineId, 'room_type_id' => $inv['deluxe']->id, 'rate_per_night' => 500.00],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms.0.rate_per_night']);
+    }
+}

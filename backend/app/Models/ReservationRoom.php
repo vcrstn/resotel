@@ -6,6 +6,7 @@ use App\Enums\ReservationRoomStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
@@ -76,6 +77,15 @@ class ReservationRoom extends Model
     public function checkedOutBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'checked_out_by');
+    }
+
+    /**
+     * @return BelongsToMany<Guest, $this>
+     */
+    public function guests(): BelongsToMany
+    {
+        return $this->belongsToMany(Guest::class, 'reservation_guests', 'reservation_room_id', 'guest_id')
+            ->withPivot(['reservation_id', 'created_at']);
     }
 
     /**

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\GuestController;
+use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomTypeController;
 use App\Http\Controllers\Api\StaffProfileController;
@@ -101,5 +103,44 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::delete('/{room}', [RoomController::class, 'destroy'])
             ->middleware('permission:rooms.manage')
             ->name('destroy');
+    });
+
+    Route::prefix('guests')->name('api.guests.')->group(function (): void {
+        Route::get('/', [GuestController::class, 'index'])
+            ->middleware('permission:guests.view')
+            ->name('index');
+        Route::post('/', [GuestController::class, 'store'])
+            ->middleware('permission:guests.create')
+            ->name('store');
+        Route::get('/{guest}', [GuestController::class, 'show'])
+            ->middleware('permission:guests.view')
+            ->name('show');
+        Route::match(['put', 'patch'], '/{guest}', [GuestController::class, 'update'])
+            ->middleware('permission:guests.update')
+            ->name('update');
+        Route::delete('/{guest}', [GuestController::class, 'destroy'])
+            ->middleware('permission:guests.update')
+            ->name('destroy');
+    });
+
+    Route::prefix('reservations')->name('api.reservations.')->group(function (): void {
+        Route::get('/availability', [ReservationController::class, 'availability'])
+            ->middleware('permission:reservations.view')
+            ->name('availability');
+        Route::get('/', [ReservationController::class, 'index'])
+            ->middleware('permission:reservations.view')
+            ->name('index');
+        Route::post('/', [ReservationController::class, 'store'])
+            ->middleware('permission:reservations.create')
+            ->name('store');
+        Route::get('/{reservation}', [ReservationController::class, 'show'])
+            ->middleware('permission:reservations.view')
+            ->name('show');
+        Route::match(['put', 'patch'], '/{reservation}', [ReservationController::class, 'update'])
+            ->middleware('permission:reservations.update')
+            ->name('update');
+        Route::post('/{reservation}/cancel', [ReservationController::class, 'cancel'])
+            ->middleware('permission:reservations.cancel')
+            ->name('cancel');
     });
 });

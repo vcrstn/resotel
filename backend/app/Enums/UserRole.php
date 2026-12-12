@@ -7,8 +7,14 @@ enum UserRole: string
     case ADMIN = 'admin';
     case MANAGER = 'manager';
     case FRONT_DESK = 'front_desk';
-    case HOUSEKEEPING = 'housekeeping';
-    case MAINTENANCE = 'maintenance';
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 
     public function label(): string
     {
@@ -16,8 +22,6 @@ enum UserRole: string
             self::ADMIN => 'System Admin',
             self::MANAGER => 'Front Desk Manager',
             self::FRONT_DESK => 'Front Desk Staff',
-            self::HOUSEKEEPING => 'Housekeeping Staff',
-            self::MAINTENANCE => 'Maintenance Staff',
         };
     }
 }

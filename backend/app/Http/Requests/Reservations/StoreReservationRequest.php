@@ -64,6 +64,7 @@ class StoreReservationRequest extends FormRequest
                 ]),
             ],
             'preferred_payment_method' => ['nullable', 'string', Rule::enum(PaymentMethod::class)],
+            'payment_status' => ['prohibited'],
             'special_requests' => ['nullable', 'string', 'max:2000'],
             'rooms' => ['required', 'array', 'min:1'],
             'rooms.*.room_type_id' => [
@@ -88,6 +89,7 @@ class StoreReservationRequest extends FormRequest
     {
         return [
             'rooms.*.rate_per_night.prohibited' => 'Room nightly rates are derived from the assigned room type base price and cannot be overridden.',
+            'payment_status.prohibited' => 'Reservation payment status is automatically derived from recorded payments and cannot be set manually.',
         ];
     }
 

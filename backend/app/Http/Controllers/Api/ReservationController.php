@@ -12,8 +12,10 @@ use App\Http\Requests\Reservations\StoreReservationRequest;
 use App\Http\Requests\Reservations\UpdateReservationRequest;
 use App\Http\Resources\ReservationResource;
 use App\Models\ActivityLog;
+use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\ReservationRoom;
+use App\Services\PaymentService;
 use App\Services\RoomAvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,7 @@ class ReservationController extends Controller
 {
     public function __construct(
         private readonly RoomAvailabilityService $availabilityService,
+        private readonly PaymentService $paymentService,
     ) {}
 
     public function availability(AvailabilitySearchRequest $request): JsonResponse
@@ -226,19 +229,35 @@ class ReservationController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($reservation, $validated, $request): void {
-            $reservation->load('reservationRooms');
+        $updatedReservation = DB::transaction(function () use ($reservation, $validated, $request): Reservation {
+            /** @var Reservation $lockedReservation */
+            $lockedReservation = Reservation::query()
+                ->whereKey($reservation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            $checkInDate = $validated['check_in_date'] ?? $reservation->check_in_date->toDateString();
-            $checkOutDate = $validated['check_out_date'] ?? $reservation->check_out_date->toDateString();
+            if (in_array($lockedReservation->status, [
+                ReservationStatus::CANCELLED,
+                ReservationStatus::CHECKED_OUT,
+                ReservationStatus::NO_SHOW,
+            ], true)) {
+                throw ValidationException::withMessages([
+                    'reservation' => ["Cannot modify a reservation with status '{$lockedReservation->status->value}'."],
+                ]);
+            }
+
+            $lockedReservation->load('reservationRooms');
+
+            $checkInDate = $validated['check_in_date'] ?? $lockedReservation->check_in_date->toDateString();
+            $checkOutDate = $validated['check_out_date'] ?? $lockedReservation->check_out_date->toDateString();
             $guestsCount = array_key_exists('guests_count', $validated)
                 ? (int) $validated['guests_count']
-                : (int) $reservation->guests_count;
+                : (int) $lockedReservation->guests_count;
             $primaryGuestId = array_key_exists('primary_guest_id', $validated)
                 ? (int) $validated['primary_guest_id']
-                : (int) $reservation->primary_guest_id;
+                : (int) $lockedReservation->primary_guest_id;
 
-            $existingRoomTypeIds = $reservation->reservationRooms
+            $existingRoomTypeIds = $lockedReservation->reservationRooms
                 ->pluck('room_type_id')
                 ->map(static fn ($id): int => (int) $id)
                 ->unique()
@@ -247,7 +266,7 @@ class ReservationController extends Controller
             $replacingRooms = array_key_exists('rooms', $validated);
 
             if ($replacingRooms) {
-                $hasNonReservedRoom = $reservation->reservationRooms
+                $hasNonReservedRoom = $lockedReservation->reservationRooms
                     ->contains(static fn (ReservationRoom $rr): bool => $rr->status !== ReservationRoomStatus::RESERVED);
 
                 if ($hasNonReservedRoom) {
@@ -262,7 +281,7 @@ class ReservationController extends Controller
                     checkOutDate: $checkOutDate,
                     requestedRooms: $expandedRooms,
                     guestsCount: $guestsCount,
-                    excludeReservationId: $reservation->id,
+                    excludeReservationId: $lockedReservation->id,
                     allowedInactiveRoomTypeIds: $existingRoomTypeIds,
                 );
 
@@ -270,7 +289,7 @@ class ReservationController extends Controller
                 $roomTypes = $locked['room_types'];
 
                 // Preserve existing rate_per_night snapshots for lines matched by existing reservation_room id & same room type
-                $existingSnapshotsById = $reservation->reservationRooms
+                $existingSnapshotsById = $lockedReservation->reservationRooms
                     ->mapWithKeys(static fn (ReservationRoom $rr): array => [
                         $rr->id => [
                             'room_type_id' => (int) $rr->room_type_id,
@@ -279,7 +298,7 @@ class ReservationController extends Controller
                     ])
                     ->all();
 
-                $reservation->reservationRooms()->delete();
+                $lockedReservation->reservationRooms()->delete();
 
                 $totalAmount = 0.0;
                 foreach ($expandedRooms as $line) {
@@ -301,7 +320,7 @@ class ReservationController extends Controller
                     $totalAmount = round($totalAmount + $subtotal, 2);
 
                     ReservationRoom::query()->create([
-                        'reservation_id' => $reservation->id,
+                        'reservation_id' => $lockedReservation->id,
                         'room_type_id' => (int) $line['room_type_id'],
                         'room_id' => isset($line['room_id']) && $line['room_id'] !== null ? (int) $line['room_id'] : null,
                         'rate_per_night' => $ratePerNight,
@@ -311,7 +330,7 @@ class ReservationController extends Controller
                 }
             } else {
                 // Revalidate existing rooms against any date or guest-count changes while preserving rate snapshots
-                $currentRoomLines = $reservation->reservationRooms
+                $currentRoomLines = $lockedReservation->reservationRooms
                     ->filter(static fn (ReservationRoom $rr): bool => in_array($rr->status, [
                         ReservationRoomStatus::RESERVED,
                         ReservationRoomStatus::CHECKED_IN,
@@ -328,14 +347,14 @@ class ReservationController extends Controller
                     checkOutDate: $checkOutDate,
                     requestedRooms: $currentRoomLines,
                     guestsCount: $guestsCount,
-                    excludeReservationId: $reservation->id,
+                    excludeReservationId: $lockedReservation->id,
                     allowedInactiveRoomTypeIds: $existingRoomTypeIds,
                 );
 
                 $nights = $locked['nights'];
                 $totalAmount = 0.0;
 
-                foreach ($reservation->reservationRooms as $rr) {
+                foreach ($lockedReservation->reservationRooms as $rr) {
                     if ($rr->status === ReservationRoomStatus::CANCELLED) {
                         continue;
                     }
@@ -347,37 +366,46 @@ class ReservationController extends Controller
                 }
             }
 
-            $reservation->fill([
+            $lockedReservation->fill([
                 'primary_guest_id' => $primaryGuestId,
                 'check_in_date' => $checkInDate,
                 'check_out_date' => $checkOutDate,
                 'guests_count' => $guestsCount,
-                'status' => $validated['status'] ?? $reservation->status->value,
+                'status' => $validated['status'] ?? $lockedReservation->status->value,
                 'preferred_payment_method' => array_key_exists('preferred_payment_method', $validated)
                     ? $validated['preferred_payment_method']
-                    : $reservation->preferred_payment_method?->value,
+                    : $lockedReservation->preferred_payment_method?->value,
                 'special_requests' => array_key_exists('special_requests', $validated)
                     ? $validated['special_requests']
-                    : $reservation->special_requests,
+                    : $lockedReservation->special_requests,
                 'total_amount' => $totalAmount,
             ]);
-            $dirtyKeys = array_keys($reservation->getDirty());
-            $reservation->save();
+            $dirtyKeys = array_keys($lockedReservation->getDirty());
+            $lockedReservation->save();
+
+            // Lock payment ledger rows in deterministic id order so concurrent payments cannot be clobbered
+            $lockedPayments = Payment::query()
+                ->where('reservation_id', $lockedReservation->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $this->paymentService->syncReservationPaymentStatus($lockedReservation, $lockedPayments);
 
             if (array_key_exists('guest_ids', $validated) || array_key_exists('primary_guest_id', $validated)) {
-                $existingGuestIds = $reservation->guests()->pluck('guests.id')->all();
+                $existingGuestIds = $lockedReservation->guests()->pluck('guests.id')->all();
                 $targetGuestIds = array_key_exists('guest_ids', $validated)
                     ? $validated['guest_ids']
                     : $existingGuestIds;
 
-                $this->syncReservationGuests($reservation, $primaryGuestId, $targetGuestIds);
+                $this->syncReservationGuests($lockedReservation, $primaryGuestId, $targetGuestIds);
             }
 
             ActivityLog::query()->create([
                 'subject_type' => Reservation::class,
-                'subject_id' => $reservation->id,
+                'subject_id' => $lockedReservation->id,
                 'event' => 'updated',
-                'description' => "Reservation {$reservation->reservation_code} updated.",
+                'description' => "Reservation {$lockedReservation->reservation_code} updated.",
                 'properties' => [
                     'changed_fields' => $dirtyKeys,
                     'rooms_replaced' => $replacingRooms,
@@ -385,9 +413,11 @@ class ReservationController extends Controller
                 ],
                 'causer_id' => $request->user()?->id,
             ]);
+
+            return $lockedReservation;
         });
 
-        $reservation->refresh()->load([
+        $updatedReservation->refresh()->load([
             'primaryGuest',
             'guests',
             'reservationRooms.roomType',
@@ -396,7 +426,7 @@ class ReservationController extends Controller
 
         return response()->json([
             'message' => 'Reservation updated successfully.',
-            'data' => new ReservationResource($reservation),
+            'data' => new ReservationResource($updatedReservation),
         ]);
     }
 

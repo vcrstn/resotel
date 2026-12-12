@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GuestController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomTypeController;
@@ -142,5 +143,26 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('/{reservation}/cancel', [ReservationController::class, 'cancel'])
             ->middleware('permission:reservations.cancel')
             ->name('cancel');
+        Route::get('/{reservation}/payments', [PaymentController::class, 'reservationPayments'])
+            ->middleware('permission:payments.view')
+            ->name('payments.index');
+        Route::post('/{reservation}/payments', [PaymentController::class, 'store'])
+            ->middleware('permission:payments.record')
+            ->name('payments.store');
+    });
+
+    Route::prefix('payments')->name('api.payments.')->group(function (): void {
+        Route::get('/', [PaymentController::class, 'index'])
+            ->middleware('permission:payments.view')
+            ->name('index');
+        Route::get('/{payment}', [PaymentController::class, 'show'])
+            ->middleware('permission:payments.view')
+            ->name('show');
+        Route::post('/{payment}/refund', [PaymentController::class, 'refund'])
+            ->middleware('permission:payments.refund')
+            ->name('refund');
+        Route::post('/{payment}/void', [PaymentController::class, 'void'])
+            ->middleware('permission:payments.void')
+            ->name('void');
     });
 });

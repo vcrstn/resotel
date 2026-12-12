@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomTypeController;
 use App\Http\Controllers\Api\StaffProfileController;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +76,30 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->name('update');
         Route::delete('/{roomType}', [RoomTypeController::class, 'destroy'])
             ->middleware('permission:room_types.manage')
+            ->name('destroy');
+    });
+
+    Route::prefix('rooms')->name('api.rooms.')->group(function (): void {
+        Route::get('/', [RoomController::class, 'index'])
+            ->middleware('permission:rooms.view')
+            ->name('index');
+        Route::post('/', [RoomController::class, 'store'])
+            ->middleware('permission:rooms.manage')
+            ->name('store');
+        Route::get('/{room}', [RoomController::class, 'show'])
+            ->middleware('permission:rooms.view')
+            ->name('show');
+        Route::match(['put', 'patch'], '/{room}', [RoomController::class, 'update'])
+            ->middleware('permission:rooms.manage')
+            ->name('update');
+        Route::patch('/{room}/status', [RoomController::class, 'updateStatus'])
+            ->middleware('permission:rooms.update_status')
+            ->name('update-status');
+        Route::get('/{room}/status-logs', [RoomController::class, 'statusLogs'])
+            ->middleware('permission:rooms.view')
+            ->name('status-logs');
+        Route::delete('/{room}', [RoomController::class, 'destroy'])
+            ->middleware('permission:rooms.manage')
             ->name('destroy');
     });
 });

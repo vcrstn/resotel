@@ -1,76 +1,157 @@
-# Resotel – Hotel Reservation Management System
+# Resotel — Hotel Reservation Management System
 
 > **Stay. Relax. Reconnect.**
 
-## Project Description
+Resotel is a web-based Hotel Reservation Management System designed to streamline hotel operations through a centralized platform for room management, guest records, reservations, payments, and front-desk activities.
 
-**Resotel** is a web-based Hotel Reservation Management System designed to streamline daily hotel operations, reservation tracking, front-desk workflows, and guest management through a modern, elegant administrative interface.
+The project uses a Vue.js frontend, a Laravel RESTful API backend, and a MySQL relational database.
 
 ---
 
 ## Project Objectives
 
-- Provide a centralized, intuitive administrative interface for managing hotel bookings, rooms, and guest records.
-- Streamline front-desk check-in/check-out, payment tracking, housekeeping schedules, and facility maintenance workflows.
-- Deliver clear operational visibility through real-time dashboard analytics, room availability summaries, and reporting views.
-- Establish a clean, scalable frontend-backend separation that supports consistent user experiences across light and dark themes.
+- Centralize hotel room, guest, and reservation records.
+- Simplify room availability monitoring and booking management.
+- Support payment recording, partial payments, refunds, and void transactions.
+- Streamline guest arrivals, room assignments, check-in, and check-out.
+- Apply role-based access control to hotel operations.
+- Support housekeeping and maintenance workflows.
+- Provide a modern, responsive administrative interface.
 
 ---
 
 ## Technology Stack
 
-### Frontend (Implemented Foundation)
-- **Vue 3** (Composition API with `<script setup>`)
-- **Vite** (Frontend build tool and development server)
-- **JavaScript** (ES Modules)
-- **Vuetify 3** (Material Design component framework and theme engine)
-- **Vue Router 4** (Client-side routing and navigation)
-- **Axios** (HTTP client pre-configured for future API integration)
-- **Material Design Icons** (`@mdi/font`)
+### Frontend
 
-### Backend (Planned — Not Yet Implemented)
-- **Laravel** (RESTful API & business logic)
-- **MySQL** (Relational database)
+| Technology | Purpose |
+|---|---|
+| Vue 3 | Frontend framework |
+| Composition API | Component logic |
+| JavaScript (ES Modules) | Application language |
+| Vite | Development server and build tool |
+| Vuetify 3 | UI component framework |
+| Vue Router 4 | Client-side routing |
+| Axios | HTTP client |
+| Material Design Icons | Interface icons |
 
-> **Note:** The `backend/` directory is currently reserved for upcoming Laravel development. No backend or database functionality is implemented in this initial commit.
+### Backend
 
----
-
-## Current Features
-
-The current repository contains the **initial frontend foundation** with sample/dummy data for UI preview:
-
-- **Admin Login Interface (`/login`)**: Split-panel brand showcase and sign-in form (UI only; authentication logic is not yet connected).
-- **Admin Dashboard (`/`)**:
-  - Summary KPI cards (*Total Rooms*, *Total Reservations*, *Total Guests*, *Total Revenue*) displaying sample metrics.
-  - **Reservations Overview** weekly comparison line chart (sample data).
-  - **Room Availability** occupancy donut chart and status breakdown (sample data).
-  - **Recent Reservations** data table with status chips (sample data).
-- **Collapsible Sidebar & Top Navigation Bar**:
-  - Branded Navy Blue (`#142B49`) and Gold (`#D5AD52`) navigation drawer with active route highlighting and rail/collapse mode.
-  - Contextual search input, sample notification dropdown, and user profile menu.
-- **Light and Dark Mode**:
-  - Built with Vuetify's theme system (`resotelLight` and `resotelDark`).
-  - Topbar sun/moon theme toggle with selection persisted in `localStorage`.
-- **Reusable UI Components**:
-  - Custom `ResotelLogo`, `StatCard`, `StatusChip`, and `PageHeader` components.
-- **Placeholder Pages for System Modules**:
-  - Initial UI views with clearly labeled `Dummy Data Preview` / `Sample Data` badges for *Rooms*, *Reservations*, *Guests*, *Payments*, *Check-in / Check-out*, *Housekeeping*, *Maintenance*, *Reports*, and *Settings*.
+| Technology | Purpose |
+|---|---|
+| Laravel 13 | Backend framework |
+| PHP 8.3+ | Backend programming language |
+| Laravel Sanctum | API authentication |
+| MySQL 8.0 | Relational database |
+| Eloquent ORM | Database interaction |
+| RESTful API | Frontend-backend communication |
+| PHPUnit | Automated testing |
+| Laravel Pint | Code formatting |
 
 ---
 
-## Planned Modules
+## System Modules
 
-1. **Dashboard** – Real-time operational metrics, occupancy insights, and recent booking activity.
-2. **Rooms Management** – Room inventory, room types, pricing tiers, and availability states.
-3. **Reservations Management** – Booking creation, status lifecycle tracking, and schedule management.
-4. **Guest Management** – Guest profiles, contact details, and stay history.
-5. **Payments** – Transaction records, billing folios, and payment method tracking.
-6. **Check-in / Check-out** – Front-desk arrival and departure processing.
-7. **Housekeeping** – Room cleaning schedules, status updates, and staff assignments.
-8. **Maintenance** – Facility repair requests, work orders, and room maintenance blocks.
-9. **Reports** – Revenue, occupancy, reservation, and guest analytics.
-10. **Settings** – Hotel profile configuration, user roles, and system preferences.
+1. **Dashboard** — Operational overview, room statistics, reservation activity, guest information, and revenue summaries.
+2. **Room Management** — Room records, room types, availability, and room status tracking.
+3. **Guest Management** — Guest profiles and information associated with reservations.
+4. **Reservation Management** — Reservation creation, updates, cancellation, guest associations, room assignments, and availability validation.
+5. **Payment Management** — Payment recording, partial and full payments, refunds, voids, and payment status tracking.
+6. **Front Desk Operations** — Arrivals, physical room assignments, check-in, in-house guest monitoring, departures, and check-out.
+7. **Housekeeping** — Cleaning task assignment, progress tracking, room inspections, and room readiness management.
+8. **Maintenance** — Maintenance requests, repair tracking, and room maintenance management.
+9. **Reports** — Reporting and operational summaries.
+10. **Settings** — System configuration and administrative preferences.
+
+---
+
+## Backend Architecture and Implemented Features
+
+The backend follows a RESTful API architecture built with Laravel.
+
+### Authentication and Authorization
+
+- Laravel Sanctum API authentication.
+- Database-driven Role-Based Access Control (RBAC).
+- Permission-based API middleware.
+- Active account validation.
+- Role-specific access to hotel operations.
+
+### Implemented Backend Modules
+
+| Module | Status |
+|---|---|
+| Database Foundation and Authentication | Completed |
+| RBAC and Master Data (Staff Profiles, Room Types) | Completed |
+| Room Management | Completed |
+| Guest and Reservation Management | Completed |
+| Payment Management | Completed |
+| Front Desk Operations | Implemented and verified locally; GitHub push pending |
+| Housekeeping Workflows | Pending |
+| Maintenance Workflows | Pending |
+
+### API Endpoint Groups
+
+The implemented backend includes these API groups:
+
+| Endpoint | Main Operations |
+|---|---|
+| `/api/health` | API and database health check |
+| `/api/auth` | Login, current authenticated user, logout |
+| `/api/staff-profiles` | Staff profile management |
+| `/api/room-types` | Room type management |
+| `/api/rooms` | Room records and status management |
+| `/api/guests` | Guest records |
+| `/api/reservations` | Reservations, availability, cancellation, reservation payments |
+| `/api/payments` | Payment records, refunds, and voids |
+| `/api/front-desk` | Arrivals, in-house guests, and departures |
+
+Reservation-specific operations also support physical room assignment, check-in, and check-out. Protected endpoints require authentication and the appropriate permissions. See `backend/routes/api.php` for the authoritative route definitions.
+
+### Important Business Rules
+
+- Room availability is validated against reservation dates to prevent overlapping bookings.
+- Reservation room rates are preserved as snapshots so later room price changes do not rewrite historical booking prices.
+- Payment amounts use integer centavo calculations to avoid floating-point rounding errors.
+- Payment and reservation operations use database transactions and locking for critical updates.
+- Room status changes are validated rather than allowing arbitrary transitions.
+- A successful check-in changes the assigned room to occupied.
+- A successful check-out changes the room to cleaning and automatically creates an unassigned housekeeping cleaning task.
+- Unpaid checkout requires an authorized Admin or Manager override, a reason, and audit records.
+
+---
+
+## User Roles
+
+The system uses database-driven roles and permissions to control access.
+
+| Role | General Responsibility |
+|---|---|
+| Admin | System administration and authorized hotel operations |
+| Manager | Hotel supervision and management |
+| Front Desk | Guest reservations and front-desk operations |
+| Housekeeping | Room cleaning operations |
+| Maintenance | Room and facility maintenance |
+
+Not every staff profile requires a system login account. Access is controlled by the permissions assigned to each account.
+
+---
+
+## Room Statuses
+
+| Status | Description |
+|---|---|
+| Available | Ready for room assignment |
+| Occupied | Assigned to a checked-in guest |
+| Cleaning | Requires housekeeping operations |
+| Maintenance | Unavailable due to maintenance |
+| Inactive | Not available for normal hotel operations |
+
+Typical room lifecycle:
+
+`Available → Occupied → Cleaning → Available`
+
+A room should only return to Available after the required housekeeping process confirms that it is ready.
 
 ---
 
@@ -78,25 +159,36 @@ The current repository contains the **initial frontend foundation** with sample/
 
 ```text
 Resotel/
-├── backend/                        # Reserved for future Laravel API development
-├── frontend/                       # Vue 3 + Vite + Vuetify 3 frontend application
+├── backend/
+│   ├── app/
+│   │   ├── Enums/
+│   │   ├── Http/
+│   │   │   ├── Controllers/
+│   │   │   ├── Requests/
+│   │   │   └── Resources/
+│   │   ├── Models/
+│   │   └── Services/
+│   ├── database/
+│   │   ├── factories/
+│   │   ├── migrations/
+│   │   └── seeders/
+│   ├── routes/
+│   │   └── api.php
+│   ├── tests/
+│   ├── composer.json
+│   └── .env.example
+├── frontend/
 │   ├── public/
-│   │   └── favicon.svg
 │   ├── src/
-│   │   ├── assets/                 # Static brand assets
+│   │   ├── assets/
 │   │   ├── components/
-│   │   │   ├── common/             # Reusable UI components (ResotelLogo, StatCard, StatusChip, PageHeader)
-│   │   │   └── layout/             # Layout subcomponents (AdminSidebar, AdminTopbar)
-│   │   ├── composables/            # Vue composables (useAppTheme)
-│   │   ├── layouts/                # Page layouts (AdminLayout)
-│   │   ├── pages/                  # Route views (Login, Dashboard, and module placeholder pages)
-│   │   ├── plugins/                # Vuetify 3 configuration and theme definitions
-│   │   ├── router/                 # Vue Router 4 route definitions
-│   │   ├── services/               # Axios API client setup and isolated dummyData.js
-│   │   ├── styles/                 # Global stylesheet and design tokens
-│   │   ├── App.vue
-│   │   └── main.js
-│   ├── index.html
+│   │   ├── composables/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── plugins/
+│   │   ├── router/
+│   │   ├── services/
+│   │   └── styles/
 │   ├── package.json
 │   └── vite.config.js
 ├── .gitignore
@@ -109,10 +201,20 @@ Resotel/
 
 ### Prerequisites
 
-- **Node.js** (v18.0.0 or higher recommended)
-- **npm** (v9.0.0 or higher)
+- Git
+- Node.js and npm
+- PHP 8.3 or higher
+- Composer
+- MySQL 8.0 or a compatible version
 
-### Running the Frontend Locally
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/vcrstn/resotel.git
+cd resotel
+```
+
+### 2. Frontend Setup
 
 ```bash
 cd frontend
@@ -120,27 +222,139 @@ npm install
 npm run dev
 ```
 
-Once the development server starts, open the local URL displayed in your terminal (typically `http://localhost:5173`).
+Vite displays the local development URL, typically `http://localhost:5173`.
 
-### Building for Production
+### 3. Backend Setup
+
+Open another terminal from the repository root:
 
 ```bash
-cd frontend
-npm run build
+cd backend
+composer install
 ```
 
+Create the environment file:
+
+**Windows Command Prompt:**
+```bat
+copy .env.example .env
+```
+
+**macOS / Linux:**
+```bash
+cp .env.example .env
+```
+
+Generate the application key:
+
+```bash
+php artisan key:generate
+```
+
+Create a MySQL database, then configure the database connection and other required settings in `backend/.env`.
+
+Run the migrations:
+
+```bash
+php artisan migrate
+```
+
+Start the Laravel development server:
+
+```bash
+php artisan serve
+```
+
+The backend is normally available at `http://127.0.0.1:8000`.
+
+Configure the frontend API base URL to point to the local backend before testing integrated functionality. Use the project's current environment configuration.
+
+**Security note:** Never commit `.env` files, database credentials, API tokens, or other secrets.
+
 ---
 
-## Development Status
+## Testing and Code Quality
 
-**Current Stage:** Initial Frontend Foundation (Phase 1)
+Run the backend test suite:
 
-- The user interface, layout architecture, navigation routing, theme system, and module placeholders are established.
-- All displayed metrics, charts, and records currently use static dummy data (`frontend/src/services/dummyData.js`).
-- Backend API endpoints, database migrations, and live authentication will be introduced in subsequent development phases.
+```bash
+cd backend
+php artisan test
+```
+
+Run Laravel Pint in test mode:
+
+```bash
+vendor/bin/pint --test
+```
+
+### Latest Backend Verification
+
+The latest completed Phase 2E verification reported:
+
+- **68 PHPUnit tests passed**
+- **753 assertions passed**
+- **140 PHP files** passed syntax linting with zero errors
+- Laravel Pint formatting check passed
+- MySQL 8.0.46 rolled-back verification completed successfully
+
+These are the reported results for the current backend test suite. Additional integration, security, and end-to-end testing remains part of the development roadmap.
 
 ---
 
-## Team / Contributors
+## Development Progress
 
-- *Project contributors to be listed here.*
+Resotel is under active development.
+
+| Phase | Description | Status |
+|---|---|---|
+| Phase 1 | Database Foundation and Authentication | Completed |
+| Phase 2A | RBAC and Master Data | Completed |
+| Phase 2B | Room Management | Completed |
+| Phase 2C | Guest and Reservation Management | Completed |
+| Phase 2D | Payment Management | Completed and pushed |
+| Phase 2E | Front Desk Operations | Implemented and verified locally; GitHub push pending |
+| Phase 2F | Housekeeping and Maintenance Workflows | Pending |
+| Phase 3 | Frontend and Backend Integration | Pending |
+| Phase 4 | System Testing and Quality Assurance | Pending |
+| Phase 5 | Security and Production Readiness | Pending |
+| Phase 6 | Deployment and Documentation | Pending |
+
+The frontend contains the administrative interface and module views. Full integration with the implemented backend APIs is still part of the development roadmap.
+
+---
+
+## Design and Branding
+
+Resotel follows a modern, elegant, hospitality-inspired visual identity.
+
+**Tagline:** Stay. Relax. Reconnect.
+
+**Brand colors:**
+
+- Navy Blue: `#142247`
+- Gold: `#EFBF04`
+
+The administrative interface supports light and dark themes and uses a responsive layout.
+
+---
+
+## Deployment
+
+The frontend has an existing deployment:
+
+**Frontend:** https://resotel-beta.vercel.app/
+
+Backend production deployment and complete frontend-backend integration remain part of the remaining development work.
+
+---
+
+## Repository
+
+GitHub: https://github.com/vcrstn/resotel
+
+---
+
+## License
+
+This project is developed for academic and educational purposes.

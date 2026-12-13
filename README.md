@@ -202,10 +202,12 @@ Resotel/
 ### Prerequisites
 
 - Git
-- Node.js and npm
-- PHP 8.3 or higher
-- Composer
-- MySQL 8.0 or a compatible version
+- Docker Desktop with Docker Compose
+- Node.js and npm (for the Vue/Vite frontend)
+
+When PHP, Composer, and MySQL are provided by the project's Docker containers, you do **not** need to install PHP, Composer, or MySQL separately on Windows. Docker does not include these services automatically: the project's Dockerfile and Compose configuration must define the required PHP runtime, Composer tooling, and MySQL service.
+
+**Repository note:** The current GitHub `main` branch does not yet contain a root-level Dockerfile or Docker Compose file. The container configuration used in the local development environment should be committed to the repository before these instructions can be used as a complete, reproducible Docker setup. Until then, follow the existing backend setup below only if running PHP and Composer directly on the host.
 
 ### 1. Clone the Repository
 
@@ -226,7 +228,17 @@ Vite displays the local development URL, typically `http://localhost:5173`.
 
 ### 3. Backend Setup
 
-Open another terminal from the repository root:
+The backend requires PHP 8.3+, Composer, and MySQL 8.0. These may run directly on the host **or inside Docker containers**.
+
+For a Docker-based setup:
+
+1. Start Docker Desktop.
+2. Start the project's configured PHP/backend and MySQL services using its Docker Compose configuration.
+3. Run Composer and Laravel Artisan commands inside the PHP/backend container, not directly in Windows PowerShell.
+4. Configure the backend environment so Laravel connects to the MySQL service using the Compose service name as the database host (not `localhost` from inside the container).
+5. Run the database migrations from the backend container.
+
+Example commands below are for a host-based PHP setup. If using Docker, execute the equivalent commands through the configured backend container (for example, with `docker compose exec <backend-service> ...`); replace the service name with the actual name in the Compose file.
 
 ```bash
 cd backend
@@ -251,7 +263,7 @@ Generate the application key:
 php artisan key:generate
 ```
 
-Create a MySQL database, then configure the database connection and other required settings in `backend/.env`.
+Configure the database connection and other required settings in `backend/.env`. When using Docker Compose, the database host should be the MySQL service name defined in the Compose file.
 
 Run the migrations:
 
@@ -259,13 +271,13 @@ Run the migrations:
 php artisan migrate
 ```
 
-Start the Laravel development server:
+For host-based development, start the Laravel development server:
 
 ```bash
 php artisan serve
 ```
 
-The backend is normally available at `http://127.0.0.1:8000`.
+The backend is normally available at `http://127.0.0.1:8000` when using the host-based Laravel server. With Docker, use the host port mapped by the backend service.
 
 Configure the frontend API base URL to point to the local backend before testing integrated functionality. Use the project's current environment configuration.
 

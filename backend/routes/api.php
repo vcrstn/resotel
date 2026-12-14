@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\FrontDeskController;
 use App\Http\Controllers\Api\GuestController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ReservationController;
@@ -143,12 +144,33 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('/{reservation}/cancel', [ReservationController::class, 'cancel'])
             ->middleware('permission:reservations.cancel')
             ->name('cancel');
+        Route::post('/{reservation}/assign-rooms', [FrontDeskController::class, 'assignRooms'])
+            ->middleware('permission:front_desk.check_in')
+            ->name('assign-rooms');
+        Route::post('/{reservation}/check-in', [FrontDeskController::class, 'checkIn'])
+            ->middleware('permission:front_desk.check_in')
+            ->name('check-in');
+        Route::post('/{reservation}/check-out', [FrontDeskController::class, 'checkOut'])
+            ->middleware('permission:front_desk.check_out')
+            ->name('check-out');
         Route::get('/{reservation}/payments', [PaymentController::class, 'reservationPayments'])
             ->middleware('permission:payments.view')
             ->name('payments.index');
         Route::post('/{reservation}/payments', [PaymentController::class, 'store'])
             ->middleware('permission:payments.record')
             ->name('payments.store');
+    });
+
+    Route::prefix('front-desk')->name('api.front-desk.')->group(function (): void {
+        Route::get('/arrivals', [FrontDeskController::class, 'arrivals'])
+            ->middleware('permission:reservations.view')
+            ->name('arrivals');
+        Route::get('/in-house', [FrontDeskController::class, 'inHouse'])
+            ->middleware('permission:reservations.view')
+            ->name('in-house');
+        Route::get('/departures', [FrontDeskController::class, 'departures'])
+            ->middleware('permission:reservations.view')
+            ->name('departures');
     });
 
     Route::prefix('payments')->name('api.payments.')->group(function (): void {

@@ -366,6 +366,25 @@ class RoomAvailabilityService
     }
 
     /**
+     * Check whether a specific physical room has any overlapping active booking
+     * for [checkInDate, checkOutDate), optionally excluding a reservation.
+     */
+    public function hasPhysicalRoomOverlap(
+        int $roomId,
+        string $checkInDate,
+        string $checkOutDate,
+        ?int $excludeReservationId = null,
+    ): bool {
+        return $this->overlappingActiveBookingsQuery(
+            $checkInDate,
+            $checkOutDate,
+            $excludeReservationId
+        )
+            ->where('room_id', $roomId)
+            ->exists();
+    }
+
+    /**
      * Build query for overlapping active reservation_rooms rows for [checkInDate, checkOutDate).
      *
      * @return Builder<ReservationRoom>

@@ -75,6 +75,60 @@ class RoomStatusService
     }
 
     /**
+     * Perform a trusted domain workflow status transition (e.g., Check-In to occupied,
+     * Check-Out to cleaning) inside the caller's locked transaction, recording full audit history.
+     */
+    public function transitionForWorkflow(
+        Room $room,
+        RoomStatus $targetStatus,
+        User $actor,
+        string $reason,
+        Model $source,
+    ): RoomStatusLog {
+        $currentStatus = $room->status;
+
+        $execute = static function () use ($room, $currentStatus, $targetStatus, $actor, $reason, $source): RoomStatusLog {
+            if ($currentStatus !== $targetStatus) {
+                $room->forceFill([
+                    'status' => $targetStatus,
+                ])->save();
+            }
+
+            $log = RoomStatusLog::query()->create([
+                'room_id' => $room->id,
+                'from_status' => $currentStatus,
+                'to_status' => $targetStatus,
+                'reason' => $reason,
+                'source_type' => $source->getMorphClass(),
+                'source_id' => $source->getKey(),
+                'changed_by' => $actor->id,
+            ]);
+
+            ActivityLog::query()->create([
+                'subject_type' => Room::class,
+                'subject_id' => $room->id,
+                'event' => 'status_changed',
+                'description' => "Room {$room->room_number} status changed from '{$currentStatus->value}' to '{$targetStatus->value}'.",
+                'properties' => [
+                    'from_status' => $currentStatus->value,
+                    'to_status' => $targetStatus->value,
+                    'reason' => $reason,
+                    'source_type' => $source->getMorphClass(),
+                    'source_id' => $source->getKey(),
+                    'room_status_log_id' => $log->id,
+                ],
+                'causer_id' => $actor->id,
+            ]);
+
+            return $log;
+        };
+
+        return DB::transactionLevel() > 0
+            ? $execute()
+            : DB::transaction($execute);
+    }
+
+    /**
      * Validate manual status transitions against D4, D5–D6, D10, and workflow integrity rules.
      *
      * @throws AuthorizationException

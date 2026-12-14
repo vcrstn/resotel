@@ -26,7 +26,19 @@ class ReservationRoomResource extends JsonResource
             'status' => $this->status?->value,
             'status_label' => $this->status?->label(),
             'checked_in_at' => $this->checked_in_at?->toIso8601String(),
+            'checked_in_by' => $this->checked_in_by,
+            'checked_in_by_user' => $this->whenLoaded('checkedInBy', fn () => $this->checkedInBy ? [
+                'id' => $this->checkedInBy->id,
+                'name' => $this->checkedInBy->name,
+                'email' => $this->checkedInBy->email,
+            ] : null),
             'checked_out_at' => $this->checked_out_at?->toIso8601String(),
+            'checked_out_by' => $this->checked_out_by,
+            'checked_out_by_user' => $this->whenLoaded('checkedOutBy', fn () => $this->checkedOutBy ? [
+                'id' => $this->checkedOutBy->id,
+                'name' => $this->checkedOutBy->name,
+                'email' => $this->checkedOutBy->email,
+            ] : null),
             'room_type' => $this->whenLoaded('roomType', fn () => $this->roomType ? [
                 'id' => $this->roomType->id,
                 'name' => $this->roomType->name,

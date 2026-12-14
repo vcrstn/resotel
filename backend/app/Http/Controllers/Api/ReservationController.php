@@ -246,6 +246,23 @@ class ReservationController extends Controller
                 ]);
             }
 
+            if ($lockedReservation->status === ReservationStatus::CHECKED_IN) {
+                if (array_key_exists('status', $validated) && $validated['status'] !== ReservationStatus::CHECKED_IN->value) {
+                    throw ValidationException::withMessages([
+                        'status' => ['Cannot change the status of a checked-in reservation through reservation update. Process check-out instead.'],
+                    ]);
+                }
+
+                if (
+                    array_key_exists('check_in_date', $validated)
+                    && $validated['check_in_date'] !== $lockedReservation->check_in_date->toDateString()
+                ) {
+                    throw ValidationException::withMessages([
+                        'check_in_date' => ['Cannot modify check-in date after the reservation has already checked in.'],
+                    ]);
+                }
+            }
+
             $lockedReservation->load('reservationRooms');
 
             $checkInDate = $validated['check_in_date'] ?? $lockedReservation->check_in_date->toDateString();
@@ -446,17 +463,35 @@ class ReservationController extends Controller
 
         $reason = $request->validated()['cancellation_reason'] ?? null;
 
-        DB::transaction(function () use ($reservation, $reason, $request): void {
-            $previousStatus = $reservation->status->value;
+        $cancelledReservation = DB::transaction(function () use ($reservation, $reason, $request): Reservation {
+            /** @var Reservation $lockedReservation */
+            $lockedReservation = Reservation::query()
+                ->whereKey($reservation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            $reservation->forceFill([
+            if ($lockedReservation->status === ReservationStatus::CANCELLED) {
+                throw ValidationException::withMessages([
+                    'reservation' => ['Reservation is already cancelled.'],
+                ]);
+            }
+
+            if (in_array($lockedReservation->status, [ReservationStatus::CHECKED_IN, ReservationStatus::CHECKED_OUT], true)) {
+                throw ValidationException::withMessages([
+                    'reservation' => ["Cannot cancel a reservation that is already '{$lockedReservation->status->value}'."],
+                ]);
+            }
+
+            $previousStatus = $lockedReservation->status->value;
+
+            $lockedReservation->forceFill([
                 'status' => ReservationStatus::CANCELLED,
                 'cancelled_at' => now(),
                 'cancelled_by' => $request->user()?->id,
                 'cancellation_reason' => $reason,
             ])->save();
 
-            $reservation->reservationRooms()
+            $lockedReservation->reservationRooms()
                 ->where('status', ReservationRoomStatus::RESERVED->value)
                 ->update([
                     'status' => ReservationRoomStatus::CANCELLED->value,
@@ -465,9 +500,9 @@ class ReservationController extends Controller
 
             ActivityLog::query()->create([
                 'subject_type' => Reservation::class,
-                'subject_id' => $reservation->id,
+                'subject_id' => $lockedReservation->id,
                 'event' => 'cancelled',
-                'description' => "Reservation {$reservation->reservation_code} cancelled.",
+                'description' => "Reservation {$lockedReservation->reservation_code} cancelled.",
                 'properties' => [
                     'from_status' => $previousStatus,
                     'to_status' => ReservationStatus::CANCELLED->value,
@@ -475,9 +510,11 @@ class ReservationController extends Controller
                 ],
                 'causer_id' => $request->user()?->id,
             ]);
+
+            return $lockedReservation;
         });
 
-        $reservation->refresh()->load([
+        $cancelledReservation->refresh()->load([
             'primaryGuest',
             'guests',
             'reservationRooms.roomType',
@@ -486,7 +523,7 @@ class ReservationController extends Controller
 
         return response()->json([
             'message' => 'Reservation cancelled successfully.',
-            'data' => new ReservationResource($reservation),
+            'data' => new ReservationResource($cancelledReservation),
         ]);
     }
 

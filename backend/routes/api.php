@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\FrontDeskController;
 use App\Http\Controllers\Api\GuestController;
+use App\Http\Controllers\Api\HousekeepingController;
+use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\RoomController;
@@ -186,5 +188,65 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('/{payment}/void', [PaymentController::class, 'void'])
             ->middleware('permission:payments.void')
             ->name('void');
+    });
+
+    Route::prefix('housekeeping-tasks')->name('api.housekeeping-tasks.')->group(function (): void {
+        Route::get('/', [HousekeepingController::class, 'index'])
+            ->middleware('permission:housekeeping.view')
+            ->name('index');
+        Route::post('/', [HousekeepingController::class, 'store'])
+            ->middleware('permission:housekeeping.create')
+            ->name('store');
+        Route::get('/{housekeepingTask}', [HousekeepingController::class, 'show'])
+            ->middleware('permission:housekeeping.view')
+            ->name('show');
+        Route::post('/{housekeepingTask}/assign', [HousekeepingController::class, 'assign'])
+            ->middleware('permission:housekeeping.assign')
+            ->name('assign');
+        Route::post('/{housekeepingTask}/start', [HousekeepingController::class, 'start'])
+            ->middleware('permission:housekeeping.update_status')
+            ->name('start');
+        Route::post('/{housekeepingTask}/report-completion', [HousekeepingController::class, 'reportCompletion'])
+            ->middleware('permission:housekeeping.update_status')
+            ->name('report-completion');
+        Route::post('/{housekeepingTask}/confirm-readiness', [HousekeepingController::class, 'confirmReadiness'])
+            ->middleware('permission:housekeeping.confirm_readiness')
+            ->name('confirm-readiness');
+        Route::patch('/{housekeepingTask}/status', [HousekeepingController::class, 'updateStatus'])
+            ->middleware('permission:housekeeping.update_status')
+            ->name('update-status');
+        Route::post('/{housekeepingTask}/cancel', [HousekeepingController::class, 'cancel'])
+            ->middleware('permission:housekeeping.cancel')
+            ->name('cancel');
+    });
+
+    Route::prefix('maintenance-requests')->name('api.maintenance-requests.')->group(function (): void {
+        Route::get('/', [MaintenanceController::class, 'index'])
+            ->middleware('permission:maintenance.view')
+            ->name('index');
+        Route::post('/', [MaintenanceController::class, 'store'])
+            ->middleware('permission:maintenance.create')
+            ->name('store');
+        Route::get('/{maintenanceRequest}', [MaintenanceController::class, 'show'])
+            ->middleware('permission:maintenance.view')
+            ->name('show');
+        Route::post('/{maintenanceRequest}/assign', [MaintenanceController::class, 'assign'])
+            ->middleware('permission:maintenance.assign')
+            ->name('assign');
+        Route::post('/{maintenanceRequest}/start', [MaintenanceController::class, 'start'])
+            ->middleware('permission:maintenance.update_status')
+            ->name('start');
+        Route::post('/{maintenanceRequest}/report-completion', [MaintenanceController::class, 'reportCompletion'])
+            ->middleware('permission:maintenance.update_status')
+            ->name('report-completion');
+        Route::post('/{maintenanceRequest}/verify-close', [MaintenanceController::class, 'verifyClose'])
+            ->middleware('permission:maintenance.verify_close')
+            ->name('verify-close');
+        Route::patch('/{maintenanceRequest}/status', [MaintenanceController::class, 'updateStatus'])
+            ->middleware('permission:maintenance.update_status')
+            ->name('update-status');
+        Route::post('/{maintenanceRequest}/cancel', [MaintenanceController::class, 'cancel'])
+            ->middleware('permission:maintenance.cancel')
+            ->name('cancel');
     });
 });

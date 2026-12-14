@@ -52,6 +52,27 @@ class HousekeepingTaskResource extends JsonResource
                 'employee_number' => $this->assignedStaff->employee_number,
                 'full_name' => $this->assignedStaff->full_name,
                 'department' => $this->assignedStaff->department?->value,
+                'employment_status' => $this->assignedStaff->employment_status?->value,
+            ] : null),
+            'assigned_by_user' => $this->whenLoaded('assignedBy', fn () => $this->assignedBy ? [
+                'id' => $this->assignedBy->id,
+                'name' => $this->assignedBy->name,
+                'email' => $this->assignedBy->email,
+            ] : null),
+            'created_by_user' => $this->whenLoaded('createdBy', fn () => $this->createdBy ? [
+                'id' => $this->createdBy->id,
+                'name' => $this->createdBy->name,
+                'email' => $this->createdBy->email,
+            ] : null),
+            'completed_by_user' => $this->whenLoaded('completedBy', fn () => $this->completedBy ? [
+                'id' => $this->completedBy->id,
+                'name' => $this->completedBy->name,
+                'email' => $this->completedBy->email,
+            ] : null),
+            'verified_by_user' => $this->whenLoaded('verifiedBy', fn () => $this->verifiedBy ? [
+                'id' => $this->verifiedBy->id,
+                'name' => $this->verifiedBy->name,
+                'email' => $this->verifiedBy->email,
             ] : null),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

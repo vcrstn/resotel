@@ -39,7 +39,7 @@
     >
       <!-- Primary Frequently Used Modules -->
       <v-list-item
-        v-for="item in primaryNavItems"
+        v-for="item in visiblePrimaryNavItems"
         :key="item.to"
         :to="item.to"
         :exact="item.exact"
@@ -53,43 +53,45 @@
       />
 
       <!-- Collapsible "More" Group -->
-      <v-list-item
-        prepend-icon="mdi-dots-horizontal"
-        title="More"
-        rounded="lg"
-        class="sidebar-nav-item sidebar-more-toggle"
-        :class="[
-          isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1',
-          { 'sidebar-more-toggle--active-child': isMoreRouteActive && !moreExpanded },
-        ]"
-        :aria-expanded="moreExpanded"
-        @click="moreExpanded = !moreExpanded"
-      >
-        <template #append>
-          <v-icon
-            :icon="moreExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-            size="18"
-            class="sidebar-more-chevron"
-          />
-        </template>
-      </v-list-item>
+      <template v-if="visibleMoreNavItems.length > 0">
+        <v-list-item
+          prepend-icon="mdi-dots-horizontal"
+          title="More"
+          rounded="lg"
+          class="sidebar-nav-item sidebar-more-toggle"
+          :class="[
+            isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1',
+            { 'sidebar-more-toggle--active-child': isMoreRouteActive && !moreExpanded },
+          ]"
+          :aria-expanded="moreExpanded"
+          @click="moreExpanded = !moreExpanded"
+        >
+          <template #append>
+            <v-icon
+              :icon="moreExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              size="18"
+              class="sidebar-more-chevron"
+            />
+          </template>
+        </v-list-item>
 
-      <v-expand-transition>
-        <div v-show="moreExpanded" class="sidebar-more-group pl-2">
-          <v-list-item
-            v-for="item in moreNavItems"
-            :key="item.to"
-            :to="item.to"
-            :prepend-icon="item.icon"
-            :title="item.title"
-            rounded="lg"
-            class="sidebar-nav-item sidebar-sub-item"
-            :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
-            active-class="sidebar-nav-item--active"
-            @click="handleNavClick"
-          />
-        </div>
-      </v-expand-transition>
+        <v-expand-transition>
+          <div v-show="moreExpanded" class="sidebar-more-group pl-2">
+            <v-list-item
+              v-for="item in visibleMoreNavItems"
+              :key="item.to"
+              :to="item.to"
+              :prepend-icon="item.icon"
+              :title="item.title"
+              rounded="lg"
+              class="sidebar-nav-item sidebar-sub-item"
+              :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
+              active-class="sidebar-nav-item--active"
+              @click="handleNavClick"
+            />
+          </div>
+        </v-expand-transition>
+      </template>
     </v-list>
 
     <!-- Bottom-Anchored Admin User Card -->
@@ -123,13 +125,15 @@
 
           <v-card min-width="210" class="pa-1 resotel-card">
             <v-list density="compact">
-              <v-list-item
-                prepend-icon="mdi-cog-outline"
-                title="Account Settings"
-                to="/settings"
-                @click="handleNavClick"
-              />
-              <v-divider class="my-1" />
+              <template v-if="can('settings.view')">
+                <v-list-item
+                  prepend-icon="mdi-cog-outline"
+                  title="Account Settings"
+                  to="/settings"
+                  @click="handleNavClick"
+                />
+                <v-divider class="my-1" />
+              </template>
               <v-list-item
                 prepend-icon="mdi-logout"
                 title="Sign Out"
@@ -171,7 +175,7 @@ const emit = defineEmits(['update:drawer'])
 const route = useRoute()
 const router = useRouter()
 const { height } = useDisplay()
-const { user, userInitials, logout } = useAuth()
+const { user, userInitials, can, logout } = useAuth()
 
 const isLoggingOut = ref(false)
 const displayName = computed(() => user.value?.name || 'Resotel User')
@@ -190,27 +194,35 @@ async function handleSignOut() {
 }
 
 const primaryNavItems = [
-  { title: 'Dashboard', icon: 'mdi-home-outline', to: '/', exact: true },
-  { title: 'Check In', icon: 'mdi-door-open', to: '/check-in' },
-  { title: 'Check Out', icon: 'mdi-exit-run', to: '/check-out' },
-  { title: 'Reservations', icon: 'mdi-calendar-check-outline', to: '/reservations' },
-  { title: 'Rooms', icon: 'mdi-bed-outline', to: '/rooms' },
-  { title: 'Guests', icon: 'mdi-account-group-outline', to: '/guests' },
-  { title: 'Payments', icon: 'mdi-credit-card-outline', to: '/payments' },
+  { title: 'Dashboard', icon: 'mdi-home-outline', to: '/', exact: true, permission: 'dashboard.view' },
+  { title: 'Check In', icon: 'mdi-door-open', to: '/check-in', permission: 'front_desk.check_in' },
+  { title: 'Check Out', icon: 'mdi-exit-run', to: '/check-out', permission: 'front_desk.check_out' },
+  { title: 'Reservations', icon: 'mdi-calendar-check-outline', to: '/reservations', permission: 'reservations.view' },
+  { title: 'Rooms', icon: 'mdi-bed-outline', to: '/rooms', permission: 'rooms.view' },
+  { title: 'Guests', icon: 'mdi-account-group-outline', to: '/guests', permission: 'guests.view' },
+  { title: 'Payments', icon: 'mdi-credit-card-outline', to: '/payments', permission: 'payments.view' },
 ]
 
 const moreNavItems = [
-  { title: 'Housekeeping', icon: 'mdi-broom', to: '/housekeeping' },
-  { title: 'Maintenance', icon: 'mdi-tools', to: '/maintenance' },
-  { title: 'Reports', icon: 'mdi-chart-box-outline', to: '/reports' },
-  { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings' },
+  { title: 'Housekeeping', icon: 'mdi-broom', to: '/housekeeping', permission: 'housekeeping.view' },
+  { title: 'Maintenance', icon: 'mdi-tools', to: '/maintenance', permission: 'maintenance.view' },
+  { title: 'Reports', icon: 'mdi-chart-box-outline', to: '/reports', permission: 'reports.view' },
+  { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings', permission: 'settings.view' },
 ]
+
+const visiblePrimaryNavItems = computed(() =>
+  primaryNavItems.filter((item) => !item.permission || can(item.permission))
+)
+
+const visibleMoreNavItems = computed(() =>
+  moreNavItems.filter((item) => !item.permission || can(item.permission))
+)
 
 // Compact layout for shorter laptop screens (e.g. 1366x768)
 const isCompactHeight = computed(() => height.value > 0 && height.value <= 820)
 
 const isMoreRouteActive = computed(() =>
-  moreNavItems.some((item) => route.path === item.to || route.path.startsWith(`${item.to}/`))
+  visibleMoreNavItems.value.some((item) => route.path === item.to || route.path.startsWith(`${item.to}/`))
 )
 
 const moreExpanded = ref(isMoreRouteActive.value)

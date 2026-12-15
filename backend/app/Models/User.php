@@ -84,6 +84,7 @@ class User extends Authenticatable
         if ($this->relationLoaded('roleDefinition') && $this->roleDefinition?->relationLoaded('permissions')) {
             return $this->cachedPermissionNames = $this->roleDefinition->permissions
                 ->pluck('name')
+                ->sort()
                 ->values()
                 ->all();
         }
@@ -94,6 +95,7 @@ class User extends Authenticatable
             ->whereHas('roles', static function ($query) use ($roleSlug): void {
                 $query->where('slug', $roleSlug);
             })
+            ->orderBy('name')
             ->pluck('name')
             ->values()
             ->all();

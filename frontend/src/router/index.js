@@ -14,6 +14,7 @@ import HousekeepingPage from '@/pages/HousekeepingPage.vue'
 import MaintenancePage from '@/pages/MaintenancePage.vue'
 import ReportsPage from '@/pages/ReportsPage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
+import UnauthorizedPage from '@/pages/UnauthorizedPage.vue'
 
 const routes = [
   {
@@ -41,6 +42,7 @@ const routes = [
           title: 'Dashboard',
           subtitle: "Here's what's happening at Resotel today.",
           searchPlaceholder: 'Search anything...',
+          permission: 'dashboard.view',
         },
       },
       {
@@ -55,6 +57,7 @@ const routes = [
           title: 'Check In',
           subtitle: 'Assign physical rooms and check in arriving guests.',
           searchPlaceholder: 'Search arrivals...',
+          permission: 'front_desk.check_in',
         },
       },
       {
@@ -65,6 +68,7 @@ const routes = [
           title: 'Check Out',
           subtitle: 'Verify folio balances, check out guests, and release assigned rooms.',
           searchPlaceholder: 'Search checked-in guests...',
+          permission: 'front_desk.check_out',
         },
       },
       {
@@ -75,6 +79,7 @@ const routes = [
           title: 'Rooms',
           subtitle: "Manage your hotel's room inventory.",
           searchPlaceholder: 'Search rooms...',
+          permission: 'rooms.view',
         },
       },
       {
@@ -85,6 +90,7 @@ const routes = [
           title: 'Reservations',
           subtitle: 'Manage guest bookings and reservation records.',
           searchPlaceholder: 'Search reservations...',
+          permission: 'reservations.view',
         },
       },
       {
@@ -95,6 +101,7 @@ const routes = [
           title: 'Guests',
           subtitle: 'Manage guest profiles and information.',
           searchPlaceholder: 'Search guests...',
+          permission: 'guests.view',
         },
       },
       {
@@ -105,6 +112,7 @@ const routes = [
           title: 'Payments',
           subtitle: 'Manage transactions and payments.',
           searchPlaceholder: 'Search payments...',
+          permission: 'payments.view',
         },
       },
       {
@@ -127,6 +135,7 @@ const routes = [
           title: 'Housekeeping',
           subtitle: 'Track room cleaning schedules and housekeeping assignments.',
           searchPlaceholder: 'Search housekeeping tasks...',
+          permission: 'housekeeping.view',
         },
       },
       {
@@ -137,6 +146,7 @@ const routes = [
           title: 'Maintenance',
           subtitle: 'Monitor facility maintenance requests and room repairs.',
           searchPlaceholder: 'Search maintenance logs...',
+          permission: 'maintenance.view',
         },
       },
       {
@@ -147,6 +157,7 @@ const routes = [
           title: 'Reports',
           subtitle: 'View reports and analytics.',
           searchPlaceholder: 'Search reports...',
+          permission: 'reports.view',
         },
       },
       {
@@ -157,6 +168,17 @@ const routes = [
           title: 'Settings',
           subtitle: 'Configure hotel preferences, rates, and system options.',
           searchPlaceholder: 'Search settings...',
+          permission: 'settings.view',
+        },
+      },
+      {
+        path: 'unauthorized',
+        name: 'Unauthorized',
+        component: UnauthorizedPage,
+        meta: {
+          title: 'Access Restricted',
+          subtitle: 'You do not have permission to view this page.',
+          searchPlaceholder: 'Search anything...',
         },
       },
     ],
@@ -172,14 +194,21 @@ const router = createRouter({
   routes,
 })
 
+let isRedirectingToLogin = false
+
 setOnUnauthorizedHandler(() => {
   const current = router.currentRoute.value
-  if (current?.name === 'Login') return
+  if (current?.name === 'Login' || isRedirectingToLogin) return
+  isRedirectingToLogin = true
   const redirect = current?.fullPath && current.fullPath !== '/' ? current.fullPath : undefined
-  router.replace({
-    name: 'Login',
-    query: redirect ? { redirect } : undefined,
-  })
+  router
+    .replace({
+      name: 'Login',
+      query: redirect ? { redirect } : undefined,
+    })
+    .finally(() => {
+      isRedirectingToLogin = false
+    })
 })
 
 router.beforeEach(async (to) => {
@@ -190,7 +219,7 @@ router.beforeEach(async (to) => {
     return true
   }
 
-  const { ensureAuth } = useAuth()
+  const { ensureAuth, can, canAny } = useAuth()
   const authenticated = await ensureAuth()
 
   if (requiresAuth && !authenticated) {
@@ -202,7 +231,27 @@ router.beforeEach(async (to) => {
   }
 
   if (guestOnly && authenticated) {
-    return { name: 'Dashboard' }
+    return can('dashboard.view') ? { name: 'Dashboard' } : { name: 'Unauthorized' }
+  }
+
+  if (requiresAuth && authenticated && to.name !== 'Unauthorized') {
+    for (const record of to.matched) {
+      const requiredPermission = record.meta?.permission
+      if (typeof requiredPermission === 'string' && !can(requiredPermission)) {
+        return {
+          name: 'Unauthorized',
+          query: { from: to.fullPath },
+        }
+      }
+
+      const requiredAnyPermissions = record.meta?.permissions
+      if (Array.isArray(requiredAnyPermissions) && requiredAnyPermissions.length > 0 && !canAny(requiredAnyPermissions)) {
+        return {
+          name: 'Unauthorized',
+          query: { from: to.fullPath },
+        }
+      }
+    }
   }
 
   return true

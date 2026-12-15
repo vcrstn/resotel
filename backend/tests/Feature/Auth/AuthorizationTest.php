@@ -132,4 +132,117 @@ class AuthorizationTest extends TestCase
             ->assertForbidden()
             ->assertJsonPath('message', 'Your account is inactive. Please contact an administrator.');
     }
+
+    public function test_login_and_me_expose_identical_database_permissions_for_all_system_roles(): void
+    {
+        $admin = User::factory()->admin()->create([
+            'email' => 'admin-perms@resotel.hotel',
+            'password' => 'ResotelPass!2026',
+        ]);
+        $manager = User::factory()->manager()->create([
+            'email' => 'manager-perms@resotel.hotel',
+            'password' => 'ResotelPass!2026',
+        ]);
+        $frontDesk = User::factory()->create([
+            'email' => 'frontdesk-perms@resotel.hotel',
+            'password' => 'ResotelPass!2026',
+        ]);
+
+        $cases = [
+            [
+                'user' => $admin,
+                'expectedCount' => 44,
+                'mustInclude' => ['dashboard.view', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage'],
+                'mustExclude' => [],
+            ],
+            [
+                'user' => $manager,
+                'expectedCount' => 38,
+                'mustInclude' => ['dashboard.view', 'reports.view', 'settings.view', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
+                'mustExclude' => ['settings.update', 'users.create', 'roles.manage'],
+            ],
+            [
+                'user' => $frontDesk,
+                'expectedCount' => 23,
+                'mustInclude' => ['dashboard.view', 'front_desk.check_in', 'front_desk.check_out', 'payments.record', 'housekeeping.confirm_readiness'],
+                'mustExclude' => ['reports.view', 'settings.view', 'settings.update', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
+            ],
+        ];
+
+        foreach ($cases as $case) {
+            /** @var User $account */
+            $account = $case['user'];
+
+            $loginResponse = $this->postJson('/api/auth/login', [
+                'email' => $account->email,
+                'password' => 'ResotelPass!2026',
+            ]);
+
+            $loginResponse->assertOk()
+                ->assertJsonStructure([
+                    'user' => [
+                        'id',
+                        'name',
+                        'email',
+                        'role',
+                        'role_label',
+                        'is_active',
+                        'last_login_at',
+                        'permissions',
+                    ],
+                ]);
+
+            $token = (string) $loginResponse->json('token');
+            $loginUser = $loginResponse->json('user');
+
+            $this->app['auth']->forgetGuards();
+
+            $meResponse = $this->withHeader('Authorization', 'Bearer '.$token)
+                ->getJson('/api/auth/me');
+
+            $meResponse->assertOk();
+            $meUser = $meResponse->json('user');
+
+            $this->assertSame($loginUser, $meUser);
+            $this->assertIsArray($meUser['permissions']);
+            $this->assertCount($case['expectedCount'], $meUser['permissions']);
+
+            $sorted = $meUser['permissions'];
+            sort($sorted);
+            $this->assertSame($sorted, $meUser['permissions']);
+
+            foreach ($case['mustInclude'] as $permission) {
+                $this->assertContains($permission, $meUser['permissions']);
+            }
+
+            foreach ($case['mustExclude'] as $permission) {
+                $this->assertNotContains($permission, $meUser['permissions']);
+            }
+        }
+    }
+
+    public function test_me_endpoint_reflects_live_database_permission_changes_without_hardcoding(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $token = $manager->createToken('test-device')->plainTextToken;
+
+        $initialMe = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/auth/me');
+
+        $initialMe->assertOk();
+        $this->assertContains('reports.view', $initialMe->json('user.permissions'));
+
+        $managerRole = Role::query()->where('slug', UserRole::MANAGER->value)->firstOrFail();
+        $reportsView = Permission::query()->where('name', 'reports.view')->firstOrFail();
+        $managerRole->permissions()->detach($reportsView->id);
+
+        $this->app['auth']->forgetGuards();
+
+        $updatedMe = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/auth/me');
+
+        $updatedMe->assertOk();
+        $this->assertNotContains('reports.view', $updatedMe->json('user.permissions'));
+        $this->assertCount(37, $updatedMe->json('user.permissions'));
+    }
 }

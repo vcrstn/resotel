@@ -58,6 +58,7 @@ class AuthenticationTest extends TestCase
                     'role_label',
                     'is_active',
                     'last_login_at',
+                    'permissions',
                 ],
             ])
             ->assertJsonPath('token_type', 'Bearer')

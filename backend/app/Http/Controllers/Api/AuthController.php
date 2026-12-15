@@ -48,6 +48,8 @@ class AuthController extends Controller
             'last_login_at' => now(),
         ])->save();
 
+        $user->loadMissing('roleDefinition.permissions');
+
         return response()->json([
             'message' => 'Authenticated successfully.',
             'token' => $token->plainTextToken,
@@ -59,8 +61,11 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $user->loadMissing('roleDefinition.permissions');
+
         return response()->json([
-            'user' => new UserResource($request->user()),
+            'user' => new UserResource($user),
         ]);
     }
 

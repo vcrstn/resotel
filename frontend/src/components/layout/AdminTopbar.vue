@@ -150,16 +150,18 @@
           <v-divider />
           <v-list density="compact" class="py-1">
             <v-list-item
+              v-if="can('dashboard.view')"
               prepend-icon="mdi-view-dashboard-outline"
               title="Dashboard"
               to="/"
             />
             <v-list-item
+              v-if="can('settings.view')"
               prepend-icon="mdi-cog-outline"
               title="System Settings"
               to="/settings"
             />
-            <v-divider class="my-1" />
+            <v-divider v-if="can('dashboard.view') || can('settings.view')" class="my-1" />
             <v-list-item
               prepend-icon="mdi-logout"
               title="Sign Out"
@@ -195,7 +197,7 @@ defineEmits(['toggle-sidebar'])
 const route = useRoute()
 const router = useRouter()
 const { isDark, toggleTheme } = useAppTheme()
-const { user, userInitials, logout } = useAuth()
+const { user, userInitials, can, logout } = useAuth()
 
 const searchQuery = ref('')
 const isLoggingOut = ref(false)

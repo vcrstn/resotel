@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import api, { configureApiAuth } from '@/services/api'
+import { extractApiErrorMessage } from '@/services/errorUtils'
 
 const AUTH_STORAGE_KEY = 'resotel_auth_session_v1'
 
@@ -118,32 +119,7 @@ export function setOnUnauthorizedHandler(handler) {
 }
 
 export function extractAuthErrorMessage(error, fallback = 'Authentication failed. Please try again.') {
-  if (error?.isResotelConfigError) {
-    return error.message
-  }
-
-  const responseData = error?.response?.data
-  if (responseData?.errors && typeof responseData.errors === 'object') {
-    const firstField = Object.keys(responseData.errors)[0]
-    const firstMessages = firstField ? responseData.errors[firstField] : null
-    if (Array.isArray(firstMessages) && firstMessages.length > 0) {
-      return String(firstMessages[0])
-    }
-  }
-
-  if (typeof responseData?.message === 'string' && responseData.message.trim() !== '') {
-    return responseData.message
-  }
-
-  if (error?.code === 'ECONNABORTED') {
-    return 'The server took too long to respond. Please try again.'
-  }
-
-  if (!error?.response) {
-    return 'Unable to reach the Resotel API server. Please ensure the backend is running.'
-  }
-
-  return fallback
+  return extractApiErrorMessage(error, fallback)
 }
 
 hydrateFromStorage()
@@ -167,6 +143,26 @@ configureApiAuth({
 
 export function useAuth() {
   const isAuthenticated = computed(() => Boolean(token.value) && !isTokenExpired(expiresAt.value))
+
+  const permissions = computed(() =>
+    Array.isArray(user.value?.permissions) ? user.value.permissions : []
+  )
+
+  function can(permission) {
+    if (!isAuthenticated.value || !user.value) return false
+    if (!permission || typeof permission !== 'string') return false
+    return permissions.value.includes(permission)
+  }
+
+  function canAny(requiredPermissions) {
+    if (!Array.isArray(requiredPermissions) || requiredPermissions.length === 0) return false
+    return requiredPermissions.some((permission) => can(permission))
+  }
+
+  function canAll(requiredPermissions) {
+    if (!Array.isArray(requiredPermissions) || requiredPermissions.length === 0) return false
+    return requiredPermissions.every((permission) => can(permission))
+  }
 
   const userInitials = computed(() => {
     const name = String(user.value?.name || '').trim()
@@ -252,7 +248,7 @@ export function useAuth() {
       return false
     }
 
-    if (isInitialized.value && user.value) {
+    if (isInitialized.value && user.value && Array.isArray(user.value.permissions)) {
       return true
     }
 
@@ -300,7 +296,11 @@ export function useAuth() {
     isAuthenticated,
     isInitialized,
     isLoading,
+    permissions,
     userInitials,
+    can,
+    canAny,
+    canAll,
     login,
     fetchCurrentUser,
     ensureAuth,

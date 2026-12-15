@@ -465,4 +465,49 @@ class RoomApiTest extends TestCase
         $this->deleteJson("/api/rooms/{$room->id}")->assertOk();
         $this->assertSoftDeleted('rooms', ['id' => $room->id]);
     }
+
+    public function test_index_returns_global_summary_counts_across_pagination_and_filters(): void
+    {
+        $frontDesk = User::factory()->create();
+        $roomType = $this->createActiveRoomType();
+
+        Sanctum::actingAs($frontDesk);
+
+        // Empty database returns zeroed summary counts
+        $this->getJson('/api/rooms')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'available' => 0,
+                'occupied' => 0,
+                'cleaning' => 0,
+                'maintenance' => 0,
+                'inactive' => 0,
+            ]);
+
+        Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '101', 'floor' => 1, 'status' => RoomStatus::AVAILABLE]);
+        Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '102', 'floor' => 1, 'status' => RoomStatus::AVAILABLE]);
+        Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '201', 'floor' => 2, 'status' => RoomStatus::OCCUPIED]);
+        Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '202', 'floor' => 2, 'status' => RoomStatus::CLEANING]);
+        Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '301', 'floor' => 3, 'status' => RoomStatus::MAINTENANCE]);
+        Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '302', 'floor' => 3, 'status' => RoomStatus::INACTIVE]);
+        $archived = Room::query()->create(['room_type_id' => $roomType->id, 'room_number' => '303', 'floor' => 3, 'status' => RoomStatus::AVAILABLE]);
+        $archived->delete();
+
+        // Filter to available + floor=1 + per_page=1: summary stays global across all 6 non-deleted rooms
+        $this->getJson('/api/rooms?status=available&floor=1&per_page=1&page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('summary', [
+                'total' => 6,
+                'available' => 2,
+                'occupied' => 1,
+                'cleaning' => 1,
+                'maintenance' => 1,
+                'inactive' => 1,
+            ]);
+    }
 }

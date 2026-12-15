@@ -1,9 +1,10 @@
 <template>
   <div>
-    <!-- Simplified Page Header with Single Contextual Primary Action -->
+    <!-- Simplified Page Header with Permission-Gated Contextual Primary Action -->
     <PageHeader title="Rooms">
       <template #actions>
         <v-btn
+          v-if="canAddCurrentTab"
           prepend-icon="mdi-plus"
           class="btn-gold px-4"
           height="40"
@@ -14,7 +15,7 @@
       </template>
     </PageHeader>
 
-    <!-- Minimalist Summary Cards (Dynamically derived from dummy room records) -->
+    <!-- Global Summary Cards (derived from backend aggregate summary metadata) -->
     <v-row dense class="mb-4">
       <v-col
         v-for="card in roomsSummaryStats"
@@ -66,7 +67,7 @@
               variant="tonal"
               class="ml-2 font-weight-bold"
             >
-              {{ roomTypes.length }}
+              {{ roomTypesSummary.total }}
             </v-chip>
           </v-tab>
 
@@ -78,7 +79,7 @@
               variant="tonal"
               class="ml-2 font-weight-bold"
             >
-              {{ physicalRooms.length }}
+              {{ roomsSummary.total }}
             </v-chip>
           </v-tab>
         </v-tabs>
@@ -93,6 +94,7 @@
             <RoomTypesManager
               ref="roomTypesManagerRef"
               @notify="showFeedback"
+              @mutated="handleRoomTypesMutated"
             />
           </v-window-item>
 
@@ -101,6 +103,7 @@
             <PhysicalRoomsManager
               ref="physicalRoomsManagerRef"
               @notify="showFeedback"
+              @mutated="handleRoomsMutated"
             />
           </v-window-item>
         </v-window>
@@ -110,20 +113,24 @@
     <!-- Action Feedback Snackbar -->
     <v-snackbar
       v-model="snackbar.show"
-      color="primary"
+      :color="snackbar.type === 'error' ? 'error' : 'primary'"
       location="bottom end"
-      timeout="3000"
+      timeout="3500"
       rounded="lg"
     >
       <div class="d-flex align-center ga-2">
-        <v-icon icon="mdi-check-circle" color="#EFBF04" size="20" />
+        <v-icon
+          :icon="snackbar.type === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle'"
+          :color="snackbar.type === 'error' ? 'white' : '#EFBF04'"
+          size="20"
+        />
         <span class="text-body-2 font-weight-medium">{{ snackbar.message }}</span>
       </div>
       <template #actions>
         <v-btn
           variant="text"
           size="small"
-          color="secondary"
+          :color="snackbar.type === 'error' ? 'white' : 'secondary'"
           class="text-none"
           @click="snackbar.show = false"
         >
@@ -135,28 +142,44 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import RoomTypesManager from '@/components/rooms/RoomTypesManager.vue'
 import PhysicalRoomsManager from '@/components/rooms/PhysicalRoomsManager.vue'
-import { useRoomsManagement } from '@/composables/useRoomsManagement'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { useAuth } from '@/composables/useAuth'
+import { useRoomTypesApi } from '@/composables/useRoomTypesApi'
+import { useRoomsApi } from '@/composables/useRoomsApi'
 
 const { isDark } = useAppTheme()
-const { roomTypes, physicalRooms, roomsSummaryStats } = useRoomsManagement()
+const { can } = useAuth()
+const { summary: roomTypesSummary } = useRoomTypesApi()
+const { summary: roomsSummary, roomsSummaryStats } = useRoomsApi()
 
 const activeTab = ref('room-types')
 const roomTypesManagerRef = ref(null)
 const physicalRoomsManagerRef = ref(null)
 
+const canAddCurrentTab = computed(() =>
+  activeTab.value === 'room-types' ? can('room_types.manage') : can('rooms.manage')
+)
+
 const snackbar = ref({
   show: false,
   message: '',
+  type: 'success',
 })
 
-function showFeedback(message) {
-  snackbar.value.message = message
-  snackbar.value.show = true
+function showFeedback(payload) {
+  if (typeof payload === 'string') {
+    snackbar.value = { show: true, message: payload, type: 'success' }
+    return
+  }
+  snackbar.value = {
+    show: true,
+    message: payload?.message || '',
+    type: payload?.type || 'success',
+  }
 }
 
 function handlePrimaryAddAction() {
@@ -165,6 +188,14 @@ function handlePrimaryAddAction() {
   } else {
     physicalRoomsManagerRef.value?.openAddDialog()
   }
+}
+
+function handleRoomTypesMutated() {
+  physicalRoomsManagerRef.value?.refresh()
+}
+
+function handleRoomsMutated() {
+  roomTypesManagerRef.value?.refresh()
 }
 </script>
 

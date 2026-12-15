@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\EmploymentStatus;
 use App\Enums\HousekeepingTaskStatus;
 use App\Enums\MaintenanceRequestStatus;
+use App\Enums\StaffDepartment;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StaffProfiles\StoreStaffProfileRequest;
 use App\Http\Requests\StaffProfiles\UpdateStaffProfileRequest;
@@ -59,7 +60,43 @@ class StaffProfileController extends Controller
             ->orderBy('first_name')
             ->paginate($perPage);
 
-        return StaffProfileResource::collection($profiles);
+        $statusCounts = StaffProfile::query()
+            ->selectRaw('employment_status, COUNT(*) as aggregate')
+            ->groupBy('employment_status')
+            ->toBase()
+            ->pluck('aggregate', 'employment_status');
+
+        $departmentCounts = StaffProfile::query()
+            ->selectRaw('department, COUNT(*) as aggregate')
+            ->groupBy('department')
+            ->toBase()
+            ->pluck('aggregate', 'department');
+
+        $activeCount = (int) ($statusCounts[EmploymentStatus::ACTIVE->value] ?? 0);
+        $onLeaveCount = (int) ($statusCounts[EmploymentStatus::ON_LEAVE->value] ?? 0);
+        $inactiveCount = (int) ($statusCounts[EmploymentStatus::INACTIVE->value] ?? 0);
+        $terminatedCount = (int) ($statusCounts[EmploymentStatus::TERMINATED->value] ?? 0);
+        $totalCount = $activeCount + $onLeaveCount + $inactiveCount + $terminatedCount;
+        $withAccountCount = (int) StaffProfile::query()->whereNotNull('user_id')->count();
+
+        return StaffProfileResource::collection($profiles)->additional([
+            'summary' => [
+                'total' => $totalCount,
+                'active' => $activeCount,
+                'on_leave' => $onLeaveCount,
+                'inactive' => $inactiveCount,
+                'terminated' => $terminatedCount,
+                'with_account' => $withAccountCount,
+                'without_account' => $totalCount - $withAccountCount,
+                'by_department' => [
+                    StaffDepartment::ADMINISTRATION->value => (int) ($departmentCounts[StaffDepartment::ADMINISTRATION->value] ?? 0),
+                    StaffDepartment::MANAGEMENT->value => (int) ($departmentCounts[StaffDepartment::MANAGEMENT->value] ?? 0),
+                    StaffDepartment::FRONT_OFFICE->value => (int) ($departmentCounts[StaffDepartment::FRONT_OFFICE->value] ?? 0),
+                    StaffDepartment::HOUSEKEEPING->value => (int) ($departmentCounts[StaffDepartment::HOUSEKEEPING->value] ?? 0),
+                    StaffDepartment::MAINTENANCE->value => (int) ($departmentCounts[StaffDepartment::MAINTENANCE->value] ?? 0),
+                ],
+            ],
+        ]);
     }
 
     public function store(StoreStaffProfileRequest $request): JsonResponse

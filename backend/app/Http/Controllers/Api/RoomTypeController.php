@@ -49,7 +49,22 @@ class RoomTypeController extends Controller
             ->orderBy('name')
             ->paginate($perPage);
 
-        return RoomTypeResource::collection($roomTypes);
+        $statusCounts = RoomType::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->toBase()
+            ->pluck('aggregate', 'status');
+
+        $activeCount = (int) ($statusCounts[RoomTypeStatus::ACTIVE->value] ?? 0);
+        $inactiveCount = (int) ($statusCounts[RoomTypeStatus::INACTIVE->value] ?? 0);
+
+        return RoomTypeResource::collection($roomTypes)->additional([
+            'summary' => [
+                'total' => $activeCount + $inactiveCount,
+                'active' => $activeCount,
+                'inactive' => $inactiveCount,
+            ],
+        ]);
     }
 
     public function store(StoreRoomTypeRequest $request): JsonResponse

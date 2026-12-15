@@ -59,7 +59,28 @@ class RoomController extends Controller
             ->orderBy('room_number')
             ->paginate($perPage);
 
-        return RoomResource::collection($rooms);
+        $statusCounts = Room::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->toBase()
+            ->pluck('aggregate', 'status');
+
+        $availableCount = (int) ($statusCounts[RoomStatus::AVAILABLE->value] ?? 0);
+        $occupiedCount = (int) ($statusCounts[RoomStatus::OCCUPIED->value] ?? 0);
+        $cleaningCount = (int) ($statusCounts[RoomStatus::CLEANING->value] ?? 0);
+        $maintenanceCount = (int) ($statusCounts[RoomStatus::MAINTENANCE->value] ?? 0);
+        $inactiveCount = (int) ($statusCounts[RoomStatus::INACTIVE->value] ?? 0);
+
+        return RoomResource::collection($rooms)->additional([
+            'summary' => [
+                'total' => $availableCount + $occupiedCount + $cleaningCount + $maintenanceCount + $inactiveCount,
+                'available' => $availableCount,
+                'occupied' => $occupiedCount,
+                'cleaning' => $cleaningCount,
+                'maintenance' => $maintenanceCount,
+                'inactive' => $inactiveCount,
+            ],
+        ]);
     }
 
     public function store(StoreRoomRequest $request): JsonResponse

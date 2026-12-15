@@ -14,6 +14,7 @@ import HousekeepingPage from '@/pages/HousekeepingPage.vue'
 import MaintenancePage from '@/pages/MaintenancePage.vue'
 import ReportsPage from '@/pages/ReportsPage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
+import StaffDirectoryPage from '@/pages/StaffDirectoryPage.vue'
 import UnauthorizedPage from '@/pages/UnauthorizedPage.vue'
 
 const routes = [
@@ -147,6 +148,17 @@ const routes = [
           subtitle: 'Monitor facility maintenance requests and room repairs.',
           searchPlaceholder: 'Search maintenance logs...',
           permission: 'maintenance.view',
+        },
+      },
+      {
+        path: 'staff',
+        name: 'StaffDirectory',
+        component: StaffDirectoryPage,
+        meta: {
+          title: 'Staff Directory',
+          subtitle: 'Manage hotel employees across housekeeping, maintenance, and front office.',
+          searchPlaceholder: 'Search staff...',
+          permission: 'staff_profiles.view',
         },
       },
       {

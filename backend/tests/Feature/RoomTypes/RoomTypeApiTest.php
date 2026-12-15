@@ -171,4 +171,63 @@ class RoomTypeApiTest extends TestCase
 
         $this->assertNotSoftDeleted('room_types', ['id' => $roomType->id]);
     }
+
+    public function test_index_returns_global_summary_counts_across_pagination_and_filters(): void
+    {
+        $manager = User::factory()->manager()->create();
+        Sanctum::actingAs($manager);
+
+        // Empty database returns zeroed summary counts
+        $this->getJson('/api/room-types')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'active' => 0,
+                'inactive' => 0,
+            ]);
+
+        RoomType::query()->create([
+            'name' => 'Alpha Room',
+            'base_price' => 2500,
+            'max_occupancy' => 2,
+            'bed_type' => '1 Queen Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+        RoomType::query()->create([
+            'name' => 'Beta Room',
+            'base_price' => 3500,
+            'max_occupancy' => 2,
+            'bed_type' => '1 King Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+        RoomType::query()->create([
+            'name' => 'Gamma Suite',
+            'base_price' => 8000,
+            'max_occupancy' => 4,
+            'bed_type' => '2 King Beds',
+            'status' => RoomTypeStatus::INACTIVE,
+        ]);
+        $archived = RoomType::query()->create([
+            'name' => 'Archived Suite',
+            'base_price' => 9000,
+            'max_occupancy' => 4,
+            'bed_type' => '2 King Beds',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+        $archived->delete();
+
+        // Filter to active + per_page=1: data has 1 item, meta.total is 2, summary stays global (3 total, 2 active, 1 inactive)
+        $this->getJson('/api/room-types?status=active&per_page=1&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('summary', [
+                'total' => 3,
+                'active' => 2,
+                'inactive' => 1,
+            ]);
+    }
 }

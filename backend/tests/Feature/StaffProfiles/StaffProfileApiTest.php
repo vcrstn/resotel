@@ -251,4 +251,97 @@ class StaffProfileApiTest extends TestCase
 
         $this->assertSoftDeleted('staff_profiles', ['id' => $staff->id]);
     }
+
+    public function test_index_returns_global_summary_counts_across_pagination_and_filters(): void
+    {
+        $frontDesk = User::factory()->create();
+        $managerUser = User::factory()->manager()->create();
+
+        Sanctum::actingAs($frontDesk);
+
+        // Empty database returns zeroed summary counts
+        $this->getJson('/api/staff-profiles')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'active' => 0,
+                'on_leave' => 0,
+                'inactive' => 0,
+                'terminated' => 0,
+                'with_account' => 0,
+                'without_account' => 0,
+                'by_department' => [
+                    'administration' => 0,
+                    'management' => 0,
+                    'front_office' => 0,
+                    'housekeeping' => 0,
+                    'maintenance' => 0,
+                ],
+            ]);
+
+        StaffProfile::query()->create([
+            'user_id' => $managerUser->id,
+            'employee_number' => 'EMP-1001',
+            'first_name' => 'Ana',
+            'last_name' => 'Cruz',
+            'department' => StaffDepartment::MANAGEMENT,
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+        StaffProfile::query()->create([
+            'user_id' => null,
+            'employee_number' => 'EMP-1002',
+            'first_name' => 'Ben',
+            'last_name' => 'Reyes',
+            'department' => StaffDepartment::HOUSEKEEPING,
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+        StaffProfile::query()->create([
+            'user_id' => null,
+            'employee_number' => 'EMP-1003',
+            'first_name' => 'Carlo',
+            'last_name' => 'Diaz',
+            'department' => StaffDepartment::HOUSEKEEPING,
+            'employment_status' => EmploymentStatus::ON_LEAVE,
+        ]);
+        StaffProfile::query()->create([
+            'user_id' => null,
+            'employee_number' => 'EMP-1004',
+            'first_name' => 'Dan',
+            'last_name' => 'Torres',
+            'department' => StaffDepartment::MAINTENANCE,
+            'employment_status' => EmploymentStatus::TERMINATED,
+        ]);
+        $archived = StaffProfile::query()->create([
+            'user_id' => null,
+            'employee_number' => 'EMP-1005',
+            'first_name' => 'Deleted',
+            'last_name' => 'Staff',
+            'department' => StaffDepartment::MAINTENANCE,
+            'employment_status' => EmploymentStatus::INACTIVE,
+        ]);
+        $archived->delete();
+
+        $this->getJson('/api/staff-profiles?department=housekeeping&per_page=1&page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('summary', [
+                'total' => 4,
+                'active' => 2,
+                'on_leave' => 1,
+                'inactive' => 0,
+                'terminated' => 1,
+                'with_account' => 1,
+                'without_account' => 3,
+                'by_department' => [
+                    'administration' => 0,
+                    'management' => 1,
+                    'front_office' => 0,
+                    'housekeeping' => 2,
+                    'maintenance' => 1,
+                ],
+            ]);
+    }
 }

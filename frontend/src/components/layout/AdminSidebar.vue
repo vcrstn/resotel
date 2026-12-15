@@ -206,6 +206,7 @@ const primaryNavItems = [
 const moreNavItems = [
   { title: 'Housekeeping', icon: 'mdi-broom', to: '/housekeeping', permission: 'housekeeping.view' },
   { title: 'Maintenance', icon: 'mdi-tools', to: '/maintenance', permission: 'maintenance.view' },
+  { title: 'Staff Directory', icon: 'mdi-badge-account-horizontal-outline', to: '/staff', permission: 'staff_profiles.view' },
   { title: 'Reports', icon: 'mdi-chart-box-outline', to: '/reports', permission: 'reports.view' },
   { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings', permission: 'settings.view' },
 ]

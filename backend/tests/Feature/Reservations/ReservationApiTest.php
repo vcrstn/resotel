@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reservations;
 
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Enums\ReservationRoomStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
@@ -469,5 +470,77 @@ class ReservationApiTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['rooms.0.rate_per_night']);
+    }
+
+    public function test_index_returns_global_summary_counts_across_pagination_and_filters(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        // Empty database returns zeroed summary counts
+        $this->getJson('/api/reservations')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'pending' => 0,
+                'confirmed' => 0,
+                'checked_in' => 0,
+                'checked_out' => 0,
+                'cancelled' => 0,
+                'no_show' => 0,
+            ]);
+
+        $guest = $this->createGuest('Elena', 'Santos', 'elena-summary@email.com');
+
+        $statuses = [
+            ReservationStatus::PENDING,
+            ReservationStatus::CONFIRMED,
+            ReservationStatus::CONFIRMED,
+            ReservationStatus::CHECKED_IN,
+            ReservationStatus::CHECKED_OUT,
+            ReservationStatus::CANCELLED,
+            ReservationStatus::NO_SHOW,
+        ];
+
+        foreach ($statuses as $idx => $status) {
+            Reservation::query()->create([
+                'reservation_code' => sprintf('RSV-2026-7%03d', $idx + 1),
+                'primary_guest_id' => $guest->id,
+                'check_in_date' => sprintf('2026-12-%02d', 10 + $idx),
+                'check_out_date' => sprintf('2026-12-%02d', 12 + $idx),
+                'guests_count' => 2,
+                'status' => $status,
+                'payment_status' => PaymentStatus::UNPAID,
+                'total_amount' => 7000,
+            ]);
+        }
+
+        $expectedSummary = [
+            'total' => 7,
+            'pending' => 1,
+            'confirmed' => 2,
+            'checked_in' => 1,
+            'checked_out' => 1,
+            'cancelled' => 1,
+            'no_show' => 1,
+        ];
+
+        // Filtered by status=confirmed with per_page=1&page=2 -> summary remains global
+        $response = $this->getJson('/api/reservations?status=confirmed&payment_status=unpaid&per_page=1&page=2');
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('summary', $expectedSummary);
+
+        // Search filter that matches 0 rows still returns global summary
+        $this->getJson('/api/reservations?search=NONEXISTENT-9999')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('summary', $expectedSummary);
     }
 }

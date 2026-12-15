@@ -31,6 +31,21 @@ class GuestResource extends JsonResource
             'notes' => $this->notes,
             'created_by' => $this->created_by,
             'primary_reservations_count' => $this->whenCounted('primaryReservations'),
+            'is_currently_staying' => $this->when(
+                array_key_exists('is_currently_staying', $this->resource->getAttributes()),
+                fn (): bool => (bool) $this->resource->getAttribute('is_currently_staying')
+            ),
+            'last_stay_date' => $this->when(
+                array_key_exists('last_stay_date', $this->resource->getAttributes()),
+                function (): ?string {
+                    $raw = $this->resource->getAttribute('last_stay_date');
+                    if ($raw === null || $raw === '') {
+                        return null;
+                    }
+
+                    return substr((string) $raw, 0, 10);
+                }
+            ),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Guests\StoreGuestRequest;
 use App\Http\Requests\Guests\UpdateGuestRequest;
 use App\Http\Resources\GuestResource;
 use App\Models\ActivityLog;
 use App\Models\Guest;
+use App\Models\Reservation;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,7 +22,24 @@ class GuestController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Guest::query()->withCount('primaryReservations');
+        $monthStart = now()->startOfMonth();
+        $monthEnd = now()->endOfMonth();
+
+        $query = $this->withStayIndicators(
+            Guest::query()
+                ->select('guests.*')
+                ->withCount('primaryReservations')
+        );
+
+        if ($request->filled('category')) {
+            $category = strtolower(trim((string) $request->query('category')));
+            match ($category) {
+                'staying' => $this->applyStayingCategory($query),
+                'returning' => $this->applyReturningCategory($query),
+                'new' => $this->applyNewThisMonthCategory($query, $monthStart, $monthEnd),
+                default => null,
+            };
+        }
 
         if ($request->filled('nationality')) {
             $query->where('nationality', trim((string) $request->query('nationality')));
@@ -52,7 +73,31 @@ class GuestController extends Controller
             ->orderBy('first_name')
             ->paginate($perPage);
 
-        return GuestResource::collection($guests);
+        $totalCount = (int) Guest::query()->count();
+        $withEmailCount = (int) Guest::query()->whereNotNull('email')->count();
+
+        $stayingQuery = Guest::query();
+        $this->applyStayingCategory($stayingQuery);
+        $currentlyStayingCount = (int) $stayingQuery->count();
+
+        $returningQuery = Guest::query();
+        $this->applyReturningCategory($returningQuery);
+        $returningCount = (int) $returningQuery->count();
+
+        $newQuery = Guest::query();
+        $this->applyNewThisMonthCategory($newQuery, $monthStart, $monthEnd);
+        $newThisMonthCount = (int) $newQuery->count();
+
+        return GuestResource::collection($guests)->additional([
+            'summary' => [
+                'total' => $totalCount,
+                'new_this_month' => $newThisMonthCount,
+                'currently_staying' => $currentlyStayingCount,
+                'returning' => $returningCount,
+                'with_email' => $withEmailCount,
+                'without_email' => $totalCount - $withEmailCount,
+            ],
+        ]);
     }
 
     public function store(StoreGuestRequest $request): JsonResponse
@@ -90,10 +135,15 @@ class GuestController extends Controller
 
     public function show(Guest $guest): JsonResponse
     {
-        $guest->loadCount('primaryReservations');
+        $detailedGuest = $this->withStayIndicators(
+            Guest::query()
+                ->select('guests.*')
+                ->withCount('primaryReservations')
+                ->whereKey($guest->id)
+        )->firstOrFail();
 
         return response()->json([
-            'data' => new GuestResource($guest),
+            'data' => new GuestResource($detailedGuest),
         ]);
     }
 
@@ -178,5 +228,100 @@ class GuestController extends Controller
         return response()->json([
             'message' => 'Guest deleted successfully.',
         ]);
+    }
+
+    /**
+     * Attach correlated subqueries for `is_currently_staying` and `last_stay_date`
+     * to avoid N+1 queries on Guest index and show responses.
+     *
+     * @param  Builder<Guest>  $query
+     * @return Builder<Guest>
+     */
+    private function withStayIndicators(Builder $query): Builder
+    {
+        return $query
+            ->selectSub(
+                Reservation::query()
+                    ->selectRaw('1')
+                    ->where('reservations.status', ReservationStatus::CHECKED_IN->value)
+                    ->where(static function (Builder $rq): void {
+                        $rq->whereColumn('reservations.primary_guest_id', 'guests.id')
+                            ->orWhereExists(static function ($sub): void {
+                                $sub->selectRaw('1')
+                                    ->from('reservation_guests')
+                                    ->whereColumn('reservation_guests.reservation_id', 'reservations.id')
+                                    ->whereColumn('reservation_guests.guest_id', 'guests.id');
+                            });
+                    })
+                    ->limit(1),
+                'is_currently_staying'
+            )
+            ->selectSub(
+                Reservation::query()
+                    ->select('reservations.check_in_date')
+                    ->where('reservations.status', ReservationStatus::CHECKED_OUT->value)
+                    ->where(static function (Builder $rq): void {
+                        $rq->whereColumn('reservations.primary_guest_id', 'guests.id')
+                            ->orWhereExists(static function ($sub): void {
+                                $sub->selectRaw('1')
+                                    ->from('reservation_guests')
+                                    ->whereColumn('reservation_guests.reservation_id', 'reservations.id')
+                                    ->whereColumn('reservation_guests.guest_id', 'guests.id');
+                            });
+                    })
+                    ->orderByDesc('reservations.check_out_date')
+                    ->orderByDesc('reservations.check_in_date')
+                    ->limit(1),
+                'last_stay_date'
+            );
+    }
+
+    /**
+     * Currently Staying: guest has at least one associated reservation with status = checked_in.
+     *
+     * @param  Builder<Guest>  $query
+     */
+    private function applyStayingCategory(Builder $query): void
+    {
+        $query->whereExists(static function ($sub): void {
+            $sub->selectRaw('1')
+                ->from('reservations')
+                ->where('reservations.status', ReservationStatus::CHECKED_IN->value)
+                ->where(static function ($rq): void {
+                    $rq->whereColumn('reservations.primary_guest_id', 'guests.id')
+                        ->orWhereExists(static function ($pivot): void {
+                            $pivot->selectRaw('1')
+                                ->from('reservation_guests')
+                                ->whereColumn('reservation_guests.reservation_id', 'reservations.id')
+                                ->whereColumn('reservation_guests.guest_id', 'guests.id');
+                        });
+                });
+        });
+    }
+
+    /**
+     * Returning Guests: guest has more than 1 non-cancelled associated reservation.
+     *
+     * @param  Builder<Guest>  $query
+     */
+    private function applyReturningCategory(Builder $query): void
+    {
+        $query->whereRaw(
+            '(SELECT COUNT(*) FROM reservations WHERE reservations.status != ? AND (reservations.primary_guest_id = guests.id OR EXISTS (SELECT 1 FROM reservation_guests WHERE reservation_guests.reservation_id = reservations.id AND reservation_guests.guest_id = guests.id))) > 1',
+            [ReservationStatus::CANCELLED->value]
+        );
+    }
+
+    /**
+     * New This Month: guest profile created within the current calendar month (app timezone).
+     *
+     * @param  Builder<Guest>  $query
+     */
+    private function applyNewThisMonthCategory(
+        Builder $query,
+        CarbonInterface $monthStart,
+        CarbonInterface $monthEnd,
+    ): void {
+        $query->whereBetween('guests.created_at', [$monthStart, $monthEnd]);
     }
 }

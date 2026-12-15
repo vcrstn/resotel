@@ -105,7 +105,30 @@ class ReservationController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return ReservationResource::collection($reservations);
+        $statusCounts = Reservation::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->toBase()
+            ->pluck('aggregate', 'status');
+
+        $pendingCount = (int) ($statusCounts[ReservationStatus::PENDING->value] ?? 0);
+        $confirmedCount = (int) ($statusCounts[ReservationStatus::CONFIRMED->value] ?? 0);
+        $checkedInCount = (int) ($statusCounts[ReservationStatus::CHECKED_IN->value] ?? 0);
+        $checkedOutCount = (int) ($statusCounts[ReservationStatus::CHECKED_OUT->value] ?? 0);
+        $cancelledCount = (int) ($statusCounts[ReservationStatus::CANCELLED->value] ?? 0);
+        $noShowCount = (int) ($statusCounts[ReservationStatus::NO_SHOW->value] ?? 0);
+
+        return ReservationResource::collection($reservations)->additional([
+            'summary' => [
+                'total' => $pendingCount + $confirmedCount + $checkedInCount + $checkedOutCount + $cancelledCount + $noShowCount,
+                'pending' => $pendingCount,
+                'confirmed' => $confirmedCount,
+                'checked_in' => $checkedInCount,
+                'checked_out' => $checkedOutCount,
+                'cancelled' => $cancelledCount,
+                'no_show' => $noShowCount,
+            ],
+        ]);
     }
 
     public function store(StoreReservationRequest $request): JsonResponse

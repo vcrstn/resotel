@@ -214,4 +214,207 @@ class GuestApiTest extends TestCase
         $this->assertNotSoftDeleted('guests', ['id' => $companionGuest->id]);
         $this->assertNotSoftDeleted('guests', ['id' => $payerGuest->id]);
     }
+
+    public function test_index_returns_global_summary_stay_indicators_and_category_filters(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        // Empty database returns zeroed summary counts
+        $this->getJson('/api/guests')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'new_this_month' => 0,
+                'currently_staying' => 0,
+                'returning' => 0,
+                'with_email' => 0,
+                'without_email' => 0,
+            ]);
+
+        $previousMonth = now()->subMonthNoOverflow();
+
+        // Guest 1: Staying + Returning (1 checked_out + 1 checked_in), created last month, with email
+        $guestStayingReturning = Guest::query()->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Alvarez',
+            'email' => 'elena@email.com',
+            'phone' => '+63 917 100 0001',
+        ]);
+        $guestStayingReturning->forceFill(['created_at' => $previousMonth, 'updated_at' => $previousMonth])->save();
+
+        // Guest 2: Companion on Guest 1's checked_in stay + 1 cancelled primary booking -> Staying + New, NOT Returning, no email
+        $guestCompanion = Guest::query()->create([
+            'first_name' => 'Marco',
+            'last_name' => 'Bautista',
+            'email' => null,
+            'phone' => '+63 917 100 0002',
+        ]);
+
+        // Guest 3: Returning only (2 checked_out stays), created last month, with email
+        $guestReturning = Guest::query()->create([
+            'first_name' => 'Clara',
+            'last_name' => 'Castro',
+            'email' => 'clara@email.com',
+            'phone' => '+63 917 100 0003',
+        ]);
+        $guestReturning->forceFill(['created_at' => $previousMonth, 'updated_at' => $previousMonth])->save();
+
+        // Guest 4: Single confirmed stay (attached both as primary & pivot to ensure no double-counting) -> New only, NOT Returning
+        $guestSingleBooking = Guest::query()->create([
+            'first_name' => 'Diego',
+            'last_name' => 'Diaz',
+            'email' => 'diego@email.com',
+            'phone' => '+63 917 100 0004',
+        ]);
+
+        // Guest 5: Soft-deleted guest (must be excluded from all counts and filters)
+        $deletedGuest = Guest::query()->create([
+            'first_name' => 'Ghost',
+            'last_name' => 'Deleted',
+            'email' => 'deleted@email.com',
+            'phone' => '+63 917 100 0005',
+        ]);
+        $deletedGuest->delete();
+
+        $res1Completed = Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-8101',
+            'primary_guest_id' => $guestStayingReturning->id,
+            'check_in_date' => '2026-10-10',
+            'check_out_date' => '2026-10-12',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CHECKED_OUT,
+            'payment_status' => PaymentStatus::PAID,
+            'total_amount' => 7000,
+        ]);
+        $res1Completed->guests()->attach([$guestStayingReturning->id => ['created_at' => now()]]);
+
+        $res1Current = Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-8102',
+            'primary_guest_id' => $guestStayingReturning->id,
+            'check_in_date' => '2026-12-14',
+            'check_out_date' => '2026-12-16',
+            'guests_count' => 2,
+            'status' => ReservationStatus::CHECKED_IN,
+            'payment_status' => PaymentStatus::PAID,
+            'total_amount' => 7000,
+        ]);
+        $res1Current->guests()->attach([
+            $guestStayingReturning->id => ['created_at' => now()],
+            $guestCompanion->id => ['created_at' => now()],
+        ]);
+
+        // Cancelled reservation for Guest 2 must NOT make them returning
+        Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-8103',
+            'primary_guest_id' => $guestCompanion->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CANCELLED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_amount' => 5000,
+        ]);
+
+        // Two completed stays for Guest 3 (newest is 2026-11-05)
+        $res3Older = Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-8104',
+            'primary_guest_id' => $guestReturning->id,
+            'check_in_date' => '2026-09-01',
+            'check_out_date' => '2026-09-03',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CHECKED_OUT,
+            'payment_status' => PaymentStatus::PAID,
+            'total_amount' => 6000,
+        ]);
+        $res3Older->guests()->attach([$guestReturning->id => ['created_at' => now()]]);
+
+        $res3Newer = Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-8105',
+            'primary_guest_id' => $guestReturning->id,
+            'check_in_date' => '2026-11-05',
+            'check_out_date' => '2026-11-08',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CHECKED_OUT,
+            'payment_status' => PaymentStatus::PAID,
+            'total_amount' => 9000,
+        ]);
+        $res3Newer->guests()->attach([$guestReturning->id => ['created_at' => now()]]);
+
+        // Single confirmed stay for Guest 4 (attached to pivot as well to verify deduplication)
+        $res4Single = Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-8106',
+            'primary_guest_id' => $guestSingleBooking->id,
+            'check_in_date' => '2026-12-25',
+            'check_out_date' => '2026-12-27',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CONFIRMED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_amount' => 5000,
+        ]);
+        $res4Single->guests()->attach([$guestSingleBooking->id => ['created_at' => now()]]);
+
+        $expectedSummary = [
+            'total' => 4,
+            'new_this_month' => 2,
+            'currently_staying' => 2,
+            'returning' => 2,
+            'with_email' => 3,
+            'without_email' => 1,
+        ];
+
+        // Paginated & filtered request still returns global summary
+        $filtered = $this->getJson('/api/guests?has_email=true&per_page=1&page=2');
+        $filtered->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('summary', $expectedSummary);
+
+        // Category: staying -> Guests 1 & 2
+        $stayingRes = $this->getJson('/api/guests?category=staying');
+        $stayingRes->assertOk()
+            ->assertJsonPath('meta.total', $expectedSummary['currently_staying'])
+            ->assertJsonPath('summary', $expectedSummary);
+        $this->assertEqualsCanonicalizing(
+            [$guestStayingReturning->id, $guestCompanion->id],
+            collect($stayingRes->json('data'))->pluck('id')->all()
+        );
+
+        // Category: returning -> Guests 1 & 3 (Guest 2 cancelled & Guest 4 single stay excluded)
+        $returningRes = $this->getJson('/api/guests?category=returning');
+        $returningRes->assertOk()
+            ->assertJsonPath('meta.total', $expectedSummary['returning'])
+            ->assertJsonPath('summary', $expectedSummary);
+        $this->assertEqualsCanonicalizing(
+            [$guestStayingReturning->id, $guestReturning->id],
+            collect($returningRes->json('data'))->pluck('id')->all()
+        );
+
+        // Category: new -> Guests 2 & 4
+        $newRes = $this->getJson('/api/guests?category=new');
+        $newRes->assertOk()
+            ->assertJsonPath('meta.total', $expectedSummary['new_this_month'])
+            ->assertJsonPath('summary', $expectedSummary);
+        $this->assertEqualsCanonicalizing(
+            [$guestCompanion->id, $guestSingleBooking->id],
+            collect($newRes->json('data'))->pluck('id')->all()
+        );
+
+        // Verify stay indicators on index and show
+        $allGuests = collect($this->getJson('/api/guests?per_page=10')->assertOk()->json('data'))->keyBy('id');
+        $this->assertTrue($allGuests[$guestStayingReturning->id]['is_currently_staying']);
+        $this->assertSame('2026-10-10', $allGuests[$guestStayingReturning->id]['last_stay_date']);
+        $this->assertTrue($allGuests[$guestCompanion->id]['is_currently_staying']);
+        $this->assertNull($allGuests[$guestCompanion->id]['last_stay_date']);
+        $this->assertFalse($allGuests[$guestReturning->id]['is_currently_staying']);
+        $this->assertSame('2026-11-05', $allGuests[$guestReturning->id]['last_stay_date']);
+
+        $this->getJson("/api/guests/{$guestStayingReturning->id}")
+            ->assertOk()
+            ->assertJsonPath('data.is_currently_staying', true)
+            ->assertJsonPath('data.last_stay_date', '2026-10-10');
+    }
 }

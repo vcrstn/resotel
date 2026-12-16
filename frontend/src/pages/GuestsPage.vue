@@ -1,13 +1,13 @@
 <template>
   <div>
-    <!-- Page Header -->
+    <!-- Page Header (Permission-Gated Add Guest CTA) -->
     <PageHeader
       title="Guests"
-      action-text="Add Guest"
+      :action-text="canCreateGuest ? 'Add Guest' : ''"
       @action="openCreateDialog"
     />
 
-    <!-- Dynamic Summary Cards (Derived from guest and reservation records) -->
+    <!-- Global Summary Cards (Derived from backend Phase 3C.1 summary metadata) -->
     <v-row dense class="mb-4">
       <v-col
         v-for="card in guestSummaryStats"
@@ -46,39 +46,38 @@
     <v-card class="resotel-card pa-4 pa-sm-5">
       <!-- Compact Toolbar: Category Filter Pills + Search -->
       <div class="d-flex flex-column flex-md-row align-stretch align-md-center justify-space-between ga-3 mb-4">
-        <!-- Guest Category Filter Pills -->
+        <!-- Guest Category Filter Pills (Global backend counts) -->
         <div class="d-flex flex-wrap align-center ga-1">
           <v-btn
-            v-for="filter in categoryFilters"
-            :key="filter.key"
+            v-for="filter in GUEST_CATEGORY_OPTIONS"
+            :key="filter.value"
             size="small"
-            :variant="selectedCategory === filter.key ? 'flat' : 'tonal'"
-            :class="selectedCategory === filter.key ? 'btn-gold' : ''"
+            :variant="selectedCategory === filter.value ? 'flat' : 'tonal'"
+            :class="selectedCategory === filter.value ? 'btn-gold' : ''"
             class="text-none font-weight-semibold px-3"
-            @click="selectCategory(filter.key)"
+            @click="selectCategory(filter.value)"
           >
-            {{ filter.label }}
+            {{ filter.title }}
             <span
               class="ml-1 text-caption tabular-nums"
-              :style="{ opacity: selectedCategory === filter.key ? 0.92 : 0.72 }"
+              :style="{ opacity: selectedCategory === filter.value ? 0.92 : 0.72 }"
             >
-              ({{ getCategoryCount(filter.key) }})
+              ({{ getCategoryCount(filter.value) }})
             </span>
           </v-btn>
         </div>
 
-        <!-- Search Input (Widened so full placeholder is visible without truncation) -->
+        <!-- Search Input -->
         <div class="d-flex align-center ga-2">
           <v-text-field
             v-model="searchQuery"
-            placeholder="Search name, email, or phone..."
+            placeholder="Search name, email, phone, or ID number..."
             prepend-inner-icon="mdi-magnify"
             density="compact"
             variant="outlined"
             hide-details
             clearable
             class="guest-search-field"
-            @update:model-value="currentPage = 1"
           />
 
           <v-btn
@@ -94,124 +93,198 @@
         </div>
       </div>
 
-      <!-- Sortable Guest Directory Table -->
+      <!-- Load Error Alert -->
+      <v-alert
+        v-if="loadError"
+        type="error"
+        variant="tonal"
+        density="compact"
+        class="mb-4"
+      >
+        <div class="d-flex align-center justify-space-between ga-2">
+          <span class="text-body-2">{{ loadError }}</span>
+          <v-btn size="x-small" variant="text" color="error" class="text-none" @click="loadGuests">
+            Retry
+          </v-btn>
+        </div>
+      </v-alert>
+
+      <!-- Loading Indicator -->
+      <v-progress-linear
+        v-if="isLoading"
+        indeterminate
+        color="secondary"
+        height="2"
+        class="mb-2 rounded"
+      />
+
+      <!-- Guest Directory Table -->
       <v-table class="resotel-table">
         <thead>
           <tr>
-            <th class="sortable-th" @click="toggleSort('name')">
-              <span class="d-inline-flex align-center ga-1">
-                Guest Name
-                <v-icon :icon="getSortIcon('name')" size="14" />
-              </span>
-            </th>
-            <th class="sortable-th" @click="toggleSort('email')">
-              <span class="d-inline-flex align-center ga-1">
-                Email Address
-                <v-icon :icon="getSortIcon('email')" size="14" />
-              </span>
-            </th>
+            <th>Guest Name</th>
+            <th>Email Address</th>
             <th>Contact Number</th>
-            <th class="sortable-th" @click="toggleSort('totalReservations')">
-              <span class="d-inline-flex align-center ga-1">
-                Total Reservations
-                <v-icon :icon="getSortIcon('totalReservations')" size="14" />
-              </span>
-            </th>
-            <th class="sortable-th" @click="toggleSort('lastStayDate')">
-              <span class="d-inline-flex align-center ga-1">
-                Last Stay
-                <v-icon :icon="getSortIcon('lastStayDate')" size="14" />
-              </span>
-            </th>
+            <th>Total Reservations</th>
+            <th>Last Stay</th>
             <th class="text-right">Actions</th>
           </tr>
         </thead>
 
         <tbody>
-          <template v-if="paginatedGuests.length > 0">
+          <template v-if="isLoading && guests.length === 0">
+            <tr>
+              <td colspan="6" class="text-center py-8 text-medium-emphasis">
+                Loading guest directory...
+              </td>
+            </tr>
+          </template>
+
+          <template v-else-if="guests.length > 0">
             <tr
-              v-for="guest in paginatedGuests"
+              v-for="guest in guests"
               :key="guest.id"
               class="clickable-row"
               tabindex="0"
               role="button"
-              :aria-label="`View details for ${guest.fullDisplayName || guest.name}`"
+              :aria-label="`View details for ${guest.full_name}`"
               @click="openViewDialog(guest)"
               @keydown="onClickableRowKeydown($event, () => openViewDialog(guest))"
             >
               <td class="py-2">
                 <div class="d-flex align-center flex-wrap ga-2">
                   <span class="clickable-row__title font-weight-semibold">
-                    {{ guest.fullDisplayName || guest.name }}
+                    {{ guest.full_name }}
                   </span>
                   <StatusChip
-                    v-if="guest.isCurrentlyStaying"
-                    status="Checked In"
-                    :label="guest.currentStayLabel"
+                    v-if="guest.is_currently_staying"
+                    status="checked_in"
+                    label="Currently Staying"
                   />
                 </div>
                 <div class="text-caption text-medium-emphasis tabular-nums guest-id-sublabel">
-                  {{ guest.id }}
+                  #{{ guest.id }}
                 </div>
               </td>
 
               <td class="text-medium-emphasis">
-                {{ guest.email }}
+                {{ guest.email || '—' }}
               </td>
 
               <td class="text-no-wrap tabular-nums">
-                {{ guest.phone }}
+                {{ guest.phone || '—' }}
               </td>
 
               <td class="font-weight-semibold tabular-nums">
-                {{ guest.totalReservations }}
+                {{ guest.primary_reservations_count ?? 0 }}
               </td>
 
               <td class="text-no-wrap text-medium-emphasis tabular-nums">
-                {{ guest.lastStayLabel }}
+                {{ formatGuestDisplayDate(guest.last_stay_date) }}
               </td>
 
               <td class="text-right text-no-wrap">
-                <v-btn
-                  size="small"
-                  variant="text"
-                  color="secondary"
-                  class="text-none font-weight-semibold"
-                  @click.stop="openEditDialog(guest)"
-                >
-                  Edit
-                </v-btn>
+                <template v-if="canUpdateGuest">
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    color="secondary"
+                    class="text-none font-weight-semibold"
+                    @click.stop="openEditDialog(guest)"
+                  >
+                    Edit
+                  </v-btn>
+
+                  <span class="d-inline-block" @click.stop>
+                    <v-menu location="bottom end">
+                      <template #activator="{ props }">
+                        <v-btn
+                          v-bind="props"
+                          icon="mdi-dots-vertical"
+                          variant="text"
+                          size="small"
+                          color="medium-emphasis"
+                          aria-label="Guest actions"
+                        />
+                      </template>
+                      <v-card min-width="180" class="resotel-card pa-1">
+                        <v-list density="compact">
+                          <v-list-item
+                            prepend-icon="mdi-pencil-outline"
+                            title="Edit Guest"
+                            @click="openEditDialog(guest)"
+                          />
+                          <v-divider class="my-1" />
+                          <v-list-item
+                            prepend-icon="mdi-trash-can-outline"
+                            title="Delete (Archive)"
+                            base-color="error"
+                            @click="promptDeleteGuest(guest)"
+                          />
+                        </v-list>
+                      </v-card>
+                    </v-menu>
+                  </span>
+                </template>
+                <template v-else>
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    color="secondary"
+                    class="text-none font-weight-semibold"
+                    @click.stop="openViewDialog(guest)"
+                  >
+                    View
+                  </v-btn>
+                </template>
               </td>
             </tr>
           </template>
 
           <tr v-else>
             <td colspan="6" class="text-center py-8 text-medium-emphasis">
-              <v-icon icon="mdi-account-search-outline" size="26" class="mb-2 d-block mx-auto" />
-              No guest profiles match your search or filter.
-              <div class="mt-2">
+              <v-icon icon="mdi-account-search-outline" size="28" class="mb-2 d-block mx-auto" />
+              <template v-if="isTrueEmpty">
+                <div class="font-weight-semibold text-high-emphasis mb-1">No guest profiles yet</div>
+                <div class="text-caption mb-3">
+                  Register your first guest profile to begin creating reservations and tracking stay history.
+                </div>
                 <v-btn
+                  v-if="canCreateGuest"
                   size="small"
-                  variant="text"
-                  color="secondary"
-                  class="text-none"
-                  @click="resetFilters"
+                  class="btn-gold text-none px-4"
+                  prepend-icon="mdi-plus"
+                  @click="openCreateDialog"
                 >
-                  Reset Filters
+                  Add Guest
                 </v-btn>
-              </div>
+              </template>
+              <template v-else>
+                No guest profiles match your search or filter.
+                <div class="mt-2">
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    color="secondary"
+                    class="text-none"
+                    @click="resetFilters"
+                  >
+                    Reset Filters
+                  </v-btn>
+                </div>
+              </template>
             </td>
           </tr>
         </tbody>
       </v-table>
 
-      <!-- Compact Pagination Footer -->
+      <!-- Server-Side Pagination Footer -->
       <v-divider class="mt-2 mb-3" />
       <div class="d-flex flex-column flex-sm-row align-center justify-space-between ga-3">
         <div class="text-caption text-medium-emphasis tabular-nums">
           Showing <span class="font-weight-semibold">{{ paginationRangeText }}</span> of
-          <span class="font-weight-semibold">{{ sortedGuests.length }}</span>
-          {{ sortedGuests.length === 1 ? 'guest' : 'guests' }}
+          <span class="font-weight-semibold">{{ meta.total }}</span>
+          {{ meta.total === 1 ? 'guest' : 'guests' }}
         </div>
 
         <div class="d-flex align-center ga-3">
@@ -219,75 +292,114 @@
             <span class="text-caption text-medium-emphasis">Rows:</span>
             <v-select
               v-model="itemsPerPage"
-              :items="[5, 8, 12]"
+              :items="[5, 10, 15, 25]"
               density="compact"
               variant="outlined"
               hide-details
-              style="width: 72px"
-              @update:model-value="currentPage = 1"
+              style="width: 78px"
+              @update:model-value="handlePerPageChange"
             />
           </div>
 
           <v-pagination
             v-model="currentPage"
-            :length="totalPages"
+            :length="meta.last_page"
             :total-visible="5"
             density="comfortable"
             active-color="secondary"
             size="small"
+            @update:model-value="loadGuests"
           />
         </div>
       </div>
     </v-card>
 
     <!-- Add / Edit Guest Modal -->
-    <GuestFormDialog
+    <GuestApiFormDialog
       v-model="formDialog"
       :editing-guest="editingGuest"
       @saved="handleGuestSaved"
     />
 
-    <!-- Guest Profile & Reservation History Modal -->
-    <GuestDetailsDialog
+    <!-- Guest Profile & Live Reservation History Modal -->
+    <GuestApiDetailsDialog
       v-model="detailsDialog"
-      :guest="activeViewingGuest"
+      :guest="viewingGuest"
       @edit="switchFromViewToEdit"
-      @inspect-reservation="openReservationInspection"
-      @new-reservation="openNewReservationForGuest"
+      @inspect-reservation="handleInspectReservation"
+      @new-reservation="handleNewReservationForGuest"
     />
 
-    <!-- Linked Reservation Details Modal (Reusing Reservations Module Component) -->
-    <ReservationDetailsDialog
-      v-model="reservationDetailDialog"
-      :reservation="activeInspectingReservation"
-      @edit="openEditReservationFromDetails"
-    />
+    <!-- Guarded Delete Confirmation Dialog -->
+    <v-dialog v-model="confirmDeleteDialog" max-width="460" persistent>
+      <v-card v-if="pendingDeleteGuest" class="resotel-card pa-5">
+        <div class="d-flex align-center ga-3 mb-3">
+          <v-avatar color="error" variant="tonal" size="40">
+            <v-icon icon="mdi-trash-can-outline" size="22" />
+          </v-avatar>
+          <div>
+            <h3 class="text-subtitle-1 font-weight-bold">
+              Delete Guest Profile?
+            </h3>
+            <span class="text-caption text-medium-emphasis">
+              {{ pendingDeleteGuest.full_name }} (#{{ pendingDeleteGuest.id }})
+            </span>
+          </div>
+        </div>
 
-    <!-- Reused Add / Edit Reservation Modal (with Preselected Guest support) -->
-    <ReservationFormDialog
-      v-model="reservationFormDialog"
-      :editing-reservation="editingReservationRecord"
-      :preselected-guest-id="preselectedGuestId"
-      @saved="handleReservationSaved"
-    />
+        <v-alert
+          v-if="deleteDialogError"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mb-3 text-body-2"
+        >
+          {{ deleteDialogError }}
+        </v-alert>
+
+        <p class="text-body-2 text-medium-emphasis mb-4">
+          This archives <strong>{{ pendingDeleteGuest.full_name }}</strong>. Deletion is blocked by the system if this guest is referenced by any reservations or payment records.
+        </p>
+
+        <div class="d-flex justify-end ga-2">
+          <v-btn variant="text" class="text-none" :disabled="isSubmitting" @click="cancelDelete">
+            Cancel
+          </v-btn>
+          <v-btn
+            color="error"
+            variant="flat"
+            class="text-none font-weight-semibold px-4"
+            :loading="isSubmitting"
+            :disabled="isSubmitting"
+            @click="confirmDelete"
+          >
+            Delete
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
 
     <!-- Feedback Snackbar -->
     <v-snackbar
       v-model="snackbar.show"
-      color="primary"
+      :color="snackbar.type === 'error' ? 'error' : 'primary'"
       location="bottom end"
-      timeout="3000"
+      timeout="3500"
       rounded="lg"
     >
       <div class="d-flex align-center ga-2">
-        <v-icon icon="mdi-check-circle" color="#EFBF04" size="20" />
+        <v-icon
+          :icon="snackbar.type === 'error' ? 'mdi-alert-circle' : 'mdi-check-circle'"
+          :color="snackbar.type === 'error' ? 'white' : '#EFBF04'"
+          size="20"
+        />
         <span class="text-body-2 font-weight-medium">{{ snackbar.message }}</span>
       </div>
       <template #actions>
         <v-btn
           variant="text"
           size="small"
-          color="secondary"
+          :color="snackbar.type === 'error' ? 'white' : 'secondary'"
           class="text-none"
           @click="snackbar.show = false"
         >
@@ -299,187 +411,180 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
-import GuestFormDialog from '@/components/guests/GuestFormDialog.vue'
-import GuestDetailsDialog from '@/components/guests/GuestDetailsDialog.vue'
-import ReservationDetailsDialog from '@/components/reservations/ReservationDetailsDialog.vue'
-import ReservationFormDialog from '@/components/reservations/ReservationFormDialog.vue'
-import { useGuestsManagement } from '@/composables/useGuestsManagement'
-import { useReservationsManagement } from '@/composables/useReservationsManagement'
+import GuestApiFormDialog from '@/components/guests/GuestApiFormDialog.vue'
+import GuestApiDetailsDialog from '@/components/guests/GuestApiDetailsDialog.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { useAuth } from '@/composables/useAuth'
 import { onClickableRowKeydown } from '@/composables/useClickableRow'
+import { parseApiError } from '@/services/errorUtils'
+import {
+  useGuestsApi,
+  GUEST_CATEGORY_OPTIONS,
+  formatGuestDisplayDate,
+} from '@/composables/useGuestsApi'
 
+const router = useRouter()
 const { isDark } = useAppTheme()
-const { enrichedGuests, guestSummaryStats } = useGuestsManagement()
-const { reservations } = useReservationsManagement()
+const { can } = useAuth()
 
-// Filters & Search
-const categoryFilters = [
-  { key: 'all', label: 'All' },
-  { key: 'staying', label: 'Currently Staying' },
-  { key: 'returning', label: 'Returning Guests' },
-  { key: 'new', label: 'New This Month' },
-]
-
-const selectedCategory = ref('all')
-const searchQuery = ref('')
-
-// Sorting
-const sortKey = ref('name')
-const sortOrder = ref('asc')
-
-// Pagination
-const currentPage = ref(1)
-const itemsPerPage = ref(8)
-
-const hasActiveFilters = computed(
-  () =>
-    selectedCategory.value !== 'all' ||
-    !!(searchQuery.value && searchQuery.value.trim())
+const canCreateGuest = computed(() => can('guests.create'))
+const canUpdateGuest = computed(() => can('guests.update'))
+const canStartNewReservation = computed(
+  () => can('reservations.view') && can('reservations.create')
 )
 
-function matchesCategory(guest, categoryKey) {
-  if (categoryKey === 'staying') return guest.isCurrentlyStaying
-  if (categoryKey === 'returning') return guest.isReturningGuest
-  if (categoryKey === 'new') return guest.isNewThisMonth
-  return true
+const {
+  guests,
+  summary,
+  meta,
+  guestSummaryStats,
+  isLoading,
+  isSubmitting,
+  loadError,
+  fetchGuests,
+  deleteGuest,
+} = useGuestsApi()
+
+// Category Filter, Search & Server Pagination
+const selectedCategory = ref('all')
+const searchQuery = ref('')
+const currentPage = ref(1)
+const itemsPerPage = ref(10)
+
+let searchDebounceTimer = null
+let skipNextSearchWatch = false
+
+const hasActiveFilters = computed(
+  () => selectedCategory.value !== 'all' || Boolean(searchQuery.value && searchQuery.value.trim())
+)
+
+const isTrueEmpty = computed(() => summary.value.total === 0 && !hasActiveFilters.value)
+
+function getCategoryCount(categoryValue) {
+  if (categoryValue === 'all') return summary.value.total
+  if (categoryValue === 'staying') return summary.value.currently_staying
+  if (categoryValue === 'returning') return summary.value.returning
+  if (categoryValue === 'new') return summary.value.new_this_month
+  return 0
 }
 
-function getCategoryCount(categoryKey) {
-  if (categoryKey === 'all') return enrichedGuests.value.length
-  return enrichedGuests.value.filter((g) => matchesCategory(g, categoryKey)).length
+const paginationRangeText = computed(() => {
+  if (!meta.value.total || meta.value.total === 0) return '0–0'
+  return `${meta.value.from}–${meta.value.to}`
+})
+
+function clearSearchDebounce() {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
+  }
 }
 
-function selectCategory(categoryKey) {
-  selectedCategory.value = categoryKey
+async function loadGuests() {
+  clearSearchDebounce()
+
+  const params = {
+    page: currentPage.value,
+    per_page: itemsPerPage.value,
+  }
+  if (selectedCategory.value !== 'all') {
+    params.category = selectedCategory.value
+  }
+  const trimmedSearch = String(searchQuery.value || '').trim()
+  if (trimmedSearch) {
+    params.search = trimmedSearch
+  }
+
+  const res = await fetchGuests(params)
+  if (res && currentPage.value > meta.value.last_page) {
+    currentPage.value = meta.value.last_page
+    await loadGuests()
+  }
+}
+
+function selectCategory(categoryValue) {
+  selectedCategory.value = categoryValue
   currentPage.value = 1
+  loadGuests()
+}
+
+function handlePerPageChange() {
+  currentPage.value = 1
+  loadGuests()
 }
 
 function resetFilters() {
+  clearSearchDebounce()
+  if (searchQuery.value !== '') {
+    skipNextSearchWatch = true
+  }
   selectedCategory.value = 'all'
   searchQuery.value = ''
   currentPage.value = 1
+  loadGuests()
 }
 
-function toggleSort(key) {
-  if (sortKey.value === key) {
-    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
-  } else {
-    sortKey.value = key
-    sortOrder.value = key === 'totalReservations' || key === 'lastStayDate' ? 'desc' : 'asc'
+watch(searchQuery, () => {
+  if (skipNextSearchWatch) {
+    skipNextSearchWatch = false
+    return
   }
-}
-
-function getSortIcon(key) {
-  if (sortKey.value !== key) return 'mdi-unfold-more-horizontal'
-  return sortOrder.value === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down'
-}
-
-const filteredGuests = computed(() => {
-  const q = (searchQuery.value || '').trim().toLowerCase()
-
-  return enrichedGuests.value.filter((guest) => {
-    if (!matchesCategory(guest, selectedCategory.value)) return false
-    if (!q) return true
-
-    return (
-      (guest.fullDisplayName || guest.name).toLowerCase().includes(q) ||
-      guest.id.toLowerCase().includes(q) ||
-      (guest.email || '').toLowerCase().includes(q) ||
-      (guest.phone || '').toLowerCase().includes(q)
-    )
-  })
+  clearSearchDebounce()
+  searchDebounceTimer = setTimeout(() => {
+    searchDebounceTimer = null
+    currentPage.value = 1
+    loadGuests()
+  }, 300)
 })
 
-const sortedGuests = computed(() => {
-  const list = [...filteredGuests.value]
-  const key = sortKey.value
-  const dir = sortOrder.value === 'asc' ? 1 : -1
-
-  return list.sort((a, b) => {
-    if (key === 'totalReservations') {
-      return (a.totalReservations - b.totalReservations) * dir
-    }
-
-    const valA = String(a[key] || '').toLowerCase()
-    const valB = String(b[key] || '').toLowerCase()
-    if (valA < valB) return -1 * dir
-    if (valA > valB) return 1 * dir
-    return 0
-  })
+onMounted(() => {
+  loadGuests()
 })
 
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil(sortedGuests.value.length / itemsPerPage.value))
-)
-
-watch(totalPages, (maxPages) => {
-  if (currentPage.value > maxPages) {
-    currentPage.value = maxPages
-  }
+onBeforeUnmount(() => {
+  clearSearchDebounce()
 })
 
-const paginatedGuests = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage.value
-  return sortedGuests.value.slice(start, start + itemsPerPage.value)
-})
-
-const paginationRangeText = computed(() => {
-  const total = sortedGuests.value.length
-  if (total === 0) return '0–0'
-  const start = (currentPage.value - 1) * itemsPerPage.value + 1
-  const end = Math.min(start + itemsPerPage.value - 1, total)
-  return `${start}–${end}`
-})
-
-// Guest Dialog State
+// Dialog State
 const formDialog = ref(false)
 const editingGuest = ref(null)
 
 const detailsDialog = ref(false)
-const viewingGuestId = ref(null)
+const viewingGuest = ref(null)
 
-// Reactive computed reference so GuestDetailsDialog stays live after edits or new reservations
-const activeViewingGuest = computed(() =>
-  enrichedGuests.value.find((g) => g.id === viewingGuestId.value) || null
-)
+const confirmDeleteDialog = ref(false)
+const pendingDeleteGuest = ref(null)
+const deleteDialogError = ref('')
 
-// Reservation Details & Add/Edit Reservation State (Reusing Reservations module dialogs)
-const reservationDetailDialog = ref(false)
-const inspectingReservationId = ref(null)
-
-const activeInspectingReservation = computed(() =>
-  reservations.value.find((r) => r.id === inspectingReservationId.value) || null
-)
-
-const reservationFormDialog = ref(false)
-const editingReservationRecord = ref(null)
-const preselectedGuestId = ref('')
-
+// Feedback Snackbar
 const snackbar = ref({
   show: false,
   message: '',
+  type: 'success',
 })
 
-function showFeedback(message) {
-  snackbar.value.message = message
-  snackbar.value.show = true
+function showFeedback(message, type = 'success') {
+  snackbar.value = { show: true, message, type }
 }
 
 function openCreateDialog() {
+  if (!canCreateGuest.value) return
   editingGuest.value = null
   formDialog.value = true
 }
 
 function openEditDialog(guest) {
+  if (!canUpdateGuest.value) return
   editingGuest.value = guest
   formDialog.value = true
 }
 
 function openViewDialog(guest) {
-  viewingGuestId.value = guest.id
+  viewingGuest.value = guest
   detailsDialog.value = true
 }
 
@@ -488,39 +593,65 @@ function switchFromViewToEdit(guest) {
   openEditDialog(guest)
 }
 
-function openReservationInspection(reservation) {
-  inspectingReservationId.value = reservation.id
-  reservationDetailDialog.value = true
-}
-
-function openEditReservationFromDetails(reservation) {
-  reservationDetailDialog.value = false
-  editingReservationRecord.value = reservation
-  preselectedGuestId.value = ''
-  reservationFormDialog.value = true
-}
-
-function openNewReservationForGuest(guest) {
+function handleInspectReservation(reservation) {
   detailsDialog.value = false
-  editingReservationRecord.value = null
-  preselectedGuestId.value = guest.id
-  reservationFormDialog.value = true
+  router.push({
+    name: 'Reservations',
+    query: reservation?.reservation_code ? { search: reservation.reservation_code } : undefined,
+  })
 }
 
-function handleGuestSaved({ mode, guest }) {
-  if (mode === 'create') {
-    showFeedback(`Guest profile for ${guest.name} registered.`)
-  } else {
-    showFeedback(`Guest profile for ${guest.name} updated.`)
+function handleNewReservationForGuest(guest) {
+  if (!canStartNewReservation.value) return
+  detailsDialog.value = false
+  router.push({
+    name: 'Reservations',
+    query: guest?.id ? { guest_id: String(guest.id) } : undefined,
+  })
+}
+
+async function handleGuestSaved({ mode, guest, message }) {
+  const displayName = guest?.full_name || 'Guest'
+  showFeedback(
+    message ||
+      (mode === 'create'
+        ? `Guest profile for ${displayName} registered.`
+        : `Guest profile for ${displayName} updated.`)
+  )
+  await loadGuests()
+  if (viewingGuest.value && guest?.id && viewingGuest.value.id === guest.id) {
+    viewingGuest.value = guests.value.find((item) => item.id === guest.id) || guest
   }
 }
 
-function handleReservationSaved({ mode, reservation }) {
-  if (mode === 'create') {
-    showFeedback(`Reservation ${reservation.id} created for ${reservation.guestName}.`)
-  } else {
-    showFeedback(`Reservation ${reservation.id} updated.`)
+function promptDeleteGuest(guest) {
+  if (!canUpdateGuest.value) return
+  pendingDeleteGuest.value = guest
+  deleteDialogError.value = ''
+  confirmDeleteDialog.value = true
+}
+
+async function confirmDelete() {
+  if (!pendingDeleteGuest.value || isSubmitting.value) return
+  deleteDialogError.value = ''
+
+  try {
+    const guest = pendingDeleteGuest.value
+    const res = await deleteGuest(guest.id)
+    showFeedback(res?.message || `Guest profile for ${guest.full_name} deleted.`)
+    confirmDeleteDialog.value = false
+    pendingDeleteGuest.value = null
+    await loadGuests()
+  } catch (error) {
+    const parsed = parseApiError(error, 'Unable to delete guest profile.')
+    deleteDialogError.value = parsed.message
   }
+}
+
+function cancelDelete() {
+  confirmDeleteDialog.value = false
+  pendingDeleteGuest.value = null
+  deleteDialogError.value = ''
 }
 </script>
 
@@ -544,15 +675,5 @@ function handleReservationSaved({ mode, reservation }) {
   font-size: 0.74rem;
   line-height: 1.25;
   margin-top: 2px;
-}
-
-.sortable-th {
-  cursor: pointer;
-  user-select: none;
-  transition: opacity 0.14s ease;
-}
-
-.sortable-th:hover {
-  opacity: 1 !important;
 }
 </style>

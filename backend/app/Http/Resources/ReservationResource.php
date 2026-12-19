@@ -32,6 +32,14 @@ class ReservationResource extends JsonResource
             'preferred_payment_method' => $this->preferred_payment_method?->value,
             'preferred_payment_method_label' => $this->preferred_payment_method?->label(),
             'total_amount' => round((float) $this->total_amount, 2),
+            'net_paid' => $this->when(
+                array_key_exists('net_paid', $this->resource->getAttributes()),
+                fn () => round((float) $this->resource->getAttribute('net_paid'), 2)
+            ),
+            'outstanding_balance' => $this->when(
+                array_key_exists('outstanding_balance', $this->resource->getAttributes()),
+                fn () => round((float) $this->resource->getAttribute('outstanding_balance'), 2)
+            ),
             'special_requests' => $this->special_requests,
             'created_by' => $this->created_by,
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),

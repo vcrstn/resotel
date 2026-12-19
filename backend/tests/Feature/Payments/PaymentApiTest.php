@@ -721,4 +721,256 @@ class PaymentApiTest extends TestCase
             ->assertJsonPath('data.total_amount', 0)
             ->assertJsonPath('data.payment_status', PaymentStatus::PAID->value);
     }
+
+    public function test_payment_index_summary_covers_all_pages_filters_refunds_voids_and_outstanding_balance(): void
+    {
+        $manager = User::factory()->manager()->create();
+
+        // Res A: 1234.57 * 2 = 2469.14 -> paid 1000.55 (cash) + 1468.59 (card), refunded 200.14 (card) => net_paid 2269.00, outstanding 200.14
+        $ctxA = $this->createBookedReservation(ratePerNight: 1234.57, nights: 2);
+        $resA = $ctxA['reservation'];
+
+        // Res B: 3000.00 * 1 = 3000.00 -> paid 1500.25 (online) + 500.00 (cash, voided) => net_paid 1500.25, outstanding 1499.75
+        $ctxB = $this->createBookedReservation(ratePerNight: 3000.00, nights: 1);
+        $resB = $ctxB['reservation'];
+
+        // Res C: 2500.10 * 1 = 2500.10 -> 0 payments (unpaid) => outstanding 2500.10
+        $ctxC = $this->createBookedReservation(ratePerNight: 2500.10, nights: 1);
+        $resC = $ctxC['reservation'];
+
+        // Res D: 4000.00 * 1 = 4000.00 -> cancelled (excluded from collectible outstanding balance)
+        $ctxD = $this->createBookedReservation(ratePerNight: 4000.00, nights: 1);
+        $ctxD['reservation']->forceFill(['status' => ReservationStatus::CANCELLED])->save();
+
+        Sanctum::actingAs($manager);
+
+        $this->postJson("/api/reservations/{$resA->id}/payments", [
+            'amount' => 1000.55,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $resACard = $this->postJson("/api/reservations/{$resA->id}/payments", [
+            'amount' => 1468.59,
+            'method' => PaymentMethod::CARD->value,
+            'reference_number' => 'CARD-SUM-1001',
+        ])->assertCreated();
+
+        $this->postJson("/api/payments/{$resACard->json('data.id')}/refund", [
+            'amount' => 200.14,
+            'reason' => 'Rate adjustment',
+            'method' => PaymentMethod::CARD->value,
+            'reference_number' => 'REF-SUM-1001',
+        ])->assertCreated();
+
+        $this->postJson("/api/reservations/{$resB->id}/payments", [
+            'amount' => 1500.25,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'ONL-SUM-2001',
+        ])->assertCreated();
+
+        $voidTarget = $this->postJson("/api/reservations/{$resB->id}/payments", [
+            'amount' => 500.00,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $this->postJson("/api/payments/{$voidTarget->json('data.id')}/void", [
+            'void_reason' => 'Duplicate entry',
+        ])->assertOk();
+
+        // 1) Unfiltered paginated request (per_page=2) must return full-dataset summary identically on page 1 and page 2
+        $expectedUnfilteredSummary = [
+            'total_transactions' => 5,
+            'total_collected' => 3969.39,
+            'total_refunded' => 200.14,
+            'net_collected' => 3769.25,
+            'total_outstanding_balance' => 4199.99,
+            'by_method' => [
+                'cash' => 2,
+                'card' => 2,
+                'online' => 1,
+            ],
+            'by_transaction_type' => [
+                'payment' => 4,
+                'refund' => 1,
+            ],
+            'by_status' => [
+                'completed' => 4,
+                'voided' => 1,
+            ],
+        ];
+
+        $page1 = $this->getJson('/api/payments?per_page=2&page=1')->assertOk();
+        $page1->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 5)
+            ->assertJsonPath('summary', $expectedUnfilteredSummary);
+
+        $page2 = $this->getJson('/api/payments?per_page=2&page=2')->assertOk();
+        $page2->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary', $expectedUnfilteredSummary);
+
+        // 2) Method filter ('cash') aggregates only cash transactions, while outstanding balance uses matched reservations' full completed ledgers (Res A: 200.14 + Res B: 1499.75 = 1699.89)
+        $cashFiltered = $this->getJson('/api/payments?method=cash')->assertOk();
+        $cashFiltered->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary', [
+                'total_transactions' => 2,
+                'total_collected' => 1000.55,
+                'total_refunded' => 0,
+                'net_collected' => 1000.55,
+                'total_outstanding_balance' => 1699.89,
+                'by_method' => [
+                    'cash' => 2,
+                    'card' => 0,
+                    'online' => 0,
+                ],
+                'by_transaction_type' => [
+                    'payment' => 2,
+                    'refund' => 0,
+                ],
+                'by_status' => [
+                    'completed' => 1,
+                    'voided' => 1,
+                ],
+            ]);
+
+        // 3) Reservation filter on unpaid reservation with 0 payments still reports its exact outstanding balance
+        $unpaidFiltered = $this->getJson("/api/payments?reservation_id={$resC->id}")->assertOk();
+        $unpaidFiltered->assertJsonCount(0, 'data')
+            ->assertJsonPath('summary.total_transactions', 0)
+            ->assertJsonPath('summary.total_collected', 0)
+            ->assertJsonPath('summary.total_refunded', 0)
+            ->assertJsonPath('summary.net_collected', 0)
+            ->assertJsonPath('summary.total_outstanding_balance', 2500.1);
+
+        // 4) Search filter by reservation code aligns ledger summary and outstanding balance
+        $searchFiltered = $this->getJson("/api/payments?search={$resA->reservation_code}")->assertOk();
+        $searchFiltered->assertJsonCount(3, 'data')
+            ->assertJsonPath('summary.total_transactions', 3)
+            ->assertJsonPath('summary.total_collected', 2469.14)
+            ->assertJsonPath('summary.total_refunded', 200.14)
+            ->assertJsonPath('summary.net_collected', 2269)
+            ->assertJsonPath('summary.total_outstanding_balance', 200.14);
+    }
+
+    public function test_payment_index_summary_handles_empty_dataset_and_status_type_guest_and_date_filters(): void
+    {
+        $manager = User::factory()->manager()->create();
+        Sanctum::actingAs($manager);
+
+        // 1) Empty database returns zero summary cleanly
+        $this->getJson('/api/payments')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('summary', [
+                'total_transactions' => 0,
+                'total_collected' => 0,
+                'total_refunded' => 0,
+                'net_collected' => 0,
+                'total_outstanding_balance' => 0,
+                'by_method' => [
+                    'cash' => 0,
+                    'card' => 0,
+                    'online' => 0,
+                ],
+                'by_transaction_type' => [
+                    'payment' => 0,
+                    'refund' => 0,
+                ],
+                'by_status' => [
+                    'completed' => 0,
+                    'voided' => 0,
+                ],
+            ]);
+
+        // Seed two distinct guests with transactions on different dates
+        $ctx1 = $this->createBookedReservation(ratePerNight: 2000.00, nights: 1); // Total 2000.00
+        $res1 = $ctx1['reservation'];
+        $guest1 = $ctx1['guest'];
+
+        $ctx2 = $this->createBookedReservation(ratePerNight: 3000.50, nights: 1); // Total 3000.50
+        $res2 = $ctx2['reservation'];
+        $guest2 = $ctx2['guest'];
+
+        // Guest 1: 1200.00 cash on 2026-12-10, 250.50 refund on 2026-12-12, 400.00 cash voided on 2026-12-14
+        // Net paid: 949.50, outstanding: 1050.50
+        $g1Pay = $this->postJson("/api/reservations/{$res1->id}/payments", [
+            'amount' => 1200.00,
+            'method' => PaymentMethod::CASH->value,
+            'paid_at' => '2026-12-10 10:00:00',
+        ])->assertCreated();
+
+        $this->postJson("/api/payments/{$g1Pay->json('data.id')}/refund", [
+            'amount' => 250.50,
+            'reason' => 'Service credit',
+            'method' => PaymentMethod::CASH->value,
+            'paid_at' => '2026-12-12 11:00:00',
+        ])->assertCreated();
+
+        $g1Void = $this->postJson("/api/reservations/{$res1->id}/payments", [
+            'amount' => 400.00,
+            'method' => PaymentMethod::CASH->value,
+            'paid_at' => '2026-12-14 09:00:00',
+        ])->assertCreated();
+
+        $this->postJson("/api/payments/{$g1Void->json('data.id')}/void", [
+            'void_reason' => 'Mistyped amount',
+        ])->assertOk();
+
+        // Guest 2: 1000.25 online on 2026-12-20 => outstanding 2000.25
+        $this->postJson("/api/reservations/{$res2->id}/payments", [
+            'amount' => 1000.25,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'ONL-DATE-9001',
+            'paid_at' => '2026-12-20 15:00:00',
+        ])->assertCreated();
+
+        // 2) status=voided filter excludes voided amount from totals while preserving reservation's authoritative balance
+        $this->getJson('/api/payments?status=voided')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('summary.total_transactions', 1)
+            ->assertJsonPath('summary.total_collected', 0)
+            ->assertJsonPath('summary.total_refunded', 0)
+            ->assertJsonPath('summary.net_collected', 0)
+            ->assertJsonPath('summary.total_outstanding_balance', 1050.5)
+            ->assertJsonPath('summary.by_status', ['completed' => 0, 'voided' => 1]);
+
+        // 3) transaction_type=refund filter
+        $this->getJson('/api/payments?transaction_type=refund')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('summary.total_transactions', 1)
+            ->assertJsonPath('summary.total_collected', 0)
+            ->assertJsonPath('summary.total_refunded', 250.5)
+            ->assertJsonPath('summary.net_collected', -250.5)
+            ->assertJsonPath('summary.total_outstanding_balance', 1050.5)
+            ->assertJsonPath('summary.by_transaction_type', ['payment' => 0, 'refund' => 1]);
+
+        // 4) guest_id filter isolates Guest 2
+        $this->getJson("/api/payments?guest_id={$guest2->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('summary.total_transactions', 1)
+            ->assertJsonPath('summary.total_collected', 1000.25)
+            ->assertJsonPath('summary.total_refunded', 0)
+            ->assertJsonPath('summary.net_collected', 1000.25)
+            ->assertJsonPath('summary.total_outstanding_balance', 2000.25);
+
+        // 5) paid_from and paid_to date range filters (2026-12-11..2026-12-15 matches Guest 1's refund + voided payment)
+        $this->getJson('/api/payments?paid_from=2026-12-11&paid_to=2026-12-15')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary.total_transactions', 2)
+            ->assertJsonPath('summary.total_collected', 0)
+            ->assertJsonPath('summary.total_refunded', 250.5)
+            ->assertJsonPath('summary.net_collected', -250.5)
+            ->assertJsonPath('summary.total_outstanding_balance', 1050.5)
+            ->assertJsonPath('summary.by_status', ['completed' => 1, 'voided' => 1]);
+
+        // Sanity check Guest 1 direct filter
+        $this->getJson("/api/payments?guest_id={$guest1->id}")
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('summary.net_collected', 949.5)
+            ->assertJsonPath('summary.total_outstanding_balance', 1050.5);
+    }
 }

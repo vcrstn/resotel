@@ -821,4 +821,311 @@ class FrontDeskOperationsApiTest extends TestCase
 
         $this->assertSame(ReservationStatus::CHECKED_IN, $reservation->fresh()->status);
     }
+
+    public function test_front_desk_in_house_departures_and_arrivals_expose_accurate_balances_and_summaries(): void
+    {
+        $manager = User::factory()->manager()->create();
+
+        $deluxe = RoomType::query()->create([
+            'name' => 'Deluxe Balance '.uniqid(),
+            'base_price' => 3333.33,
+            'max_occupancy' => 2,
+            'bed_type' => '1 King Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $suite = RoomType::query()->create([
+            'name' => 'Suite Balance '.uniqid(),
+            'base_price' => 5000.50,
+            'max_occupancy' => 3,
+            'bed_type' => '1 King Bed + Sofa',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $r301 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '301', 'floor' => 3, 'status' => RoomStatus::OCCUPIED]);
+        $r302 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '302', 'floor' => 3, 'status' => RoomStatus::OCCUPIED]);
+        $r303 = Room::query()->create(['room_type_id' => $suite->id, 'room_number' => '303', 'floor' => 3, 'status' => RoomStatus::OCCUPIED]);
+        $r304 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '304', 'floor' => 3, 'status' => RoomStatus::CLEANING]);
+        $r305 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '305', 'floor' => 3, 'status' => RoomStatus::AVAILABLE]);
+
+        $guest = Guest::query()->create([
+            'first_name' => 'Lorenzo',
+            'last_name' => 'Villanueva',
+            'email' => 'lorenzo.'.uniqid().'@example.com',
+            'phone' => '+63 917 555 8899',
+        ]);
+
+        Sanctum::actingAs($manager);
+
+        // Today in Asia/Manila is 2026-12-20 (from setUp)
+        // Res 1: Overdue in-house (check_out 2026-12-19), total 6666.66
+        // Paid 3333.33 cash + 1000.00 card - 333.33 refund + 500.00 voided => net_paid 4000.00, outstanding 2666.66
+        $b1 = $this->createReservationWithLines($guest, [['room_type' => $deluxe, 'room_id' => $r301->id]], '2026-12-17', '2026-12-19', ReservationStatus::CHECKED_IN);
+        $res1 = $b1['reservation'];
+        $b1['reservation_rooms'][0]->forceFill(['status' => ReservationRoomStatus::CHECKED_IN, 'checked_in_at' => now()])->save();
+
+        $this->postJson("/api/reservations/{$res1->id}/payments", [
+            'amount' => 3333.33,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $cardPmt = $this->postJson("/api/reservations/{$res1->id}/payments", [
+            'amount' => 1000.00,
+            'method' => PaymentMethod::CARD->value,
+            'reference_number' => 'FD-CARD-01',
+        ])->assertCreated();
+
+        $this->postJson("/api/payments/{$cardPmt->json('data.id')}/refund", [
+            'amount' => 333.33,
+            'reason' => 'Mini-bar credit',
+            'method' => PaymentMethod::CARD->value,
+            'reference_number' => 'FD-REF-01',
+        ])->assertCreated();
+
+        $voidPmt = $this->postJson("/api/reservations/{$res1->id}/payments", [
+            'amount' => 500.00,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $this->postJson("/api/payments/{$voidPmt->json('data.id')}/void", [
+            'void_reason' => 'Incorrect tender',
+        ])->assertOk();
+
+        // Res 2: Due out today (2026-12-20), total 6666.66 -> settled via split payment (3333.33 + 3333.33) => net_paid 6666.66, outstanding 0
+        $b2 = $this->createReservationWithLines($guest, [['room_type' => $deluxe, 'room_id' => $r302->id]], '2026-12-18', '2026-12-20', ReservationStatus::CHECKED_IN);
+        $res2 = $b2['reservation'];
+        $b2['reservation_rooms'][0]->forceFill(['status' => ReservationRoomStatus::CHECKED_IN, 'checked_in_at' => now()])->save();
+
+        $this->postJson("/api/reservations/{$res2->id}/payments", [
+            'amount' => 3333.33,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $this->postJson("/api/reservations/{$res2->id}/payments", [
+            'amount' => 3333.33,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'FD-ONL-02',
+        ])->assertCreated();
+
+        // Res 3: Future departure (2026-12-22), total 10001.00 -> 0 payments => net_paid 0, outstanding 10001.00
+        $b3 = $this->createReservationWithLines($guest, [['room_type' => $suite, 'room_id' => $r303->id]], '2026-12-20', '2026-12-22', ReservationStatus::CHECKED_IN);
+        $res3 = $b3['reservation'];
+        $b3['reservation_rooms'][0]->forceFill(['status' => ReservationRoomStatus::CHECKED_IN, 'checked_in_at' => now()])->save();
+
+        // Res 4: Departing today (2026-12-20), already checked_out with partial payment 1000.25 on 3333.33 => net_paid 1000.25, outstanding 2333.08
+        $b4 = $this->createReservationWithLines($guest, [['room_type' => $deluxe, 'room_id' => $r304->id]], '2026-12-19', '2026-12-20', ReservationStatus::CHECKED_OUT);
+        $res4 = $b4['reservation'];
+        $b4['reservation_rooms'][0]->forceFill(['status' => ReservationRoomStatus::CHECKED_OUT, 'checked_out_at' => now()])->save();
+
+        $this->postJson("/api/reservations/{$res4->id}/payments", [
+            'amount' => 1000.25,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        // Res 5 & Res 6: Today's arrivals (2026-12-20) — 1 confirmed with room assigned, 1 pending unassigned
+        $this->createReservationWithLines($guest, [['room_type' => $deluxe, 'room_id' => $r305->id]], '2026-12-20', '2026-12-22', ReservationStatus::CONFIRMED);
+        $this->createReservationWithLines($guest, [['room_type' => $deluxe, 'room_id' => null]], '2026-12-20', '2026-12-22', ReservationStatus::PENDING);
+
+        // 1) In-house paginated (per_page=1) still reports full summary across all 3 checked-in stays
+        $inHousePage1 = $this->getJson('/api/front-desk/in-house?per_page=1&page=1')->assertOk();
+        $inHousePage1->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('summary', [
+                'total' => 3,
+                'due_out_today' => 1,
+                'overdue' => 1,
+                'with_balance' => 2,
+                'settled' => 1,
+                'total_outstanding_balance' => 12667.66,
+            ]);
+
+        // Verify per-row centavo-exact net_paid and outstanding_balance on full in-house list
+        $inHouseAll = $this->getJson('/api/front-desk/in-house?per_page=10')->assertOk();
+        $inHouseById = collect($inHouseAll->json('data'))->keyBy('id');
+
+        $this->assertEquals(4000.00, $inHouseById[$res1->id]['net_paid']);
+        $this->assertEquals(2666.66, $inHouseById[$res1->id]['outstanding_balance']);
+
+        $this->assertEquals(6666.66, $inHouseById[$res2->id]['net_paid']);
+        $this->assertEquals(0.00, $inHouseById[$res2->id]['outstanding_balance']);
+
+        $this->assertEquals(0.00, $inHouseById[$res3->id]['net_paid']);
+        $this->assertEquals(10001.00, $inHouseById[$res3->id]['outstanding_balance']);
+
+        // 2) Departures for 2026-12-20 expose accurate per-row balances and date-scoped summary
+        $departures = $this->getJson('/api/front-desk/departures?date=2026-12-20')->assertOk();
+        $departures->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary', [
+                'date' => '2026-12-20',
+                'total' => 2,
+                'checked_in' => 1,
+                'checked_out' => 1,
+                'with_balance' => 1,
+                'settled' => 1,
+                'total_outstanding_balance' => 2333.08,
+            ]);
+
+        $departuresById = collect($departures->json('data'))->keyBy('id');
+        $this->assertEquals(6666.66, $departuresById[$res2->id]['net_paid']);
+        $this->assertEquals(0.00, $departuresById[$res2->id]['outstanding_balance']);
+        $this->assertEquals(1000.25, $departuresById[$res4->id]['net_paid']);
+        $this->assertEquals(2333.08, $departuresById[$res4->id]['outstanding_balance']);
+
+        // 3) Arrivals summary covers confirmed/pending/ready_with_rooms and does NOT leak balance attributes
+        $arrivals = $this->getJson('/api/front-desk/arrivals?date=2026-12-20')->assertOk();
+        $arrivals->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary', [
+                'date' => '2026-12-20',
+                'total' => 2,
+                'confirmed' => 1,
+                'pending' => 1,
+                'ready_with_rooms' => 1,
+            ]);
+
+        $this->assertArrayNotHasKey('net_paid', $arrivals->json('data.0'));
+        $this->assertArrayNotHasKey('outstanding_balance', $arrivals->json('data.0'));
+
+        // 4) Backward compatibility: standard GET /api/reservations omits Front Desk balance attributes
+        $reservationsIndex = $this->getJson('/api/reservations')->assertOk();
+        $this->assertArrayNotHasKey('net_paid', $reservationsIndex->json('data.0'));
+        $this->assertArrayNotHasKey('outstanding_balance', $reservationsIndex->json('data.0'));
+    }
+
+    public function test_front_desk_summaries_handle_pending_assigned_partial_multi_room_search_and_overpaid_stays(): void
+    {
+        $manager = User::factory()->manager()->create();
+
+        $deluxe = RoomType::query()->create([
+            'name' => 'Deluxe Edge '.uniqid(),
+            'base_price' => 3500.00,
+            'max_occupancy' => 2,
+            'bed_type' => '1 King Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $r401 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '401', 'floor' => 4, 'status' => RoomStatus::AVAILABLE]);
+        $r402 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '402', 'floor' => 4, 'status' => RoomStatus::AVAILABLE]);
+        $r403 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '403', 'floor' => 4, 'status' => RoomStatus::AVAILABLE]);
+        $r404 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '404', 'floor' => 4, 'status' => RoomStatus::AVAILABLE]);
+        $r405 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '405', 'floor' => 4, 'status' => RoomStatus::OCCUPIED]);
+        $r406 = Room::query()->create(['room_type_id' => $deluxe->id, 'room_number' => '406', 'floor' => 4, 'status' => RoomStatus::OCCUPIED]);
+
+        $guestAlpha = Guest::query()->create([
+            'first_name' => 'Clarissa',
+            'last_name' => 'Mendoza',
+            'email' => 'clarissa.'.uniqid().'@example.com',
+            'phone' => '+63 917 444 1001',
+        ]);
+
+        $guestBeta = Guest::query()->create([
+            'first_name' => 'Hector',
+            'last_name' => 'Soriano',
+            'email' => 'hector.'.uniqid().'@example.com',
+            'phone' => '+63 917 444 2002',
+        ]);
+
+        Sanctum::actingAs($manager);
+
+        // Arrivals on 2026-12-20:
+        // A) Pending arrival WITH pre-assigned room -> must NOT count as ready_with_rooms
+        $this->createReservationWithLines($guestAlpha, [['room_type' => $deluxe, 'room_id' => $r401->id]], '2026-12-20', '2026-12-22', ReservationStatus::PENDING);
+
+        // B) Confirmed multi-room arrival (1 assigned, 1 unassigned) -> must NOT count as ready_with_rooms
+        $this->createReservationWithLines(
+            $guestAlpha,
+            [
+                ['room_type' => $deluxe, 'room_id' => $r402->id],
+                ['room_type' => $deluxe, 'room_id' => null],
+            ],
+            '2026-12-20',
+            '2026-12-22',
+            ReservationStatus::CONFIRMED
+        );
+
+        // C) Confirmed multi-room arrival (BOTH rooms assigned) -> MUST count as ready_with_rooms
+        $this->createReservationWithLines(
+            $guestBeta,
+            [
+                ['room_type' => $deluxe, 'room_id' => $r403->id],
+                ['room_type' => $deluxe, 'room_id' => $r404->id],
+            ],
+            '2026-12-20',
+            '2026-12-22',
+            ReservationStatus::CONFIRMED
+        );
+
+        $this->getJson('/api/front-desk/arrivals?date=2026-12-20')
+            ->assertOk()
+            ->assertJsonPath('summary', [
+                'date' => '2026-12-20',
+                'total' => 3,
+                'confirmed' => 2,
+                'pending' => 1,
+                'ready_with_rooms' => 1,
+            ]);
+
+        // In-house & Departures on 2026-12-20:
+        // Stay 1 (Alpha): Overpaid stay — paid 5000.00 before stay total was reduced to 3500.00 => net_paid 5000, outstanding 0, settled
+        $stayOverpaid = $this->createReservationWithLines($guestAlpha, [['room_type' => $deluxe, 'room_id' => $r405->id]], '2026-12-18', '2026-12-20', ReservationStatus::CHECKED_IN);
+        $resOverpaid = $stayOverpaid['reservation']; // initial total 7000.00
+        $stayOverpaid['reservation_rooms'][0]->forceFill(['status' => ReservationRoomStatus::CHECKED_IN, 'checked_in_at' => now()])->save();
+
+        $this->postJson("/api/reservations/{$resOverpaid->id}/payments", [
+            'amount' => 5000.00,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        // Simulate reduced stay total (3500.00) leaving net_paid (5000.00) > total_amount (3500.00)
+        $resOverpaid->forceFill([
+            'total_amount' => 3500.00,
+            'payment_status' => PaymentStatus::PAID,
+        ])->save();
+
+        // Stay 2 (Beta): Unpaid stay departing 2026-12-20, total 7000.00 => net_paid 0, outstanding 7000.00
+        $stayUnpaid = $this->createReservationWithLines($guestBeta, [['room_type' => $deluxe, 'room_id' => $r406->id]], '2026-12-18', '2026-12-20', ReservationStatus::CHECKED_IN);
+        $resUnpaid = $stayUnpaid['reservation'];
+        $stayUnpaid['reservation_rooms'][0]->forceFill(['status' => ReservationRoomStatus::CHECKED_IN, 'checked_in_at' => now()])->save();
+
+        // Full in-house summary: overpaid stay clamps to 0 and does NOT offset Stay 2's 7000.00 balance
+        $inHouseAll = $this->getJson('/api/front-desk/in-house')->assertOk();
+        $inHouseAll->assertJsonPath('summary', [
+            'total' => 2,
+            'due_out_today' => 2,
+            'overdue' => 0,
+            'with_balance' => 1,
+            'settled' => 1,
+            'total_outstanding_balance' => 7000,
+        ]);
+
+        $inHouseById = collect($inHouseAll->json('data'))->keyBy('id');
+        $this->assertEquals(5000.00, $inHouseById[$resOverpaid->id]['net_paid']);
+        $this->assertEquals(0.00, $inHouseById[$resOverpaid->id]['outstanding_balance']);
+
+        // Search-filtered in-house summary matches only Clarissa (overpaid / settled)
+        $this->getJson('/api/front-desk/in-house?search=Clarissa')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('summary', [
+                'total' => 1,
+                'due_out_today' => 1,
+                'overdue' => 0,
+                'with_balance' => 0,
+                'settled' => 1,
+                'total_outstanding_balance' => 0,
+            ]);
+
+        // Search-filtered departures summary matches only Hector (unpaid 7000.00)
+        $this->getJson('/api/front-desk/departures?date=2026-12-20&search=Hector')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('summary', [
+                'date' => '2026-12-20',
+                'total' => 1,
+                'checked_in' => 1,
+                'checked_out' => 0,
+                'with_balance' => 1,
+                'settled' => 0,
+                'total_outstanding_balance' => 7000,
+            ]);
+    }
 }

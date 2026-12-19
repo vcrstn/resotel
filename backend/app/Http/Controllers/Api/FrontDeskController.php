@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\PaymentRecordStatus;
+use App\Enums\PaymentTransactionType;
+use App\Enums\ReservationRoomStatus;
 use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontDesk\AssignRoomsRequest;
@@ -9,17 +12,23 @@ use App\Http\Requests\FrontDesk\CheckInRequest;
 use App\Http\Requests\FrontDesk\CheckOutRequest;
 use App\Http\Resources\HousekeepingTaskResource;
 use App\Http\Resources\ReservationResource;
+use App\Models\Payment;
 use App\Models\Reservation;
 use App\Services\FrontDeskService;
+use App\Services\PaymentService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as BaseQueryBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class FrontDeskController extends Controller
 {
     public function __construct(
         private readonly FrontDeskService $frontDeskService,
+        private readonly PaymentService $paymentService,
     ) {}
 
     public function arrivals(Request $request): AnonymousResourceCollection
@@ -28,39 +37,106 @@ class FrontDeskController extends Controller
             ? trim((string) $request->query('date'))
             : now('Asia/Manila')->toDateString();
 
-        $query = $this->baseQueueQuery($request)
-            ->whereDate('check_in_date', $date);
+        $filteredQuery = $this->filteredQueueQuery($request)
+            ->whereDate('reservations.check_in_date', $date);
 
         if ($request->filled('status')) {
-            $query->where('status', strtolower(trim((string) $request->query('status'))));
+            $filteredQuery->where('reservations.status', strtolower(trim((string) $request->query('status'))));
         } else {
-            $query->whereIn('status', [
+            $filteredQuery->whereIn('reservations.status', [
                 ReservationStatus::CONFIRMED->value,
                 ReservationStatus::PENDING->value,
             ]);
         }
 
+        $cancelledRoomStatus = ReservationRoomStatus::CANCELLED->value;
+        $agg = (clone $filteredQuery)
+            ->toBase()
+            ->selectRaw(
+                'COUNT(*) as total, '
+                .'COALESCE(SUM(CASE WHEN reservations.status = ? THEN 1 ELSE 0 END), 0) as confirmed_count, '
+                .'COALESCE(SUM(CASE WHEN reservations.status = ? THEN 1 ELSE 0 END), 0) as pending_count, '
+                .'COALESCE(SUM(CASE WHEN reservations.status = ? '
+                .'AND EXISTS (SELECT 1 FROM reservation_rooms rr WHERE rr.reservation_id = reservations.id AND rr.status != ?) '
+                .'AND NOT EXISTS (SELECT 1 FROM reservation_rooms rr WHERE rr.reservation_id = reservations.id AND rr.status != ? AND rr.room_id IS NULL) '
+                .'THEN 1 ELSE 0 END), 0) as ready_with_rooms_count',
+                [
+                    ReservationStatus::CONFIRMED->value,
+                    ReservationStatus::PENDING->value,
+                    ReservationStatus::CONFIRMED->value,
+                    $cancelledRoomStatus,
+                    $cancelledRoomStatus,
+                ]
+            )
+            ->first();
+
         $perPage = max(1, min((int) $request->query('per_page', 15), 100));
 
-        $arrivals = $query
-            ->orderBy('check_in_date')
-            ->orderBy('id')
+        $arrivals = $this->withQueueRelations(clone $filteredQuery)
+            ->orderBy('reservations.check_in_date')
+            ->orderBy('reservations.id')
             ->paginate($perPage);
 
-        return ReservationResource::collection($arrivals);
+        return ReservationResource::collection($arrivals)->additional([
+            'summary' => [
+                'date' => $date,
+                'total' => (int) ($agg->total ?? 0),
+                'confirmed' => (int) ($agg->confirmed_count ?? 0),
+                'pending' => (int) ($agg->pending_count ?? 0),
+                'ready_with_rooms' => (int) ($agg->ready_with_rooms_count ?? 0),
+            ],
+        ]);
     }
 
     public function inHouse(Request $request): AnonymousResourceCollection
     {
+        $todayManila = now('Asia/Manila')->toDateString();
+
+        $filteredQuery = $this->filteredQueueQuery($request)
+            ->where('reservations.status', ReservationStatus::CHECKED_IN->value);
+
+        $outstandingSql = $this->outstandingBalanceSqlExpression();
+
+        $agg = (clone $filteredQuery)
+            ->toBase()
+            ->leftJoinSub($this->completedPaymentTotalsSubquery($filteredQuery), 'pay_agg', static function ($join): void {
+                $join->on('pay_agg.reservation_id', '=', 'reservations.id');
+            })
+            ->selectRaw(
+                'COUNT(*) as total, '
+                .'COALESCE(SUM(CASE WHEN DATE(reservations.check_out_date) = ? THEN 1 ELSE 0 END), 0) as due_out_today, '
+                .'COALESCE(SUM(CASE WHEN DATE(reservations.check_out_date) < ? THEN 1 ELSE 0 END), 0) as overdue, '
+                ."COALESCE(SUM(CASE WHEN ({$outstandingSql}) > 0 THEN 1 ELSE 0 END), 0) as with_balance, "
+                ."COALESCE(SUM(CASE WHEN ({$outstandingSql}) <= 0 THEN 1 ELSE 0 END), 0) as settled, "
+                ."ROUND(COALESCE(SUM({$outstandingSql}), 0), 2) as total_outstanding_balance",
+                [
+                    $todayManila,
+                    $todayManila,
+                ]
+            )
+            ->first();
+
+        $totalOutstandingCents = $this->aggregateValueToCents($agg->total_outstanding_balance ?? null);
+
         $perPage = max(1, min((int) $request->query('per_page', 15), 100));
 
-        $inHouse = $this->baseQueueQuery($request)
-            ->where('status', ReservationStatus::CHECKED_IN->value)
-            ->orderBy('check_out_date')
-            ->orderBy('id')
+        $inHouse = $this->withQueueRelations(clone $filteredQuery)
+            ->orderBy('reservations.check_out_date')
+            ->orderBy('reservations.id')
             ->paginate($perPage);
 
-        return ReservationResource::collection($inHouse);
+        $this->attachPaymentBalances($inHouse->getCollection());
+
+        return ReservationResource::collection($inHouse)->additional([
+            'summary' => [
+                'total' => (int) ($agg->total ?? 0),
+                'due_out_today' => (int) ($agg->due_out_today ?? 0),
+                'overdue' => (int) ($agg->overdue ?? 0),
+                'with_balance' => (int) ($agg->with_balance ?? 0),
+                'settled' => (int) ($agg->settled ?? 0),
+                'total_outstanding_balance' => $this->paymentService->fromCents($totalOutstandingCents),
+            ],
+        ]);
     }
 
     public function departures(Request $request): AnonymousResourceCollection
@@ -69,26 +145,61 @@ class FrontDeskController extends Controller
             ? trim((string) $request->query('date'))
             : now('Asia/Manila')->toDateString();
 
-        $query = $this->baseQueueQuery($request)
-            ->whereDate('check_out_date', $date);
+        $filteredQuery = $this->filteredQueueQuery($request)
+            ->whereDate('reservations.check_out_date', $date);
 
         if ($request->filled('status')) {
-            $query->where('status', strtolower(trim((string) $request->query('status'))));
+            $filteredQuery->where('reservations.status', strtolower(trim((string) $request->query('status'))));
         } else {
-            $query->whereIn('status', [
+            $filteredQuery->whereIn('reservations.status', [
                 ReservationStatus::CHECKED_IN->value,
                 ReservationStatus::CHECKED_OUT->value,
             ]);
         }
 
+        $outstandingSql = $this->outstandingBalanceSqlExpression();
+
+        $agg = (clone $filteredQuery)
+            ->toBase()
+            ->leftJoinSub($this->completedPaymentTotalsSubquery($filteredQuery), 'pay_agg', static function ($join): void {
+                $join->on('pay_agg.reservation_id', '=', 'reservations.id');
+            })
+            ->selectRaw(
+                'COUNT(*) as total, '
+                .'COALESCE(SUM(CASE WHEN reservations.status = ? THEN 1 ELSE 0 END), 0) as checked_in_count, '
+                .'COALESCE(SUM(CASE WHEN reservations.status = ? THEN 1 ELSE 0 END), 0) as checked_out_count, '
+                ."COALESCE(SUM(CASE WHEN ({$outstandingSql}) > 0 THEN 1 ELSE 0 END), 0) as with_balance, "
+                ."COALESCE(SUM(CASE WHEN ({$outstandingSql}) <= 0 THEN 1 ELSE 0 END), 0) as settled, "
+                ."ROUND(COALESCE(SUM({$outstandingSql}), 0), 2) as total_outstanding_balance",
+                [
+                    ReservationStatus::CHECKED_IN->value,
+                    ReservationStatus::CHECKED_OUT->value,
+                ]
+            )
+            ->first();
+
+        $totalOutstandingCents = $this->aggregateValueToCents($agg->total_outstanding_balance ?? null);
+
         $perPage = max(1, min((int) $request->query('per_page', 15), 100));
 
-        $departures = $query
-            ->orderBy('check_out_date')
-            ->orderBy('id')
+        $departures = $this->withQueueRelations(clone $filteredQuery)
+            ->orderBy('reservations.check_out_date')
+            ->orderBy('reservations.id')
             ->paginate($perPage);
 
-        return ReservationResource::collection($departures);
+        $this->attachPaymentBalances($departures->getCollection());
+
+        return ReservationResource::collection($departures)->additional([
+            'summary' => [
+                'date' => $date,
+                'total' => (int) ($agg->total ?? 0),
+                'checked_in' => (int) ($agg->checked_in_count ?? 0),
+                'checked_out' => (int) ($agg->checked_out_count ?? 0),
+                'with_balance' => (int) ($agg->with_balance ?? 0),
+                'settled' => (int) ($agg->settled ?? 0),
+                'total_outstanding_balance' => $this->paymentService->fromCents($totalOutstandingCents),
+            ],
+        ]);
     }
 
     public function assignRooms(AssignRoomsRequest $request, Reservation $reservation): JsonResponse
@@ -163,21 +274,14 @@ class FrontDeskController extends Controller
     /**
      * @return Builder<Reservation>
      */
-    private function baseQueueQuery(Request $request): Builder
+    private function filteredQueueQuery(Request $request): Builder
     {
-        $query = Reservation::query()->with([
-            'primaryGuest',
-            'guests',
-            'reservationRooms.roomType',
-            'reservationRooms.room',
-            'reservationRooms.checkedInBy',
-            'reservationRooms.checkedOutBy',
-        ]);
+        $query = Reservation::query();
 
         if ($request->filled('search')) {
             $search = '%'.trim((string) $request->query('search')).'%';
             $query->where(static function ($q) use ($search): void {
-                $q->where('reservation_code', 'like', $search)
+                $q->where('reservations.reservation_code', 'like', $search)
                     ->orWhereHas('primaryGuest', static function ($gq) use ($search): void {
                         $gq->where('first_name', 'like', $search)
                             ->orWhere('last_name', 'like', $search)
@@ -191,6 +295,132 @@ class FrontDeskController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * @param  Builder<Reservation>  $query
+     * @return Builder<Reservation>
+     */
+    private function withQueueRelations(Builder $query): Builder
+    {
+        return $query->with([
+            'primaryGuest',
+            'guests',
+            'reservationRooms.roomType',
+            'reservationRooms.room',
+            'reservationRooms.checkedInBy',
+            'reservationRooms.checkedOutBy',
+        ]);
+    }
+
+    /**
+     * @param  Builder<Reservation>|null  $scopedReservations
+     */
+    private function completedPaymentTotalsSubquery(?Builder $scopedReservations = null): BaseQueryBuilder
+    {
+        $query = DB::table('payments')
+            ->where('status', PaymentRecordStatus::COMPLETED->value);
+
+        if ($scopedReservations !== null) {
+            $query->whereIn(
+                'reservation_id',
+                (clone $scopedReservations)->toBase()->select('reservations.id')
+            );
+        }
+
+        return $query
+            ->selectRaw(
+                'reservation_id, '
+                .'ROUND(COALESCE(SUM(CASE WHEN transaction_type = ? THEN amount ELSE 0 END), 0), 2) as total_paid, '
+                .'ROUND(COALESCE(SUM(CASE WHEN transaction_type = ? THEN amount ELSE 0 END), 0), 2) as total_refunded',
+                [
+                    PaymentTransactionType::PAYMENT->value,
+                    PaymentTransactionType::REFUND->value,
+                ]
+            )
+            ->groupBy('reservation_id');
+    }
+
+    private function outstandingBalanceSqlExpression(): string
+    {
+        $effectivePaidSql = 'CASE '
+            .'WHEN ROUND(COALESCE(pay_agg.total_paid, 0) - COALESCE(pay_agg.total_refunded, 0), 2) > 0 '
+            .'THEN ROUND(COALESCE(pay_agg.total_paid, 0) - COALESCE(pay_agg.total_refunded, 0), 2) '
+            .'ELSE 0 END';
+
+        return 'CASE '
+            ."WHEN ROUND(reservations.total_amount - ({$effectivePaidSql}), 2) > 0 "
+            ."THEN ROUND(reservations.total_amount - ({$effectivePaidSql}), 2) "
+            .'ELSE 0 END';
+    }
+
+    /**
+     * Attach authoritative centavo-accurate net_paid and outstanding_balance attributes
+     * to a page of reservations using a single grouped aggregate query (zero N+1).
+     *
+     * @param  Collection<int, Reservation>  $reservations
+     */
+    private function attachPaymentBalances(Collection $reservations): void
+    {
+        if ($reservations->isEmpty()) {
+            return;
+        }
+
+        $reservationIds = $reservations->pluck('id')->all();
+
+        $aggByReservation = Payment::query()
+            ->whereIn('reservation_id', $reservationIds)
+            ->where('status', PaymentRecordStatus::COMPLETED->value)
+            ->selectRaw(
+                'reservation_id, '
+                .'ROUND(COALESCE(SUM(CASE WHEN transaction_type = ? THEN amount ELSE 0 END), 0), 2) as total_paid, '
+                .'ROUND(COALESCE(SUM(CASE WHEN transaction_type = ? THEN amount ELSE 0 END), 0), 2) as total_refunded',
+                [
+                    PaymentTransactionType::PAYMENT->value,
+                    PaymentTransactionType::REFUND->value,
+                ]
+            )
+            ->groupBy('reservation_id')
+            ->toBase()
+            ->get()
+            ->keyBy('reservation_id');
+
+        foreach ($reservations as $reservation) {
+            $totalAmountCents = $this->paymentService->toCents((string) $reservation->total_amount);
+            $agg = $aggByReservation->get($reservation->id);
+
+            $totalPaidCents = $agg ? $this->aggregateValueToCents($agg->total_paid ?? null) : 0;
+            $totalRefundedCents = $agg ? $this->aggregateValueToCents($agg->total_refunded ?? null) : 0;
+
+            $netPaidCents = $totalPaidCents - $totalRefundedCents;
+            $outstandingCents = max(0, $totalAmountCents - max(0, $netPaidCents));
+
+            $reservation->setAttribute('net_paid', $this->paymentService->fromCents($netPaidCents));
+            $reservation->setAttribute('outstanding_balance', $this->paymentService->fromCents($outstandingCents));
+        }
+    }
+
+    /**
+     * Convert a SQL aggregate monetary value to integer centavos, passing exact
+     * decimal strings directly to PaymentService::toCents() to avoid float drift.
+     */
+    private function aggregateValueToCents(mixed $value): int
+    {
+        if ($value === null) {
+            return 0;
+        }
+
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return 0;
+            }
+            if (preg_match('/^-?\d+(?:\.\d+)?$/', $trimmed) === 1) {
+                return $this->paymentService->toCents($trimmed);
+            }
+        }
+
+        return $this->paymentService->toCents(number_format((float) $value, 2, '.', ''));
     }
 
     private function loadReservationRelations(Reservation $reservation): void

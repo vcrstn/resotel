@@ -1,14 +1,17 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FrontDeskController;
 use App\Http\Controllers\Api\GuestController;
 use App\Http\Controllers\Api\HousekeepingController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomTypeController;
+use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\StaffProfileController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -248,5 +251,36 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('/{maintenanceRequest}/cancel', [MaintenanceController::class, 'cancel'])
             ->middleware('permission:maintenance.cancel')
             ->name('cancel');
+    });
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->middleware('permission:dashboard.view')
+        ->name('api.dashboard.index');
+
+    Route::prefix('reports')->name('api.reports.')->group(function (): void {
+        Route::get('/reservations', [ReportController::class, 'reservations'])
+            ->middleware('permission:reports.view')
+            ->name('reservations');
+        Route::get('/revenue', [ReportController::class, 'revenue'])
+            ->middleware('permission:reports.view')
+            ->name('revenue');
+        Route::get('/occupancy', [ReportController::class, 'occupancy'])
+            ->middleware('permission:reports.view')
+            ->name('occupancy');
+        Route::get('/guests', [ReportController::class, 'guests'])
+            ->middleware('permission:reports.view')
+            ->name('guests');
+        Route::get('/{category}/export', [ReportController::class, 'export'])
+            ->middleware('permission:reports.export')
+            ->name('export');
+    });
+
+    Route::prefix('settings')->name('api.settings.')->group(function (): void {
+        Route::get('/', [SettingController::class, 'index'])
+            ->middleware('permission:settings.view')
+            ->name('index');
+        Route::patch('/{group}', [SettingController::class, 'update'])
+            ->middleware('permission:settings.update')
+            ->name('update');
     });
 });

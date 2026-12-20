@@ -5,15 +5,68 @@
          ==================================================================== -->
     <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between mb-4 ga-2">
       <div>
-        <h1 class="page-title-display">{{ dynamicGreeting }}, Admin</h1>
+        <h1 class="page-title-display">{{ dynamicGreeting }}, {{ greetingName }}</h1>
       </div>
 
-      <div class="text-caption text-medium-emphasis font-weight-medium tabular-nums">
-        {{ formattedDate }}
+      <div class="d-flex align-center ga-2">
+        <div class="text-caption text-medium-emphasis font-weight-medium tabular-nums">
+          {{ formattedDate }}
+        </div>
+        <v-btn
+          v-if="canViewDashboard"
+          icon="mdi-refresh"
+          variant="text"
+          size="small"
+          density="comfortable"
+          color="medium-emphasis"
+          aria-label="Refresh dashboard"
+          :loading="isLoading"
+          @click="refreshDashboard"
+        />
       </div>
     </div>
 
-    <!-- 4 Clickable KPI Summary Cards -->
+    <!-- Permission / Load Error Banners -->
+    <v-alert
+      v-if="!canViewDashboard"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="mb-4 text-body-2"
+    >
+      You do not have permission to view dashboard analytics.
+    </v-alert>
+
+    <v-alert
+      v-else-if="loadError"
+      type="error"
+      variant="tonal"
+      density="compact"
+      class="mb-4"
+    >
+      <div class="d-flex align-center justify-space-between ga-2">
+        <span class="text-body-2">{{ loadError }}</span>
+        <v-btn
+          size="x-small"
+          variant="text"
+          color="error"
+          class="text-none font-weight-semibold"
+          @click="refreshDashboard"
+        >
+          Retry
+        </v-btn>
+      </div>
+    </v-alert>
+
+    <v-progress-linear
+      v-if="isLoading"
+      indeterminate
+      color="secondary"
+      height="2"
+      class="mb-3 rounded"
+    />
+
+    <!-- 4 Authoritative KPI Summary Cards -->
     <v-row dense class="mb-4">
       <v-col
         v-for="kpi in dashboardKpis"
@@ -34,42 +87,58 @@
       <v-col cols="12" lg="8">
         <v-card class="resotel-card pa-4 pa-sm-5 h-100 d-flex flex-column justify-space-between">
           <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-3">
-            <h2 class="text-subtitle-1 font-weight-bold">Reservations Overview</h2>
+            <div>
+              <h2 class="text-subtitle-1 font-weight-bold mb-0">Reservations Overview</h2>
+              <div
+                v-if="reservationOverview?.current_range"
+                class="text-caption text-medium-emphasis tabular-nums"
+              >
+                {{ formatStayDate(reservationOverview.current_range.start) }} –
+                {{ formatStayDate(reservationOverview.current_range.end) }}
+              </div>
+            </div>
 
             <div class="d-flex flex-wrap align-center ga-4">
               <!-- Compact Legend -->
-              <div class="d-flex align-center ga-3 text-caption text-medium-emphasis font-weight-medium">
+              <div
+                v-if="reservationOverview"
+                class="d-flex align-center ga-3 text-caption text-medium-emphasis font-weight-medium"
+              >
                 <span class="d-inline-flex align-center ga-1">
                   <span
                     class="legend-dot"
                     :style="{ background: isDark ? '#7FA9E0' : '#142247' }"
                   />
-                  {{ activeChartSeries.currentLegend }}
+                  {{ reservationOverview.current_legend }}
                 </span>
                 <span class="d-inline-flex align-center ga-1">
                   <span class="legend-dot" style="background: #EFBF04" />
-                  {{ activeChartSeries.previousLegend }}
+                  {{ reservationOverview.previous_legend }}
                 </span>
               </div>
 
               <!-- Compact Period Selector: This Week / This Month / This Year -->
               <div class="period-filter-group d-inline-flex pa-1 rounded-lg">
                 <button
-                  v-for="period in periodOptions"
-                  :key="period.key"
+                  v-for="option in DASHBOARD_PERIOD_OPTIONS"
+                  :key="option.key"
                   type="button"
                   class="period-filter-btn text-caption font-weight-semibold px-2 py-1 rounded"
-                  :class="{ 'period-filter-btn--active': selectedPeriod === period.key }"
-                  @click="selectedPeriod = period.key"
+                  :class="{ 'period-filter-btn--active': period === option.key }"
+                  :disabled="!canViewDashboard"
+                  @click="handlePeriodSelect(option.key)"
                 >
-                  {{ period.label }}
+                  {{ option.label }}
                 </button>
               </div>
             </div>
           </div>
 
           <!-- Responsive SVG Line Chart -->
-          <div class="chart-container my-auto">
+          <div
+            v-if="chartGeometry && chartGeometry.currentPoints.length > 0"
+            class="chart-container my-auto"
+          >
             <svg viewBox="0 0 600 200" class="w-100" style="max-height: 205px">
               <defs>
                 <linearGradient id="navyAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -106,10 +175,10 @@
                 font-weight="500"
                 text-anchor="end"
               >
-                <text x="34" y="24">{{ activeChartSeries.yTicks[0] }}</text>
-                <text x="34" y="72">{{ activeChartSeries.yTicks[1] }}</text>
-                <text x="34" y="120">{{ activeChartSeries.yTicks[2] }}</text>
-                <text x="34" y="168">{{ activeChartSeries.yTicks[3] }}</text>
+                <text x="34" y="24">{{ chartGeometry.yTicks[0] }}</text>
+                <text x="34" y="72">{{ chartGeometry.yTicks[1] }}</text>
+                <text x="34" y="120">{{ chartGeometry.yTicks[2] }}</text>
+                <text x="34" y="168">{{ chartGeometry.yTicks[3] }}</text>
               </g>
 
               <!-- Previous Period Gold Area & Line -->
@@ -130,7 +199,7 @@
                   :cy="pt.y"
                   r="3.8"
                 >
-                  <title>{{ activeChartSeries.previousLegend }} ({{ pt.label }}): {{ pt.value }} reservations</title>
+                  <title>{{ reservationOverview.previous_legend }} ({{ pt.label }}): {{ pt.value }} reservations</title>
                 </circle>
               </g>
 
@@ -152,7 +221,7 @@
                   :cy="pt.y"
                   r="4"
                 >
-                  <title>{{ activeChartSeries.currentLegend }} ({{ pt.label }}): {{ pt.value }} reservations</title>
+                  <title>{{ reservationOverview.current_legend }} ({{ pt.label }}): {{ pt.value }} reservations</title>
                 </circle>
               </g>
 
@@ -175,20 +244,41 @@
               </g>
             </svg>
           </div>
+
+          <div
+            v-else-if="isLoading"
+            class="d-flex flex-column align-center justify-center py-8 text-medium-emphasis text-body-2"
+          >
+            Loading reservation trends...
+          </div>
+
+          <div
+            v-else
+            class="d-flex flex-column align-center justify-center py-8 text-medium-emphasis text-body-2"
+          >
+            <v-icon icon="mdi-chart-line" size="28" class="mb-2" />
+            <span>No reservation trend data available yet.</span>
+          </div>
         </v-card>
       </v-col>
 
-      <!-- 2. Room Availability Donut Card -->
+      <!-- 2. Room Availability Donut Card (Operational Rooms incl. Cleaning) -->
       <v-col cols="12" lg="4">
         <v-card class="resotel-card pa-4 pa-sm-5 h-100 d-flex flex-column justify-space-between">
-          <div class="d-flex align-center justify-space-between">
-            <h2 class="text-subtitle-1 font-weight-bold">Room Availability</h2>
-            <span class="text-caption text-medium-emphasis">
-              {{ roomAvailabilityStats.totalRooms }} rooms
+          <div class="d-flex align-center justify-space-between ga-2">
+            <h2 class="text-subtitle-1 font-weight-bold mb-0">Room Availability</h2>
+            <span class="text-caption text-medium-emphasis tabular-nums">
+              <template v-if="roomAvailability">
+                {{ roomAvailability.operational_total ?? 0 }} operational
+                <template v-if="(roomAvailability.inactive ?? 0) > 0">
+                  · {{ roomAvailability.inactive }} inactive
+                </template>
+              </template>
+              <template v-else>—</template>
             </span>
           </div>
 
-          <!-- Proportional 3-Segment Donut Chart (78% Available, 20% Occupied, 2% Maintenance) -->
+          <!-- Dynamic Proportional 4-Segment Donut Chart (Available, Occupied, Cleaning, Maintenance) -->
           <div class="d-flex justify-center my-3">
             <div class="position-relative d-inline-flex align-center justify-center">
               <svg width="140" height="140" viewBox="0 0 144 144">
@@ -200,50 +290,25 @@
                   stroke="rgba(148, 163, 184, 0.14)"
                   stroke-width="15"
                 />
-                <!-- Available: 78% of 339.29 = 264.65 -->
                 <circle
+                  v-for="seg in donutSegments"
+                  :key="seg.key"
                   cx="72"
                   cy="72"
                   r="54"
                   fill="none"
-                  :stroke="isDark ? '#5B8FD6' : '#142247'"
+                  :stroke="isDark ? seg.darkColor : seg.color"
                   stroke-width="15"
-                  stroke-dasharray="264.65 339.29"
-                  stroke-dashoffset="84.82"
+                  :stroke-dasharray="seg.dashArray"
+                  :stroke-dashoffset="seg.dashOffset"
                 >
-                  <title>Available: 94 rooms (78%)</title>
-                </circle>
-                <!-- Occupied: 20% of 339.29 = 67.86 -->
-                <circle
-                  cx="72"
-                  cy="72"
-                  r="54"
-                  fill="none"
-                  stroke="#EFBF04"
-                  stroke-width="15"
-                  stroke-dasharray="67.86 339.29"
-                  stroke-dashoffset="-179.83"
-                >
-                  <title>Occupied: 24 rooms (20%)</title>
-                </circle>
-                <!-- Maintenance: 2% of 339.29 = 6.78 -->
-                <circle
-                  cx="72"
-                  cy="72"
-                  r="54"
-                  fill="none"
-                  stroke="#94A3B8"
-                  stroke-width="15"
-                  stroke-dasharray="6.78 339.29"
-                  stroke-dashoffset="-247.69"
-                >
-                  <title>Maintenance: 2 rooms (2%)</title>
+                  <title>{{ seg.label }}: {{ seg.count }} rooms ({{ seg.percentage }}%)</title>
                 </circle>
               </svg>
 
               <div class="position-absolute text-center">
                 <div class="text-h5 font-weight-bold tabular-nums" style="line-height: 1.1">
-                  {{ roomAvailabilityStats.availablePercentage }}%
+                  {{ availablePercentageLabel }}
                 </div>
                 <div class="text-caption text-medium-emphasis" style="font-size: 0.7rem">
                   Available
@@ -252,10 +317,10 @@
             </div>
           </div>
 
-          <!-- Compact Breakdown Legend with Counts & Percentages -->
+          <!-- Compact Breakdown Legend with Counts & Operational Percentages -->
           <div class="d-flex flex-column ga-2 tabular-nums">
             <div
-              v-for="row in roomAvailabilityStats.breakdown"
+              v-for="row in roomBreakdownRows"
               :key="row.key"
               class="d-flex align-center justify-space-between text-body-2"
             >
@@ -267,8 +332,10 @@
                 <span class="text-medium-emphasis">{{ row.label }}</span>
               </div>
               <div>
-                <span class="font-weight-semibold">{{ row.count }}</span>
-                <span class="text-caption text-medium-emphasis ml-1">({{ row.percentage }}%)</span>
+                <span class="font-weight-semibold">{{ row.countLabel }}</span>
+                <span v-if="row.percentageLabel !== null" class="text-caption text-medium-emphasis ml-1">
+                  ({{ row.percentageLabel }})
+                </span>
               </div>
             </div>
           </div>
@@ -277,13 +344,14 @@
     </v-row>
 
     <!-- ====================================================================
-         SECTION C – RECENT ACTIVITY (5 Most Recent Reservations)
+         SECTION C – RECENT ACTIVITY (5 Most Recent Reservations from API)
          ==================================================================== -->
     <v-card class="resotel-card pa-4 pa-sm-5">
       <div class="d-flex align-center justify-space-between mb-3 ga-2">
-        <h2 class="text-subtitle-1 font-weight-bold">Recent Reservations</h2>
+        <h2 class="text-subtitle-1 font-weight-bold mb-0">Recent Reservations</h2>
 
         <v-btn
+          v-if="canViewReservations"
           to="/reservations"
           variant="text"
           color="secondary"
@@ -299,7 +367,7 @@
       <v-table class="resotel-table">
         <thead>
           <tr>
-            <th>Reservation Number</th>
+            <th>Reservation Code</th>
             <th>Guest Name</th>
             <th>Room</th>
             <th>Check-in</th>
@@ -309,134 +377,165 @@
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="res in fiveRecentReservations"
-            :key="res.id"
-            class="clickable-row"
-            tabindex="0"
-            role="button"
-            :aria-label="`View details for reservation ${res.id}`"
-            @click="openReservationDetail(res)"
-            @keydown="onClickableRowKeydown($event, () => openReservationDetail(res))"
-          >
-            <td class="font-weight-semibold text-no-wrap">
-              <span class="clickable-row__title">
-                {{ res.id }}
-              </span>
+          <tr v-if="isLoading && recentReservations.length === 0">
+            <td colspan="7" class="text-center py-8 text-medium-emphasis">
+              Loading recent reservations...
             </td>
-            <td class="font-weight-medium">{{ res.guestName }}</td>
-            <td>
-              <span>{{ res.roomType }}</span>
-              <span class="text-caption text-medium-emphasis ml-1">({{ res.roomNumber }})</span>
+          </tr>
+
+          <template v-else-if="recentReservations.length > 0">
+            <tr
+              v-for="res in recentReservations"
+              :key="res.id"
+              :class="{ 'clickable-row': canViewReservations }"
+              :tabindex="canViewReservations ? 0 : undefined"
+              :role="canViewReservations ? 'button' : undefined"
+              :aria-label="canViewReservations ? `View details for reservation ${res.reservation_code}` : undefined"
+              @click="canViewReservations && openReservationDetail(res)"
+              @keydown="canViewReservations && onClickableRowKeydown($event, () => openReservationDetail(res))"
+            >
+              <td class="font-weight-semibold text-no-wrap tabular-nums">
+                <span :class="{ 'clickable-row__title': canViewReservations }">
+                  {{ res.reservation_code }}
+                </span>
+              </td>
+              <td class="font-weight-medium">
+                {{ res.primary_guest?.full_name || `Guest #${res.primary_guest_id ?? '—'}` }}
+              </td>
+              <td>
+                <span>{{ formatRoomSummary(res).typeText }}</span>
+                <span class="text-caption text-medium-emphasis ml-1">
+                  ({{ formatRoomSummary(res).roomText }})
+                </span>
+              </td>
+              <td class="text-no-wrap text-medium-emphasis tabular-nums">
+                {{ formatStayDate(res.check_in_date) }}
+              </td>
+              <td class="text-no-wrap text-medium-emphasis tabular-nums">
+                {{ formatStayDate(res.check_out_date) }}
+              </td>
+              <td class="font-weight-semibold text-no-wrap tabular-nums">
+                {{ formatPaymentCurrency(res.total_amount) }}
+              </td>
+              <td>
+                <StatusChip :status="res.status || 'pending'" :label="res.status_label" />
+              </td>
+            </tr>
+          </template>
+
+          <tr v-else-if="loadError">
+            <td colspan="7" class="text-center py-8 text-medium-emphasis">
+              <v-icon
+                icon="mdi-alert-circle-outline"
+                color="error"
+                size="28"
+                class="mb-2 d-block mx-auto"
+              />
+              <div class="font-weight-semibold text-high-emphasis mb-1">
+                Unable to load recent reservations
+              </div>
+              <div class="text-caption mb-3">{{ loadError }}</div>
+              <v-btn
+                size="small"
+                variant="tonal"
+                color="error"
+                class="text-none font-weight-semibold px-4"
+                @click="refreshDashboard"
+              >
+                Retry
+              </v-btn>
             </td>
-            <td class="text-no-wrap text-medium-emphasis">{{ res.checkIn }}</td>
-            <td class="text-no-wrap text-medium-emphasis">{{ res.checkOut }}</td>
-            <td class="font-weight-semibold text-no-wrap">{{ res.amount }}</td>
-            <td>
-              <StatusChip :status="res.status" />
+          </tr>
+
+          <tr v-else>
+            <td colspan="7" class="text-center py-8 text-medium-emphasis">
+              <v-icon icon="mdi-calendar-blank-outline" size="28" class="mb-2 d-block mx-auto" />
+              <div class="font-weight-semibold text-high-emphasis">
+                No reservations recorded yet.
+              </div>
             </td>
           </tr>
         </tbody>
       </v-table>
     </v-card>
 
-    <!-- Reservation Details Preview Dialog -->
-    <v-dialog v-model="detailDialog" max-width="460">
-      <v-card v-if="selectedReservation" class="resotel-card pa-5">
-        <div class="d-flex align-center justify-space-between mb-3">
-          <div>
-            <div class="text-caption text-medium-emphasis">Reservation Details</div>
-            <h3 class="text-h6 font-weight-bold">{{ selectedReservation.id }}</h3>
-          </div>
-          <v-btn
-            icon="mdi-close"
-            variant="text"
-            size="small"
-            @click="detailDialog = false"
-          />
-        </div>
-
-        <v-divider class="mb-4" />
-
-        <div class="d-flex flex-column ga-3 text-body-2">
-          <div class="d-flex justify-space-between align-center">
-            <span class="text-medium-emphasis">Status</span>
-            <StatusChip :status="selectedReservation.status" />
-          </div>
-          <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Guest Name</span>
-            <span class="font-weight-semibold">{{ selectedReservation.guestName }}</span>
-          </div>
-          <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Guest Email</span>
-            <span>{{ selectedReservation.guestEmail }}</span>
-          </div>
-          <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Room</span>
-            <span class="font-weight-semibold">
-              {{ selectedReservation.roomType }} (Room {{ selectedReservation.roomNumber }})
-            </span>
-          </div>
-          <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Check-in</span>
-            <span>{{ selectedReservation.checkIn }}</span>
-          </div>
-          <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Check-out</span>
-            <span>{{ selectedReservation.checkOut }}</span>
-          </div>
-          <div class="d-flex justify-space-between">
-            <span class="text-medium-emphasis">Total</span>
-            <span class="text-subtitle-2 font-weight-bold">{{ selectedReservation.amount }}</span>
-          </div>
-        </div>
-
-        <v-divider class="my-4" />
-
-        <div class="d-flex justify-end ga-2">
-          <v-btn
-            variant="text"
-            class="text-none"
-            @click="detailDialog = false"
-          >
-            Close
-          </v-btn>
-          <v-btn
-            to="/reservations"
-            class="btn-gold"
-            append-icon="mdi-arrow-right"
-            @click="detailDialog = false"
-          >
-            Open in Reservations
-          </v-btn>
-        </div>
-      </v-card>
-    </v-dialog>
+    <!-- Shared API-Backed Reservation Details Dialog -->
+    <ReservationApiDetailsDialog
+      v-if="canViewReservations"
+      v-model="detailDialog"
+      :reservation="selectedReservation"
+      @edit="redirectToReservationInModule"
+      @cancel="redirectToReservationInModule"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 import StatCard from '@/components/common/StatCard.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
+import ReservationApiDetailsDialog from '@/components/reservations/ReservationApiDetailsDialog.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
+import { useAuth } from '@/composables/useAuth'
 import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import {
-  dashboardKpis,
-  reservationOverviewPeriods,
-  roomAvailabilityStats,
-  recentReservations,
-} from '@/services/dummyData'
+  useDashboardApi,
+  DASHBOARD_PERIOD_OPTIONS,
+} from '@/composables/useDashboardApi'
+import {
+  formatPaymentCurrency,
+  formatPaymentCurrencyCompact,
+} from '@/composables/usePaymentsApi'
+import { formatStayDate } from '@/composables/useReservationsApi'
 
+const MANILA_TIMEZONE = 'Asia/Manila'
+const DONUT_RADIUS = 54
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS // ~339.292
+
+const router = useRouter()
 const { isDark } = useAppTheme()
+const { user, can } = useAuth()
 
-// Dynamic Greeting & Subtle Current Date
-const dynamicGreeting = ref('Good afternoon!')
+const {
+  period,
+  kpis,
+  reservationOverview,
+  roomAvailability,
+  recentReservations,
+  isLoading,
+  loadError,
+  fetchDashboard,
+  setPeriod,
+  refreshDashboard,
+  cancelPendingRequest,
+} = useDashboardApi()
+
+// Database-driven permissions
+const canViewDashboard = computed(() => can('dashboard.view'))
+const canViewRooms = computed(() => can('rooms.view'))
+const canViewReservations = computed(() => can('reservations.view'))
+const canViewGuests = computed(() => can('guests.view'))
+const canViewPayments = computed(() => can('payments.view'))
+
+// Greeting using authenticated user's actual name (Asia/Manila time)
+const dynamicGreeting = ref('Good afternoon')
 const formattedDate = ref('')
+
+const greetingName = computed(() => {
+  const fullName = String(user.value?.name || '').trim()
+  if (!fullName) return 'there'
+  return fullName
+})
 
 function updateHeaderDateAndGreeting() {
   const now = new Date()
-  const hour = now.getHours()
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: MANILA_TIMEZONE,
+    hour: 'numeric',
+    hour12: false,
+  }).format(now)
+  const hour = Number(hourStr)
 
   if (hour < 12) {
     dynamicGreeting.value = 'Good morning'
@@ -447,6 +546,7 @@ function updateHeaderDateAndGreeting() {
   }
 
   formattedDate.value = now.toLocaleDateString('en-US', {
+    timeZone: MANILA_TIMEZONE,
     weekday: 'long',
     month: 'short',
     day: 'numeric',
@@ -454,25 +554,107 @@ function updateHeaderDateAndGreeting() {
   })
 }
 
-onMounted(() => {
-  updateHeaderDateAndGreeting()
+function formatNullableDelta(deltaValue) {
+  if (deltaValue === null || deltaValue === undefined || !Number.isFinite(Number(deltaValue))) {
+    return { trend: null, trendUp: null }
+  }
+  const num = Number(deltaValue)
+  if (num > 0) {
+    return { trend: `+${num}%`, trendUp: true }
+  }
+  if (num < 0) {
+    return { trend: `${num}%`, trendUp: false }
+  }
+  return { trend: '0%', trendUp: null }
+}
+
+const dashboardKpis = computed(() => {
+  const k = kpis.value
+  const roomsDelta = formatNullableDelta(k?.deltas?.rooms)
+  const resDelta = formatNullableDelta(k?.deltas?.reservations)
+  const guestsDelta = formatNullableDelta(k?.deltas?.guests)
+  const revenueDelta = formatNullableDelta(k?.deltas?.revenue)
+
+  return [
+    {
+      id: 'total-rooms',
+      title: 'Total Rooms',
+      value: k && k.total_rooms !== null ? String(k.total_rooms) : '—',
+      subtitle:
+        k && k.operational_rooms !== null ? `${k.operational_rooms} operational` : null,
+      trend: roomsDelta.trend,
+      trendUp: roomsDelta.trendUp,
+      icon: 'mdi-bed-outline',
+      iconBg: 'rgba(20, 34, 71, 0.12)',
+      iconColor: '#142247',
+      darkIconBg: 'rgba(239, 191, 4, 0.14)',
+      darkIconColor: '#EFBF04',
+      to: canViewRooms.value ? '/rooms' : null,
+    },
+    {
+      id: 'total-reservations',
+      title: 'Total Reservations',
+      value: k && k.total_reservations !== null ? String(k.total_reservations) : '—',
+      trend: resDelta.trend,
+      trendUp: resDelta.trendUp,
+      icon: 'mdi-calendar-check-outline',
+      iconBg: 'rgba(239, 191, 4, 0.18)',
+      iconColor: '#D9AD04',
+      darkIconBg: 'rgba(239, 191, 4, 0.18)',
+      darkIconColor: '#EFBF04',
+      to: canViewReservations.value ? '/reservations' : null,
+    },
+    {
+      id: 'total-guests',
+      title: 'Total Guests',
+      value: k && k.total_guests !== null ? String(k.total_guests) : '—',
+      trend: guestsDelta.trend,
+      trendUp: guestsDelta.trendUp,
+      icon: 'mdi-account-group-outline',
+      iconBg: 'rgba(43, 108, 176, 0.14)',
+      iconColor: '#2B6CB0',
+      darkIconBg: 'rgba(99, 179, 237, 0.16)',
+      darkIconColor: '#63B3ED',
+      to: canViewGuests.value ? '/guests' : null,
+    },
+    {
+      id: 'total-revenue',
+      title: 'Net Revenue',
+      value: k && k.total_revenue !== null ? formatPaymentCurrencyCompact(k.total_revenue) : '—',
+      trend: revenueDelta.trend,
+      trendUp: revenueDelta.trendUp,
+      icon: 'mdi-cash-multiple',
+      iconBg: 'rgba(239, 191, 4, 0.18)',
+      iconColor: '#D9AD04',
+      darkIconBg: 'rgba(239, 191, 4, 0.18)',
+      darkIconColor: '#EFBF04',
+      to: canViewPayments.value ? '/payments' : null,
+    },
+  ]
 })
 
-// Reservations Overview Chart Period Filtering
-const periodOptions = [
-  { key: 'week', label: 'This Week' },
-  { key: 'month', label: 'This Month' },
-  { key: 'year', label: 'This Year' },
-]
-const selectedPeriod = ref('week')
-
-const activeChartSeries = computed(
-  () => reservationOverviewPeriods[selectedPeriod.value] || reservationOverviewPeriods.week
-)
+function computeNiceYAxis(maxValue) {
+  const safeMax = Math.max(3, Number(maxValue) || 0)
+  const step = Math.ceil(safeMax / 3)
+  const yMax = step * 3
+  return {
+    yMax,
+    yTicks: [yMax, step * 2, step, 0],
+  }
+}
 
 const chartGeometry = computed(() => {
-  const series = activeChartSeries.value
+  const series = reservationOverview.value
+  if (!series || !Array.isArray(series.labels) || series.labels.length === 0) {
+    return null
+  }
+
   const labels = series.labels
+  const currentVals = Array.isArray(series.current) ? series.current : []
+  const previousVals = Array.isArray(series.previous) ? series.previous : []
+  const maxVal = Math.max(0, ...currentVals, ...previousVals)
+  const { yMax, yTicks } = computeNiceYAxis(maxVal)
+
   const count = labels.length
   const xStart = 64
   const xEnd = 556
@@ -482,20 +664,16 @@ const chartGeometry = computed(() => {
   const stepX = count > 1 ? (xEnd - xStart) / (count - 1) : 0
 
   const mapPoints = (values) =>
-    values.map((val, idx) => {
-      const x = Math.round((xStart + idx * stepX) * 10) / 10
-      const ratio = Math.min(Math.max(val / series.yMax, 0), 1)
+    labels.map((label, idx) => {
+      const val = Number(values[idx]) || 0
+      const x = count === 1 ? (xStart + xEnd) / 2 : Math.round((xStart + idx * stepX) * 10) / 10
+      const ratio = yMax > 0 ? Math.min(Math.max(val / yMax, 0), 1) : 0
       const y = Math.round((yBottom - ratio * plotHeight) * 10) / 10
-      return {
-        x,
-        y,
-        value: val,
-        label: labels[idx],
-      }
+      return { x, y, value: val, label }
     })
 
-  const currentPoints = mapPoints(series.current)
-  const previousPoints = mapPoints(series.previous)
+  const currentPoints = mapPoints(currentVals)
+  const previousPoints = mapPoints(previousVals)
 
   const toPolyline = (pts) => pts.map((p) => `${p.x},${p.y}`).join(' ')
   const toAreaPath = (pts) => {
@@ -507,6 +685,7 @@ const chartGeometry = computed(() => {
   }
 
   return {
+    yTicks,
     currentPoints,
     previousPoints,
     currentPolyline: toPolyline(currentPoints),
@@ -516,17 +695,138 @@ const chartGeometry = computed(() => {
   }
 })
 
-// 5 Most Recent Reservations
-const fiveRecentReservations = computed(() => recentReservations.slice(0, 5))
+// Dynamic Room Availability Donut (Available, Occupied, Cleaning, Maintenance)
+const ROOM_STATUS_DEFS = [
+  { key: 'available', label: 'Available', color: '#142247', darkColor: '#5B8FD6' },
+  { key: 'occupied', label: 'Occupied', color: '#EFBF04', darkColor: '#EFBF04' },
+  { key: 'cleaning', label: 'Cleaning', color: '#2B6CB0', darkColor: '#63B3ED' },
+  { key: 'maintenance', label: 'Maintenance', color: '#D97706', darkColor: '#F6AD55' },
+]
 
-// Reservation Preview Modal
+const availablePercentageLabel = computed(() => {
+  const pct = roomAvailability.value?.available_percentage
+  if (pct === null || pct === undefined) return '—'
+  return `${Math.round(Number(pct))}%`
+})
+
+const roomBreakdownRows = computed(() => {
+  const ra = roomAvailability.value
+  const denom = Number(ra?.operational_total) || 0
+
+  return ROOM_STATUS_DEFS.map((def) => {
+    const rawCount = ra?.[def.key]
+    if (rawCount === null || rawCount === undefined) {
+      return {
+        ...def,
+        count: 0,
+        countLabel: '—',
+        percentage: 0,
+        percentageLabel: null,
+      }
+    }
+    const count = Number(rawCount) || 0
+    const percentage = denom > 0 ? Math.round((count / denom) * 100) : 0
+    return {
+      ...def,
+      count,
+      countLabel: String(count),
+      percentage,
+      percentageLabel: `${percentage}%`,
+    }
+  })
+})
+
+const donutSegments = computed(() => {
+  const ra = roomAvailability.value
+  const denom = Number(ra?.operational_total) || 0
+  if (denom <= 0) return []
+
+  // Start at 12 o'clock (offset = +C/4) and step clockwise
+  let cumulativeArc = 0
+  const segments = []
+
+  for (const row of roomBreakdownRows.value) {
+    if (row.count <= 0) continue
+    const arcLength = (row.count / denom) * DONUT_CIRCUMFERENCE
+    const dashOffset = DONUT_CIRCUMFERENCE / 4 - cumulativeArc
+    cumulativeArc += arcLength
+
+    segments.push({
+      key: row.key,
+      label: row.label,
+      color: row.color,
+      darkColor: row.darkColor,
+      count: row.count,
+      percentage: row.percentage,
+      dashArray: `${arcLength.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`,
+      dashOffset: dashOffset.toFixed(2),
+    })
+  }
+
+  return segments
+})
+
+function formatRoomSummary(reservation) {
+  const lines = Array.isArray(reservation?.reservation_rooms)
+    ? reservation.reservation_rooms.filter((rr) => rr && rr.status !== 'cancelled')
+    : []
+
+  if (lines.length === 0) {
+    return { typeText: '—', roomText: 'Unassigned' }
+  }
+
+  const uniqueTypes = [...new Set(lines.map((l) => l.room_type?.name).filter(Boolean))]
+  const typeText =
+    uniqueTypes.length === 0
+      ? `${lines.length} ${lines.length === 1 ? 'Room' : 'Rooms'}`
+      : uniqueTypes.length === 1
+        ? lines.length > 1
+          ? `${uniqueTypes[0]} ×${lines.length}`
+          : uniqueTypes[0]
+        : `${uniqueTypes[0]} +${uniqueTypes.length - 1}`
+
+  const assignedNumbers = lines.map((l) => l.room?.room_number).filter(Boolean)
+  const roomText =
+    assignedNumbers.length > 0 ? `Room ${assignedNumbers.join(', ')}` : 'Unassigned'
+
+  return { typeText, roomText }
+}
+
+async function handlePeriodSelect(nextPeriod) {
+  if (!canViewDashboard.value || period.value === nextPeriod) return
+  await setPeriod(nextPeriod)
+}
+
+// Shared Reservation Details Modal
 const detailDialog = ref(false)
 const selectedReservation = ref(null)
 
 function openReservationDetail(reservation) {
+  if (!canViewReservations.value || !reservation) return
   selectedReservation.value = reservation
   detailDialog.value = true
 }
+
+function redirectToReservationInModule(reservation) {
+  detailDialog.value = false
+  if (!canViewReservations.value) return
+  const code = reservation?.reservation_code
+  router.push({
+    path: '/reservations',
+    query: code ? { search: code } : undefined,
+  })
+}
+
+onMounted(async () => {
+  updateHeaderDateAndGreeting()
+  if (canViewDashboard.value) {
+    await fetchDashboard(period.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  cancelPendingRequest()
+})
 </script>
 
 <style scoped>
@@ -558,8 +858,13 @@ function openReservationDetail(reservation) {
   transition: all 0.15s ease;
 }
 
-.period-filter-btn:hover {
+.period-filter-btn:hover:not(:disabled) {
   opacity: 1;
+}
+
+.period-filter-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .period-filter-btn--active {

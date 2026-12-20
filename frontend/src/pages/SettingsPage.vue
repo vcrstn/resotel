@@ -1,8 +1,33 @@
 <template>
   <div>
-    <PageHeader title="Settings" />
+    <PageHeader title="Settings">
+      <template #actions>
+        <v-btn
+          v-if="canViewSettings"
+          variant="text"
+          size="small"
+          prepend-icon="mdi-refresh"
+          color="medium-emphasis"
+          class="text-none font-weight-semibold"
+          :loading="isLoading"
+          @click="handleRefreshSettings"
+        >
+          Refresh
+        </v-btn>
+      </template>
+    </PageHeader>
 
-    <v-row>
+    <v-alert
+      v-if="!canViewSettings"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="mb-4 text-body-2"
+    >
+      You do not have permission to view hotel settings.
+    </v-alert>
+
+    <v-row v-else>
       <!-- Mobile / Small Viewport Horizontal Navigation -->
       <v-col cols="12" class="d-md-none pb-0">
         <div class="d-flex flex-wrap ga-2">
@@ -51,8 +76,51 @@
       <!-- Active Settings Content Area -->
       <v-col cols="12" md="9">
         <v-card class="resotel-card pa-5 pa-sm-6">
+          <!-- Loading / Load Error Banners for DB-Backed Groups -->
+          <template v-if="isDatabaseGroup(activeSection)">
+            <v-progress-linear
+              v-if="isLoading"
+              indeterminate
+              color="secondary"
+              height="2"
+              class="mb-4 rounded"
+            />
+
+            <v-alert
+              v-if="loadError"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="mb-4"
+            >
+              <div class="d-flex align-center justify-space-between ga-2">
+                <span class="text-body-2">{{ loadError }}</span>
+                <v-btn
+                  size="x-small"
+                  variant="text"
+                  color="error"
+                  class="text-none font-weight-semibold"
+                  @click="handleInitialLoad"
+                >
+                  Retry
+                </v-btn>
+              </div>
+            </v-alert>
+
+            <v-alert
+              v-if="!canUpdateSettings"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-4 text-caption"
+            >
+              Read-only access — you can review hotel configuration settings, but modifying them
+              requires the <strong>Update Settings</strong> permission.
+            </v-alert>
+          </template>
+
           <!-- A. HOTEL PROFILE -->
-          <template v-if="activeSection === 'hotelProfile'">
+          <template v-if="activeSection === 'hotel_profile'">
             <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
               <div>
                 <h2 class="text-subtitle-1 font-weight-bold mb-0">Hotel Profile</h2>
@@ -63,7 +131,7 @@
 
               <div class="d-flex align-center ga-2">
                 <v-chip
-                  v-if="isSectionDirty('hotelProfile')"
+                  v-if="canUpdateSettings && isSectionDirty('hotel_profile')"
                   color="warning"
                   variant="tonal"
                   size="x-small"
@@ -72,12 +140,13 @@
                   Unsaved changes
                 </v-chip>
                 <v-btn
-                  v-if="!isEditingProfile"
+                  v-if="canUpdateSettings && !isEditingProfile"
                   size="small"
                   variant="tonal"
                   color="secondary"
                   prepend-icon="mdi-pencil-outline"
                   class="text-none font-weight-semibold"
+                  :disabled="!hasLoaded"
                   @click="isEditingProfile = true"
                 >
                   Edit
@@ -87,13 +156,13 @@
 
             <v-divider class="mb-5" />
 
-            <!-- Hotel Logo Row -->
+            <!-- Hotel Logo Preview (Default Resotel Crest or Validated HTTPS URL) -->
             <div class="logo-preview-box d-flex flex-wrap align-center justify-space-between ga-4 pa-4 rounded-lg mb-5">
               <div class="d-flex align-center ga-4">
                 <div class="logo-preview-frame d-flex align-center justify-center rounded-lg pa-2">
                   <img
-                    v-if="drafts.hotelProfile.logoDataUrl"
-                    :src="drafts.hotelProfile.logoDataUrl"
+                    v-if="isHttpsUrl(drafts.hotel_profile.logo_url)"
+                    :src="drafts.hotel_profile.logo_url"
                     alt="Hotel Logo"
                     class="uploaded-logo-img"
                   />
@@ -108,134 +177,161 @@
                 <div>
                   <div class="text-body-2 font-weight-semibold">Hotel Logo</div>
                   <div class="text-caption text-medium-emphasis">
-                    {{ drafts.hotelProfile.logoDataUrl ? 'Custom logo selected' : 'Default Resotel crest' }}
+                    {{
+                      isHttpsUrl(drafts.hotel_profile.logo_url)
+                        ? 'Custom HTTPS logo URL'
+                        : 'Default Resotel crest'
+                    }}
                   </div>
                 </div>
               </div>
 
-              <div v-if="isEditingProfile" class="d-flex align-center ga-2">
-                <input
-                  ref="logoInputRef"
-                  type="file"
-                  accept="image/*"
-                  class="d-none"
-                  @change="handleLogoSelected"
-                />
-                <v-btn
-                  size="small"
-                  variant="outlined"
-                  prepend-icon="mdi-upload-outline"
-                  class="text-none font-weight-semibold"
-                  @click="logoInputRef?.click()"
-                >
-                  Upload Logo
-                </v-btn>
-                <v-btn
-                  v-if="drafts.hotelProfile.logoDataUrl"
-                  size="small"
-                  variant="text"
-                  color="error"
-                  class="text-none"
-                  @click="drafts.hotelProfile.logoDataUrl = ''"
-                >
-                  Reset
-                </v-btn>
-              </div>
+              <v-btn
+                v-if="canUpdateSettings && isEditingProfile && drafts.hotel_profile.logo_url"
+                size="small"
+                variant="text"
+                color="error"
+                class="text-none"
+                :disabled="isGroupSaving('hotel_profile')"
+                @click="drafts.hotel_profile.logo_url = ''"
+              >
+                Use Default Crest
+              </v-btn>
             </div>
 
-            <v-form ref="hotelProfileFormRef" @submit.prevent="handleSaveSection('hotelProfile')">
+            <v-form ref="hotelProfileFormRef" @submit.prevent="handleSaveSection('hotel_profile')">
               <v-alert
-                v-if="sectionError"
+                v-if="saveErrors.hotel_profile"
                 type="error"
                 variant="tonal"
                 density="compact"
                 class="mb-4 text-body-2"
                 closable
-                @click:close="sectionError = ''"
+                @click:close="clearGroupErrors('hotel_profile')"
               >
-                {{ sectionError }}
+                {{ saveErrors.hotel_profile }}
               </v-alert>
 
               <v-row dense>
                 <v-col cols="12" sm="6">
                   <label class="field-label">Hotel Name</label>
                   <v-text-field
-                    v-model="drafts.hotelProfile.hotelName"
-                    :readonly="!isEditingProfile"
-                    :variant="isEditingProfile ? 'outlined' : 'solo-filled'"
-                    :flat="!isEditingProfile"
+                    v-model="drafts.hotel_profile.hotel_name"
+                    :readonly="!canEditProfileFields"
+                    :variant="canEditProfileFields ? 'outlined' : 'solo-filled'"
+                    :flat="!canEditProfileFields"
                     density="compact"
                     hide-details="auto"
-                    :rules="[(v) => !!(v && v.trim()) || 'Hotel name is required']"
+                    :disabled="isGroupSaving('hotel_profile')"
+                    :rules="[(v) => !!(v && String(v).trim()) || 'Hotel name is required']"
+                    :error-messages="fieldErrorsByGroup.hotel_profile.hotel_name"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6">
                   <label class="field-label">Contact Number</label>
                   <v-text-field
-                    v-model="drafts.hotelProfile.contactNumber"
-                    :readonly="!isEditingProfile"
-                    :variant="isEditingProfile ? 'outlined' : 'solo-filled'"
-                    :flat="!isEditingProfile"
+                    v-model="drafts.hotel_profile.contact_number"
+                    :readonly="!canEditProfileFields"
+                    :variant="canEditProfileFields ? 'outlined' : 'solo-filled'"
+                    :flat="!canEditProfileFields"
                     density="compact"
                     hide-details="auto"
                     class="tabular-nums"
-                    :rules="[(v) => !!(v && v.trim()) || 'Contact number is required']"
+                    :disabled="isGroupSaving('hotel_profile')"
+                    :rules="[(v) => !!(v && String(v).trim()) || 'Contact number is required']"
+                    :error-messages="fieldErrorsByGroup.hotel_profile.contact_number"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6" class="mt-2">
                   <label class="field-label">Email Address</label>
                   <v-text-field
-                    v-model="drafts.hotelProfile.email"
+                    v-model="drafts.hotel_profile.email"
                     type="email"
-                    :readonly="!isEditingProfile"
-                    :variant="isEditingProfile ? 'outlined' : 'solo-filled'"
-                    :flat="!isEditingProfile"
+                    :readonly="!canEditProfileFields"
+                    :variant="canEditProfileFields ? 'outlined' : 'solo-filled'"
+                    :flat="!canEditProfileFields"
                     density="compact"
                     hide-details="auto"
+                    :disabled="isGroupSaving('hotel_profile')"
                     :rules="emailRules"
+                    :error-messages="fieldErrorsByGroup.hotel_profile.email"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6" class="mt-2">
                   <label class="field-label">Website (Optional)</label>
                   <v-text-field
-                    v-model="drafts.hotelProfile.website"
+                    v-model="drafts.hotel_profile.website"
                     placeholder="https://..."
-                    :readonly="!isEditingProfile"
-                    :variant="isEditingProfile ? 'outlined' : 'solo-filled'"
-                    :flat="!isEditingProfile"
+                    :readonly="!canEditProfileFields"
+                    :variant="canEditProfileFields ? 'outlined' : 'solo-filled'"
+                    :flat="!canEditProfileFields"
                     density="compact"
                     hide-details="auto"
+                    :disabled="isGroupSaving('hotel_profile')"
+                    :error-messages="fieldErrorsByGroup.hotel_profile.website"
+                  />
+                </v-col>
+
+                <v-col cols="12" class="mt-2">
+                  <label class="field-label">Logo URL (Optional HTTPS)</label>
+                  <v-text-field
+                    v-model="drafts.hotel_profile.logo_url"
+                    placeholder="https://example.com/logo.png (leave blank for default Resotel crest)"
+                    :readonly="!canEditProfileFields"
+                    :variant="canEditProfileFields ? 'outlined' : 'solo-filled'"
+                    :flat="!canEditProfileFields"
+                    density="compact"
+                    hide-details="auto"
+                    :disabled="isGroupSaving('hotel_profile')"
+                    :rules="httpsLogoRules"
+                    :error-messages="fieldErrorsByGroup.hotel_profile.logo_url"
                   />
                 </v-col>
 
                 <v-col cols="12" class="mt-2">
                   <label class="field-label">Address</label>
                   <v-text-field
-                    v-model="drafts.hotelProfile.address"
-                    :readonly="!isEditingProfile"
-                    :variant="isEditingProfile ? 'outlined' : 'solo-filled'"
-                    :flat="!isEditingProfile"
+                    v-model="drafts.hotel_profile.address"
+                    :readonly="!canEditProfileFields"
+                    :variant="canEditProfileFields ? 'outlined' : 'solo-filled'"
+                    :flat="!canEditProfileFields"
                     density="compact"
                     hide-details="auto"
-                    :rules="[(v) => !!(v && v.trim()) || 'Address is required']"
+                    :disabled="isGroupSaving('hotel_profile')"
+                    :rules="[(v) => !!(v && String(v).trim()) || 'Address is required']"
+                    :error-messages="fieldErrorsByGroup.hotel_profile.address"
                   />
                 </v-col>
               </v-row>
 
-              <template v-if="isEditingProfile">
+              <div
+                v-if="formatGroupMetaText('hotel_profile')"
+                class="text-caption text-medium-emphasis tabular-nums mt-4"
+              >
+                {{ formatGroupMetaText('hotel_profile') }}
+              </div>
+
+              <template v-if="canEditProfileFields">
                 <v-divider class="my-5" />
                 <div class="d-flex align-center justify-end ga-2">
                   <v-btn
                     variant="text"
                     class="text-none font-weight-semibold px-4"
-                    @click="handleCancelSection('hotelProfile')"
+                    :disabled="isGroupSaving('hotel_profile')"
+                    @click="handleCancelSection('hotel_profile')"
                   >
                     Cancel
                   </v-btn>
-                  <v-btn type="submit" class="btn-gold px-5" height="38">
+                  <v-btn
+                    type="submit"
+                    class="btn-gold px-5"
+                    height="38"
+                    :loading="isGroupSaving('hotel_profile')"
+                    :disabled="isGroupSaving('hotel_profile')"
+                  >
                     Save Changes
                   </v-btn>
                 </div>
@@ -249,11 +345,11 @@
               <div>
                 <h2 class="text-subtitle-1 font-weight-bold mb-0">General Preferences</h2>
                 <div class="text-caption text-medium-emphasis">
-                  Regional display formats and default locale options.
+                  Regional display formats and hotel configuration defaults.
                 </div>
               </div>
               <v-chip
-                v-if="isSectionDirty('general')"
+                v-if="canUpdateSettings && isSectionDirty('general')"
                 color="warning"
                 variant="tonal"
                 size="x-small"
@@ -266,6 +362,18 @@
             <v-divider class="mb-5" />
 
             <v-form ref="generalFormRef" @submit.prevent="handleSaveSection('general')">
+              <v-alert
+                v-if="saveErrors.general"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="mb-4 text-body-2"
+                closable
+                @click:close="clearGroupErrors('general')"
+              >
+                {{ saveErrors.general }}
+              </v-alert>
+
               <v-row dense>
                 <v-col cols="12" sm="6">
                   <label class="field-label">Currency</label>
@@ -275,21 +383,29 @@
                     item-title="title"
                     item-value="value"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('general')"
                     hide-details="auto"
+                    :error-messages="fieldErrorsByGroup.general.currency"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6">
                   <label class="field-label">Date Format</label>
                   <v-select
-                    v-model="drafts.general.dateFormat"
+                    v-model="drafts.general.date_format"
                     :items="DATE_FORMAT_OPTIONS"
                     item-title="title"
                     item-value="value"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('general')"
                     hide-details="auto"
+                    :error-messages="fieldErrorsByGroup.general.date_format"
                   />
                 </v-col>
 
@@ -301,8 +417,12 @@
                     item-title="title"
                     item-value="value"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('general')"
                     hide-details="auto"
+                    :error-messages="fieldErrorsByGroup.general.timezone"
                   />
                 </v-col>
 
@@ -314,32 +434,45 @@
                     item-title="title"
                     item-value="value"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('general')"
                     hide-details="auto"
+                    :error-messages="fieldErrorsByGroup.general.language"
                   />
                 </v-col>
               </v-row>
 
-              <v-divider class="my-5" />
-
-              <div class="d-flex align-center justify-end ga-2">
-                <v-btn
-                  variant="text"
-                  class="text-none font-weight-semibold px-4"
-                  :disabled="!isSectionDirty('general')"
-                  @click="handleCancelSection('general')"
-                >
-                  Cancel
-                </v-btn>
-                <v-btn
-                  type="submit"
-                  class="btn-gold px-5"
-                  height="38"
-                  :disabled="!isSectionDirty('general')"
-                >
-                  Save Changes
-                </v-btn>
+              <div
+                v-if="formatGroupMetaText('general')"
+                class="text-caption text-medium-emphasis tabular-nums mt-4"
+              >
+                {{ formatGroupMetaText('general') }}
               </div>
+
+              <template v-if="canUpdateSettings">
+                <v-divider class="my-5" />
+                <div class="d-flex align-center justify-end ga-2">
+                  <v-btn
+                    variant="text"
+                    class="text-none font-weight-semibold px-4"
+                    :disabled="!isSectionDirty('general') || isGroupSaving('general')"
+                    @click="handleCancelSection('general')"
+                  >
+                    Cancel
+                  </v-btn>
+                  <v-btn
+                    type="submit"
+                    class="btn-gold px-5"
+                    height="38"
+                    :loading="isGroupSaving('general')"
+                    :disabled="!isSectionDirty('general') || isGroupSaving('general')"
+                  >
+                    Save Changes
+                  </v-btn>
+                </div>
+              </template>
             </v-form>
           </template>
 
@@ -353,7 +486,7 @@
                 </div>
               </div>
               <v-chip
-                v-if="isSectionDirty('reservation')"
+                v-if="canUpdateSettings && isSectionDirty('reservation')"
                 color="warning"
                 variant="tonal"
                 size="x-small"
@@ -367,87 +500,116 @@
 
             <v-form ref="reservationFormRef" @submit.prevent="handleSaveSection('reservation')">
               <v-alert
-                v-if="sectionError"
+                v-if="saveErrors.reservation"
                 type="error"
                 variant="tonal"
                 density="compact"
                 class="mb-4 text-body-2"
                 closable
-                @click:close="sectionError = ''"
+                @click:close="clearGroupErrors('reservation')"
               >
-                {{ sectionError }}
+                {{ saveErrors.reservation }}
               </v-alert>
 
               <v-row dense>
                 <v-col cols="12" sm="6">
                   <label class="field-label">Default Check-In Time</label>
                   <v-text-field
-                    v-model="drafts.reservation.defaultCheckInTime"
+                    v-model="drafts.reservation.default_check_in_time"
                     type="time"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('reservation')"
                     hide-details="auto"
                     class="tabular-nums"
                     :rules="[(v) => !!v || 'Default check-in time is required']"
+                    :error-messages="fieldErrorsByGroup.reservation.default_check_in_time"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6">
                   <label class="field-label">Default Check-Out Time</label>
                   <v-text-field
-                    v-model="drafts.reservation.defaultCheckOutTime"
+                    v-model="drafts.reservation.default_check_out_time"
                     type="time"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('reservation')"
                     hide-details="auto"
                     class="tabular-nums"
                     :rules="[(v) => !!v || 'Default check-out time is required']"
+                    :error-messages="fieldErrorsByGroup.reservation.default_check_out_time"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6" class="mt-2">
                   <label class="field-label">Default Reservation Status</label>
                   <v-select
-                    v-model="drafts.reservation.defaultStatus"
-                    :items="RESERVATION_STATUSES"
+                    v-model="drafts.reservation.default_status"
+                    :items="RESERVATION_DEFAULT_STATUS_OPTIONS"
+                    item-title="title"
+                    item-value="value"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('reservation')"
                     hide-details="auto"
+                    :error-messages="fieldErrorsByGroup.reservation.default_status"
                   />
                 </v-col>
 
                 <v-col cols="12" sm="6" class="mt-2">
                   <label class="field-label">Default Payment Method</label>
                   <v-select
-                    v-model="drafts.reservation.defaultPaymentMethod"
-                    :items="PAYMENT_METHODS"
+                    v-model="drafts.reservation.default_payment_method"
+                    :items="RESERVATION_DEFAULT_PAYMENT_METHOD_OPTIONS"
+                    item-title="title"
+                    item-value="value"
                     density="compact"
-                    variant="outlined"
+                    :variant="canUpdateSettings ? 'outlined' : 'solo-filled'"
+                    :flat="!canUpdateSettings"
+                    :readonly="!canUpdateSettings"
+                    :disabled="isGroupSaving('reservation')"
                     hide-details="auto"
+                    :error-messages="fieldErrorsByGroup.reservation.default_payment_method"
                   />
                 </v-col>
               </v-row>
 
-              <v-divider class="my-5" />
-
-              <div class="d-flex align-center justify-end ga-2">
-                <v-btn
-                  variant="text"
-                  class="text-none font-weight-semibold px-4"
-                  :disabled="!isSectionDirty('reservation')"
-                  @click="handleCancelSection('reservation')"
-                >
-                  Cancel
-                </v-btn>
-                <v-btn
-                  type="submit"
-                  class="btn-gold px-5"
-                  height="38"
-                  :disabled="!isSectionDirty('reservation')"
-                >
-                  Save Changes
-                </v-btn>
+              <div
+                v-if="formatGroupMetaText('reservation')"
+                class="text-caption text-medium-emphasis tabular-nums mt-4"
+              >
+                {{ formatGroupMetaText('reservation') }}
               </div>
+
+              <template v-if="canUpdateSettings">
+                <v-divider class="my-5" />
+                <div class="d-flex align-center justify-end ga-2">
+                  <v-btn
+                    variant="text"
+                    class="text-none font-weight-semibold px-4"
+                    :disabled="!isSectionDirty('reservation') || isGroupSaving('reservation')"
+                    @click="handleCancelSection('reservation')"
+                  >
+                    Cancel
+                  </v-btn>
+                  <v-btn
+                    type="submit"
+                    class="btn-gold px-5"
+                    height="38"
+                    :loading="isGroupSaving('reservation')"
+                    :disabled="!isSectionDirty('reservation') || isGroupSaving('reservation')"
+                  >
+                    Save Changes
+                  </v-btn>
+                </div>
+              </template>
             </v-form>
           </template>
 
@@ -457,11 +619,11 @@
               <div>
                 <h2 class="text-subtitle-1 font-weight-bold mb-0">Notifications</h2>
                 <div class="text-caption text-medium-emphasis">
-                  Choose which operational alerts appear in your workspace.
+                  Configure operational alert preferences saved for your hotel workspace.
                 </div>
               </div>
               <v-chip
-                v-if="isSectionDirty('notifications')"
+                v-if="canUpdateSettings && isSectionDirty('notifications')"
                 color="warning"
                 variant="tonal"
                 size="x-small"
@@ -472,6 +634,18 @@
             </div>
 
             <v-divider class="mb-4" />
+
+            <v-alert
+              v-if="saveErrors.notifications"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="mb-4 text-body-2"
+              closable
+              @click:close="clearGroupErrors('notifications')"
+            >
+              {{ saveErrors.notifications }}
+            </v-alert>
 
             <div class="notification-list rounded-lg overflow-hidden">
               <div
@@ -491,38 +665,48 @@
                   density="compact"
                   hide-details
                   inset
+                  :disabled="!canUpdateSettings || isGroupSaving('notifications')"
                 />
               </div>
             </div>
 
-            <v-divider class="my-5" />
-
-            <div class="d-flex align-center justify-end ga-2">
-              <v-btn
-                variant="text"
-                class="text-none font-weight-semibold px-4"
-                :disabled="!isSectionDirty('notifications')"
-                @click="handleCancelSection('notifications')"
-              >
-                Cancel
-              </v-btn>
-              <v-btn
-                class="btn-gold px-5"
-                height="38"
-                :disabled="!isSectionDirty('notifications')"
-                @click="handleSaveSection('notifications')"
-              >
-                Save Changes
-              </v-btn>
+            <div
+              v-if="formatGroupMetaText('notifications')"
+              class="text-caption text-medium-emphasis tabular-nums mt-4"
+            >
+              {{ formatGroupMetaText('notifications') }}
             </div>
+
+            <template v-if="canUpdateSettings">
+              <v-divider class="my-5" />
+              <div class="d-flex align-center justify-end ga-2">
+                <v-btn
+                  variant="text"
+                  class="text-none font-weight-semibold px-4"
+                  :disabled="!isSectionDirty('notifications') || isGroupSaving('notifications')"
+                  @click="handleCancelSection('notifications')"
+                >
+                  Cancel
+                </v-btn>
+                <v-btn
+                  class="btn-gold px-5"
+                  height="38"
+                  :loading="isGroupSaving('notifications')"
+                  :disabled="!isSectionDirty('notifications') || isGroupSaving('notifications')"
+                  @click="handleSaveSection('notifications')"
+                >
+                  Save Changes
+                </v-btn>
+              </div>
+            </template>
           </template>
 
-          <!-- E. APPEARANCE -->
+          <!-- E. APPEARANCE (Client-Local Theme Preference via useAppTheme / resotel_theme) -->
           <template v-else-if="activeSection === 'appearance'">
             <div class="mb-4">
               <h2 class="text-subtitle-1 font-weight-bold mb-0">Appearance</h2>
               <div class="text-caption text-medium-emphasis">
-                Switch between Light Mode and Dark Mode across the Resotel portal.
+                Switch between Light Mode and Dark Mode on this browser. Saved locally per device.
               </div>
             </div>
 
@@ -589,7 +773,7 @@
             </v-row>
           </template>
 
-          <!-- F. MY ACCOUNT -->
+          <!-- F. MY ACCOUNT (Read-Only from useAuth().user) -->
           <template v-else-if="activeSection === 'account'">
             <div class="d-flex align-center justify-space-between mb-4">
               <div>
@@ -651,7 +835,8 @@
             <v-divider class="my-5" />
 
             <div class="text-caption text-medium-emphasis">
-              Account details are synced from your authenticated Resotel session. Profile and password updates will be added in a subsequent release.
+              Account details are synced from your authenticated Resotel session. Profile and
+              password updates are not enabled in this release.
             </div>
           </template>
         </v-card>
@@ -673,29 +858,48 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useAuth } from '@/composables/useAuth'
 import {
-  RESERVATION_STATUSES,
-  PAYMENT_METHODS,
-} from '@/composables/useReservationsManagement'
-import {
-  useSettingsManagement,
+  useSettingsApi,
+  SETTINGS_GROUPS,
   CURRENCY_OPTIONS,
   DATE_FORMAT_OPTIONS,
   TIMEZONE_OPTIONS,
   LANGUAGE_OPTIONS,
-} from '@/composables/useSettingsManagement'
+  RESERVATION_DEFAULT_STATUS_OPTIONS,
+  RESERVATION_DEFAULT_PAYMENT_METHOD_OPTIONS,
+} from '@/composables/useSettingsApi'
+import { formatPaymentDateTime } from '@/composables/usePaymentsApi'
 
 const { isDark, setTheme } = useAppTheme()
-const { user: authUser } = useAuth()
-const { settingsState, getSectionSnapshot, saveSection } = useSettingsManagement()
+const { user: authUser, can } = useAuth()
+
+const {
+  settings,
+  groupMeta,
+  hasLoaded,
+  isLoading,
+  loadError,
+  saveErrors,
+  fieldErrorsByGroup,
+  isGroupSaving,
+  clearGroupErrors,
+  getGroupSnapshot,
+  fetchSettings,
+  updateGroup,
+  cancelPendingLoad,
+} = useSettingsApi()
+
+// Database-driven RBAC permissions
+const canViewSettings = computed(() => can('settings.view'))
+const canUpdateSettings = computed(() => can('settings.update'))
 
 const sections = [
-  { key: 'hotelProfile', label: 'Hotel Profile', icon: 'mdi-office-building-outline' },
+  { key: 'hotel_profile', label: 'Hotel Profile', icon: 'mdi-office-building-outline' },
   { key: 'general', label: 'General Preferences', icon: 'mdi-tune-variant' },
   { key: 'reservation', label: 'Reservation Settings', icon: 'mdi-calendar-clock-outline' },
   { key: 'notifications', label: 'Notifications', icon: 'mdi-bell-outline' },
@@ -704,30 +908,81 @@ const sections = [
 ]
 
 const notificationItems = [
-  { key: 'newReservations', label: 'New reservations', description: 'Alert when a guest booking is created' },
-  { key: 'reservationUpdates', label: 'Reservation updates', description: 'Alert when booking dates or statuses change' },
-  { key: 'paymentNotifications', label: 'Payment notifications', description: 'Alert when payments or balances are recorded' },
-  { key: 'checkInNotifications', label: 'Check-in notifications', description: 'Alert when arriving guests are checked in' },
-  { key: 'checkOutNotifications', label: 'Check-out notifications', description: 'Alert when departing guests complete check-out' },
-  { key: 'housekeepingUpdates', label: 'Housekeeping updates', description: 'Alert when room cleaning tasks change status' },
-  { key: 'maintenanceRequests', label: 'Maintenance requests', description: 'Alert when facility or room repairs are logged' },
+  {
+    key: 'new_reservations',
+    label: 'New reservations',
+    description: 'Alert when a guest booking is created',
+  },
+  {
+    key: 'reservation_updates',
+    label: 'Reservation updates',
+    description: 'Alert when booking dates or statuses change',
+  },
+  {
+    key: 'payment_notifications',
+    label: 'Payment notifications',
+    description: 'Alert when payments or balances are recorded',
+  },
+  {
+    key: 'check_in_notifications',
+    label: 'Check-in notifications',
+    description: 'Alert when arriving guests are checked in',
+  },
+  {
+    key: 'check_out_notifications',
+    label: 'Check-out notifications',
+    description: 'Alert when departing guests complete check-out',
+  },
+  {
+    key: 'housekeeping_updates',
+    label: 'Housekeeping updates',
+    description: 'Alert when room cleaning tasks change status',
+  },
+  {
+    key: 'maintenance_requests',
+    label: 'Maintenance requests',
+    description: 'Alert when facility or room repairs are logged',
+  },
 ]
 
-const activeSection = ref('hotelProfile')
+const activeSection = ref('hotel_profile')
 const isEditingProfile = ref(false)
-const sectionError = ref('')
-const logoInputRef = ref(null)
 
 const hotelProfileFormRef = ref(null)
 const generalFormRef = ref(null)
 const reservationFormRef = ref(null)
 
-// Per-section drafts preserved while switching tabs so unsaved edits are never silently lost
+// Per-group local drafts (isolated so saving one group never overwrites unsaved edits in other groups)
 const drafts = reactive({
-  hotelProfile: getSectionSnapshot('hotelProfile'),
-  general: getSectionSnapshot('general'),
-  reservation: getSectionSnapshot('reservation'),
-  notifications: getSectionSnapshot('notifications'),
+  hotel_profile: {
+    hotel_name: '',
+    logo_url: '',
+    address: '',
+    contact_number: '',
+    email: '',
+    website: '',
+  },
+  general: {
+    currency: 'PHP',
+    date_format: 'MMM D, YYYY',
+    timezone: 'Asia/Manila',
+    language: 'English',
+  },
+  reservation: {
+    default_check_in_time: '14:00',
+    default_check_out_time: '12:00',
+    default_status: 'confirmed',
+    default_payment_method: 'card',
+  },
+  notifications: {
+    new_reservations: true,
+    reservation_updates: true,
+    payment_notifications: true,
+    check_in_notifications: true,
+    check_out_notifications: true,
+    housekeeping_updates: true,
+    maintenance_requests: true,
+  },
 })
 
 const snackbar = ref({
@@ -735,19 +990,85 @@ const snackbar = ref({
   text: '',
 })
 
+const canEditProfileFields = computed(() => canUpdateSettings.value && isEditingProfile.value)
+
 const emailRules = [
-  (v) => !!(v && v.trim()) || 'Email address is required',
+  (v) => !!(v && String(v).trim()) || 'Email address is required',
   (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim()) || 'Enter a valid email address',
 ]
 
+const httpsLogoRules = [
+  (v) => {
+    const trimmed = String(v ?? '').trim()
+    if (!trimmed) return true
+    return (
+      trimmed.startsWith('https://') ||
+      'Logo URL must start with https:// (base64 uploads are not supported)'
+    )
+  },
+]
+
+function isDatabaseGroup(key) {
+  return SETTINGS_GROUPS.includes(key)
+}
+
+function isHttpsUrl(value) {
+  if (typeof value !== 'string') return false
+  const trimmed = value.trim()
+  return trimmed.startsWith('https://') && trimmed.length > 8
+}
+
+function normalizeDraftForCompare(group, obj) {
+  if (!obj || typeof obj !== 'object') return {}
+  const normalized = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (group === 'notifications') {
+      normalized[k] = Boolean(v)
+    } else if (v === null || v === undefined) {
+      normalized[k] = ''
+    } else {
+      normalized[k] = String(v).trim()
+    }
+  }
+  return normalized
+}
+
+function hydrateGroupDraft(group) {
+  const snapshot = getGroupSnapshot(group)
+  if (!snapshot) return
+  if (group === 'hotel_profile') {
+    drafts.hotel_profile = {
+      hotel_name: snapshot.hotel_name ?? '',
+      logo_url: snapshot.logo_url ?? '',
+      address: snapshot.address ?? '',
+      contact_number: snapshot.contact_number ?? '',
+      email: snapshot.email ?? '',
+      website: snapshot.website ?? '',
+    }
+  } else {
+    drafts[group] = snapshot
+  }
+}
+
 function isSectionDirty(key) {
-  if (key === 'appearance' || key === 'account') return false
-  return JSON.stringify(drafts[key]) !== JSON.stringify(settingsState.value[key])
+  if (!isDatabaseGroup(key) || !settings.value[key]) return false
+  return (
+    JSON.stringify(normalizeDraftForCompare(key, drafts[key])) !==
+    JSON.stringify(normalizeDraftForCompare(key, settings.value[key]))
+  )
+}
+
+function formatGroupMetaText(group) {
+  const meta = groupMeta.value[group]
+  if (!meta?.updated_at) return ''
+  const when = formatPaymentDateTime(meta.updated_at)
+  const who = meta.updated_by?.name ? ` by ${meta.updated_by.name}` : ''
+  return `Last updated ${when}${who}.`
 }
 
 function getFormRef(key) {
   switch (key) {
-    case 'hotelProfile':
+    case 'hotel_profile':
       return hotelProfileFormRef.value
     case 'general':
       return generalFormRef.value
@@ -758,44 +1079,63 @@ function getFormRef(key) {
   }
 }
 
-function handleLogoSelected(event) {
-  const file = event?.target?.files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => {
-    if (typeof reader.result === 'string') {
-      drafts.hotelProfile.logoDataUrl = reader.result
+async function handleInitialLoad() {
+  if (!canViewSettings.value) return
+  const response = await fetchSettings()
+  if (response) {
+    for (const group of SETTINGS_GROUPS) {
+      hydrateGroupDraft(group)
     }
   }
-  reader.readAsDataURL(file)
 }
 
-async function handleSaveSection(key) {
-  sectionError.value = ''
-  const form = getFormRef(key)
+async function handleRefreshSettings() {
+  if (!canViewSettings.value) return
+  const dirtyBeforeRefresh = Object.fromEntries(
+    SETTINGS_GROUPS.map((g) => [g, isSectionDirty(g)])
+  )
+  const response = await fetchSettings()
+  if (response) {
+    for (const group of SETTINGS_GROUPS) {
+      if (!dirtyBeforeRefresh[group]) {
+        hydrateGroupDraft(group)
+      }
+    }
+  }
+}
+
+async function handleSaveSection(group) {
+  if (!canUpdateSettings.value || !isDatabaseGroup(group) || isGroupSaving(group)) return
+
+  const form = getFormRef(group)
   if (form) {
     const { valid } = await form.validate()
     if (!valid) return
   }
 
   try {
-    const saved = saveSection(key, drafts[key])
-    drafts[key] = JSON.parse(JSON.stringify(saved))
-    if (key === 'hotelProfile') {
+    const response = await updateGroup(group, drafts[group])
+    if (!response) return
+
+    // Reconcile ONLY this group's draft; unsaved changes in other groups remain intact
+    hydrateGroupDraft(group)
+    if (group === 'hotel_profile') {
       isEditingProfile.value = false
     }
-    const label = sections.find((s) => s.key === key)?.label || 'Settings'
+
+    const label = sections.find((s) => s.key === group)?.label || 'Settings'
     snackbar.value = { visible: true, text: `${label} saved.` }
-  } catch (err) {
-    sectionError.value = err?.message || 'Unable to save settings.'
+  } catch {
+    // Error messages & fieldErrorsByGroup are populated by useSettingsApi via parseApiError
   }
 }
 
-function handleCancelSection(key) {
-  sectionError.value = ''
-  drafts[key] = getSectionSnapshot(key)
-  getFormRef(key)?.resetValidation()
-  if (key === 'hotelProfile') {
+function handleCancelSection(group) {
+  if (!isDatabaseGroup(group)) return
+  clearGroupErrors(group)
+  hydrateGroupDraft(group)
+  getFormRef(group)?.resetValidation()
+  if (group === 'hotel_profile') {
     isEditingProfile.value = false
   }
   snackbar.value = { visible: true, text: 'Changes discarded.' }
@@ -808,6 +1148,16 @@ function applyThemeMode(mode) {
     text: mode === 'dark' ? 'Dark Mode enabled.' : 'Light Mode enabled.',
   }
 }
+
+onMounted(async () => {
+  if (canViewSettings.value) {
+    await handleInitialLoad()
+  }
+})
+
+onBeforeUnmount(() => {
+  cancelPendingLoad()
+})
 </script>
 
 <style scoped>

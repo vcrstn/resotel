@@ -27,27 +27,15 @@
       </v-tooltip>
     </v-btn>
 
-    <!-- Breadcrumb / Active Module Indicator (visible on medium+ screens) -->
-    <div class="d-none d-md-flex align-center mr-4">
-      <span class="text-caption text-medium-emphasis">Resotel</span>
-      <v-icon icon="mdi-chevron-right" size="16" class="mx-1 text-medium-emphasis" />
-      <span class="text-body-2 font-weight-semibold">{{ pageTitle }}</span>
-    </div>
-
-    <!-- Search Bar matching UI design -->
-    <div class="topbar-search-wrapper flex-grow-1" style="max-width: 380px">
-      <v-text-field
-        v-model="searchQuery"
-        :placeholder="searchPlaceholder"
-        prepend-inner-icon="mdi-magnify"
-        variant="solo-filled"
-        flat
-        density="compact"
-        rounded="pill"
-        hide-details
-        clearable
-        class="topbar-search"
+    <!-- Breadcrumb / Active Module Indicator -->
+    <div class="d-flex align-center mr-4 min-w-0">
+      <span class="d-none d-sm-inline text-caption text-medium-emphasis">Resotel</span>
+      <v-icon
+        icon="mdi-chevron-right"
+        size="16"
+        class="d-none d-sm-inline-flex mx-1 text-medium-emphasis"
       />
+      <span class="text-body-2 font-weight-semibold text-truncate">{{ pageTitle }}</span>
     </div>
 
     <v-spacer />
@@ -91,32 +79,24 @@
             class="mx-1"
             aria-label="Notifications"
           >
-            <v-badge color="error" content="3" offset-x="2" offset-y="2">
-              <v-icon icon="mdi-bell-outline" size="22" />
-            </v-badge>
+            <v-icon icon="mdi-bell-outline" size="22" />
           </v-btn>
         </template>
 
-        <v-card width="330" class="resotel-card pa-2">
+        <v-card width="320" class="resotel-card pa-2">
           <div class="d-flex align-center justify-space-between px-3 py-2">
             <span class="text-subtitle-2 font-weight-bold">Notifications</span>
           </div>
-          <v-divider class="mb-1" />
-          <v-list density="compact" lines="two">
-            <v-list-item
-              v-for="item in sampleNotifications"
-              :key="item.id"
-              :title="item.title"
-              :subtitle="item.time"
-              rounded="md"
-            >
-              <template #prepend>
-                <v-avatar size="34" :color="item.color" variant="tonal">
-                  <v-icon :icon="item.icon" size="18" />
-                </v-avatar>
-              </template>
-            </v-list-item>
-          </v-list>
+          <v-divider class="mb-2" />
+          <div class="d-flex flex-column align-center justify-center text-center px-4 py-6">
+            <v-avatar size="40" color="primary" variant="tonal" class="mb-2">
+              <v-icon icon="mdi-bell-check-outline" size="20" />
+            </v-avatar>
+            <div class="text-body-2 font-weight-medium">No notifications</div>
+            <div class="text-caption text-medium-emphasis mt-1">
+              You're all caught up.
+            </div>
+          </div>
         </v-card>
       </v-menu>
 
@@ -199,7 +179,6 @@ const router = useRouter()
 const { isDark, toggleTheme } = useAppTheme()
 const { user, userInitials, can, logout } = useAuth()
 
-const searchQuery = ref('')
 const isLoggingOut = ref(false)
 
 const displayName = computed(() => user.value?.name || 'Resotel User')
@@ -218,33 +197,6 @@ async function handleSignOut() {
 }
 
 const pageTitle = computed(() => route.meta?.title || 'Dashboard')
-const searchPlaceholder = computed(
-  () => route.meta?.searchPlaceholder || 'Search anything...'
-)
-
-const sampleNotifications = [
-  {
-    id: 1,
-    title: 'New reservation RSV-2026-1124 (Maria Santos)',
-    time: '5 minutes ago',
-    icon: 'mdi-calendar-plus',
-    color: 'secondary',
-  },
-  {
-    id: 2,
-    title: 'Room 304 marked Clean & Ready by Housekeeping',
-    time: '22 minutes ago',
-    icon: 'mdi-broom',
-    color: 'success',
-  },
-  {
-    id: 3,
-    title: 'Maintenance request logged for Family Room 402',
-    time: '1 hour ago',
-    icon: 'mdi-tools',
-    color: 'warning',
-  },
-]
 </script>
 
 <style scoped>
@@ -262,15 +214,6 @@ const sampleNotifications = [
   .admin-topbar {
     transition-property: box-shadow !important;
   }
-}
-
-.topbar-search :deep(.v-field) {
-  background-color: rgba(148, 163, 184, 0.12) !important;
-  font-size: 0.875rem;
-}
-
-.v-theme--resotelDark .topbar-search :deep(.v-field) {
-  background-color: rgba(255, 255, 255, 0.06) !important;
 }
 
 /* Custom Sun / Moon Pill Toggle matching UI Mockup */

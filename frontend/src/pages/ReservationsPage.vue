@@ -660,12 +660,14 @@ async function consumeRouteQueryParams({ isInitialMount = false } = {}) {
 
   const hasHandledParams =
     Object.prototype.hasOwnProperty.call(route.query, 'search') ||
-    Object.prototype.hasOwnProperty.call(route.query, 'guest_id')
+    Object.prototype.hasOwnProperty.call(route.query, 'guest_id') ||
+    Object.prototype.hasOwnProperty.call(route.query, 'new')
 
   if (hasHandledParams) {
     const cleanedQuery = { ...route.query }
     delete cleanedQuery.search
     delete cleanedQuery.guest_id
+    delete cleanedQuery.new
     await router.replace({ query: cleanedQuery }).catch(() => {})
   }
 

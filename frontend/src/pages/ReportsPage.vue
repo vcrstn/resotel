@@ -1816,7 +1816,7 @@ function redirectToReservationModule(res) {
 function redirectToGuestModule(guest) {
   guestDetailsOpen.value = false
   if (!canViewGuests.value) return
-  const queryText = guest?.email || guest?.full_name || ''
+  const queryText = String(guest?.email || guest?.full_name || '').trim()
   router.push({
     path: '/guests',
     query: queryText ? { search: queryText } : undefined,
@@ -1828,7 +1828,7 @@ function redirectToNewReservationForGuest(guest) {
   if (!canViewReservations.value || !guest?.id) return
   router.push({
     path: '/reservations',
-    query: { new: '1', guest_id: String(guest.id) },
+    query: { guest_id: String(guest.id) },
   })
 }
 </script>

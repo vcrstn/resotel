@@ -412,7 +412,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
 import GuestApiFormDialog from '@/components/guests/GuestApiFormDialog.vue'
@@ -427,6 +427,7 @@ import {
   formatGuestDisplayDate,
 } from '@/composables/useGuestsApi'
 
+const route = useRoute()
 const router = useRouter()
 const { isDark } = useAppTheme()
 const { can } = useAuth()
@@ -457,6 +458,7 @@ const itemsPerPage = ref(10)
 
 let searchDebounceTimer = null
 let skipNextSearchWatch = false
+let isComponentActive = true
 
 const hasActiveFilters = computed(
   () => selectedCategory.value !== 'all' || Boolean(searchQuery.value && searchQuery.value.trim())
@@ -541,11 +543,58 @@ watch(searchQuery, () => {
   }, 300)
 })
 
+// Route query consumption (`?search=...` from Reports module or external links)
+async function consumeRouteQueryParams({ isInitialMount = false } = {}) {
+  const rawSearchParam = Array.isArray(route.query.search)
+    ? route.query.search[0]
+    : route.query.search
+  const rawSearch = typeof rawSearchParam === 'string' ? rawSearchParam.trim() : ''
+  const hasSearchParam = Object.prototype.hasOwnProperty.call(route.query, 'search')
+
+  if (hasSearchParam) {
+    const cleanedQuery = { ...route.query }
+    delete cleanedQuery.search
+    await router.replace({ query: cleanedQuery }).catch(() => {})
+    if (!isComponentActive) return
+  }
+
+  if (rawSearch) {
+    clearSearchDebounce()
+    if (searchQuery.value !== rawSearch) {
+      skipNextSearchWatch = true
+    }
+    selectedCategory.value = 'all'
+    searchQuery.value = rawSearch
+    currentPage.value = 1
+    await loadGuests()
+    return
+  }
+
+  if (isInitialMount) {
+    await loadGuests()
+  }
+}
+
 onMounted(() => {
-  loadGuests()
+  consumeRouteQueryParams({ isInitialMount: true })
 })
 
+watch(
+  () => route.query.search,
+  (nextSearch) => {
+    const raw = Array.isArray(nextSearch) ? nextSearch[0] : nextSearch
+    if (typeof raw === 'string' && raw.trim()) {
+      consumeRouteQueryParams({ isInitialMount: false })
+    } else if (Object.prototype.hasOwnProperty.call(route.query, 'search')) {
+      const cleanedQuery = { ...route.query }
+      delete cleanedQuery.search
+      router.replace({ query: cleanedQuery }).catch(() => {})
+    }
+  }
+)
+
 onBeforeUnmount(() => {
+  isComponentActive = false
   clearSearchDebounce()
 })
 

@@ -16,6 +16,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
 use App\Enums\RoomTypeStatus;
 use App\Enums\StaffDepartment;
+use App\Http\Resources\MaintenanceRequestResource;
 use App\Models\Guest;
 use App\Models\HousekeepingTask;
 use App\Models\MaintenanceRequest;
@@ -670,5 +671,194 @@ class MaintenanceWorkflowApiTest extends TestCase
             ->assertJsonPath('data.room.status', RoomStatus::MAINTENANCE->value);
 
         $this->assertSame(RoomStatus::MAINTENANCE, $fx['room']->fresh()->status);
+    }
+
+    public function test_index_returns_global_summary_across_pagination_and_filters_and_serializes_room_type_conditionally(): void
+    {
+        $frontDesk = User::factory()->create();
+        $fx = $this->seedFixture();
+
+        $deluxeType = RoomType::query()->create([
+            'name' => 'Deluxe Twin '.uniqid(),
+            'base_price' => 4200.00,
+            'max_occupancy' => 2,
+            'bed_type' => '2 Twin Beds',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $room2 = Room::query()->create([
+            'room_type_id' => $deluxeType->id,
+            'room_number' => '502',
+            'floor' => 5,
+            'status' => RoomStatus::MAINTENANCE,
+        ]);
+
+        Sanctum::actingAs($frontDesk);
+
+        // Empty table returns zeroed summary
+        $this->getJson('/api/maintenance-requests')
+            ->assertOk()
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'pending' => 0,
+                'in_progress' => 0,
+                'awaiting_verification' => 0,
+                'completed' => 0,
+                'cancelled' => 0,
+                'unassigned_open' => 0,
+                'urgent_open' => 0,
+                'out_of_service_open' => 0,
+            ]);
+
+        // Seed 6 requests spanning all 5 statuses, guest_room + common_area, urgent, OOS, and unassigned edge cases
+        $pendingOosUrgent = MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-900001',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $room2->id,
+            'category' => MaintenanceCategory::AIR_CONDITIONING,
+            'description' => 'AC compressor failure',
+            'priority' => MaintenancePriority::URGENT,
+            'status' => MaintenanceRequestStatus::PENDING,
+            'room_out_of_service' => true,
+            'assigned_staff_id' => null,
+            'reported_by' => $frontDesk->id,
+            'reported_at' => now(),
+        ]);
+
+        $commonInProgress = MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-900002',
+            'location_type' => MaintenanceLocationType::COMMON_AREA,
+            'room_id' => null,
+            'common_location' => 'Main Lobby',
+            'category' => MaintenanceCategory::ELECTRICAL,
+            'description' => 'Chandelier dimmer trip',
+            'priority' => MaintenancePriority::HIGH,
+            'status' => MaintenanceRequestStatus::IN_PROGRESS,
+            'room_out_of_service' => false,
+            'assigned_staff_id' => $fx['maintStaff']->id,
+            'reported_by' => $frontDesk->id,
+            'reported_at' => now()->subHour(),
+            'started_at' => now()->subMinutes(30),
+        ]);
+
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-900003',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $fx['room']->id,
+            'category' => MaintenanceCategory::PLUMBING,
+            'description' => 'Shower valve leak',
+            'priority' => MaintenancePriority::URGENT,
+            'status' => MaintenanceRequestStatus::AWAITING_VERIFICATION,
+            'room_out_of_service' => true,
+            'assigned_staff_id' => null,
+            'reported_by' => $frontDesk->id,
+            'reported_at' => now()->subHours(2),
+            'completed_at' => now()->subMinutes(10),
+            'resolution_notes' => 'Replaced valve cartridge',
+        ]);
+
+        // Closed / cancelled urgent + OOS + unassigned requests must NOT increment *_open counters
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-900004',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $fx['room']->id,
+            'category' => MaintenanceCategory::FURNITURE,
+            'description' => 'Broken desk leg',
+            'priority' => MaintenancePriority::URGENT,
+            'status' => MaintenanceRequestStatus::COMPLETED,
+            'room_out_of_service' => true,
+            'assigned_staff_id' => null,
+            'reported_by' => $frontDesk->id,
+            'reported_at' => now()->subDay(),
+            'completed_at' => now()->subHours(12),
+            'verified_at' => now()->subHours(10),
+            'resolution_notes' => 'Replaced leg assembly',
+        ]);
+
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-900005',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $fx['room']->id,
+            'category' => MaintenanceCategory::GENERAL,
+            'description' => 'Duplicate ticket',
+            'priority' => MaintenancePriority::URGENT,
+            'status' => MaintenanceRequestStatus::CANCELLED,
+            'room_out_of_service' => true,
+            'assigned_staff_id' => null,
+            'reported_by' => $frontDesk->id,
+            'reported_at' => now()->subDays(2),
+        ]);
+
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-900006',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $fx['room']->id,
+            'category' => MaintenanceCategory::OTHER,
+            'description' => 'Touch up paint',
+            'priority' => MaintenancePriority::LOW,
+            'status' => MaintenanceRequestStatus::PENDING,
+            'room_out_of_service' => false,
+            'assigned_staff_id' => $fx['maintStaff']->id,
+            'reported_by' => $frontDesk->id,
+            'reported_at' => now()->subDays(3),
+        ]);
+
+        $expectedSummary = [
+            'total' => 6,
+            'pending' => 2,
+            'in_progress' => 1,
+            'awaiting_verification' => 1,
+            'completed' => 1,
+            'cancelled' => 1,
+            'unassigned_open' => 2,
+            'urgent_open' => 2,
+            'out_of_service_open' => 2,
+        ];
+
+        // Page 1 & Page 2 preserve identical global summary and include room.room_type on guest rooms
+        $page1 = $this->getJson('/api/maintenance-requests?per_page=2&page=1')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 6)
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('summary', $expectedSummary);
+
+        $this->assertSame('MNT-900001', $page1->json('data.0.request_code'));
+        $this->assertSame($deluxeType->id, $page1->json('data.0.room.room_type.id'));
+        $this->assertSame($deluxeType->name, $page1->json('data.0.room.room_type.name'));
+        // Common area has null room
+        $this->assertSame('MNT-900002', $page1->json('data.1.request_code'));
+        $this->assertNull($page1->json('data.1.room'));
+
+        $this->getJson('/api/maintenance-requests?per_page=2&page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary', $expectedSummary);
+
+        // Filters narrow data/meta while preserving global summary
+        $this->getJson('/api/maintenance-requests?status=pending&room_out_of_service=true&search=MNT-900001')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.request_code', 'MNT-900001')
+            ->assertJsonPath('summary', $expectedSummary);
+
+        $this->getJson('/api/maintenance-requests?location_type=common_area')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $commonInProgress->id)
+            ->assertJsonPath('summary', $expectedSummary);
+
+        // Show endpoint eager-loads room.roomType
+        $this->getJson("/api/maintenance-requests/{$pendingOosUrgent->id}")
+            ->assertOk()
+            ->assertJsonPath('data.room.room_type.id', $deluxeType->id)
+            ->assertJsonPath('data.room.room_type.name', $deluxeType->name);
+
+        // Backward compatibility: when room is loaded WITHOUT roomType, room_type key is cleanly omitted
+        $reqWithoutRoomType = MaintenanceRequest::query()->with('room')->findOrFail($pendingOosUrgent->id);
+        $serialized = (new MaintenanceRequestResource($reqWithoutRoomType))->resolve();
+        $this->assertArrayHasKey('room', $serialized);
+        $this->assertArrayNotHasKey('room_type', $serialized['room']);
     }
 }

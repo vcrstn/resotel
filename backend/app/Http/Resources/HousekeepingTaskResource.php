@@ -41,12 +41,27 @@ class HousekeepingTaskResource extends JsonResource
             'verified_at' => $this->verified_at?->toIso8601String(),
             'verified_by' => $this->verified_by,
             'verification_notes' => $this->verification_notes,
-            'room' => $this->whenLoaded('room', fn () => $this->room ? [
-                'id' => $this->room->id,
-                'room_number' => $this->room->room_number,
-                'floor' => $this->room->floor,
-                'status' => $this->room->status?->value,
-            ] : null),
+            'room' => $this->whenLoaded('room', function () {
+                if (! $this->room) {
+                    return null;
+                }
+
+                $roomData = [
+                    'id' => $this->room->id,
+                    'room_number' => $this->room->room_number,
+                    'floor' => $this->room->floor,
+                    'status' => $this->room->status?->value,
+                ];
+
+                if ($this->room->relationLoaded('roomType')) {
+                    $roomData['room_type'] = $this->room->roomType ? [
+                        'id' => $this->room->roomType->id,
+                        'name' => $this->room->roomType->name,
+                    ] : null;
+                }
+
+                return $roomData;
+            }),
             'assigned_staff' => $this->whenLoaded('assignedStaff', fn () => $this->assignedStaff ? [
                 'id' => $this->assignedStaff->id,
                 'employee_number' => $this->assignedStaff->employee_number,

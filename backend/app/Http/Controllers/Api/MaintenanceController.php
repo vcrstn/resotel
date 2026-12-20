@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\MaintenancePriority;
+use App\Enums\MaintenanceRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Maintenance\AssignMaintenanceRequest;
 use App\Http\Requests\Maintenance\CancelMaintenanceRequest;
@@ -27,7 +29,7 @@ class MaintenanceController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = MaintenanceRequest::query()->with([
-            'room',
+            'room.roomType',
             'assignedStaff',
             'reportedBy',
             'assignedBy',
@@ -103,7 +105,51 @@ class MaintenanceController extends Controller
             ->orderByDesc('id')
             ->paginate($perPage);
 
-        return MaintenanceRequestResource::collection($requests);
+        $agg = MaintenanceRequest::query()
+            ->toBase()
+            ->selectRaw(
+                'COUNT(*) as total, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as pending_count, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as in_progress_count, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as awaiting_verification_count, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as completed_count, '
+                .'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as cancelled_count, '
+                .'COALESCE(SUM(CASE WHEN assigned_staff_id IS NULL AND status IN (?, ?, ?) THEN 1 ELSE 0 END), 0) as unassigned_open_count, '
+                .'COALESCE(SUM(CASE WHEN priority = ? AND status IN (?, ?, ?) THEN 1 ELSE 0 END), 0) as urgent_open_count, '
+                .'COALESCE(SUM(CASE WHEN room_out_of_service = 1 AND status IN (?, ?, ?) THEN 1 ELSE 0 END), 0) as out_of_service_open_count',
+                [
+                    MaintenanceRequestStatus::PENDING->value,
+                    MaintenanceRequestStatus::IN_PROGRESS->value,
+                    MaintenanceRequestStatus::AWAITING_VERIFICATION->value,
+                    MaintenanceRequestStatus::COMPLETED->value,
+                    MaintenanceRequestStatus::CANCELLED->value,
+                    MaintenanceRequestStatus::PENDING->value,
+                    MaintenanceRequestStatus::IN_PROGRESS->value,
+                    MaintenanceRequestStatus::AWAITING_VERIFICATION->value,
+                    MaintenancePriority::URGENT->value,
+                    MaintenanceRequestStatus::PENDING->value,
+                    MaintenanceRequestStatus::IN_PROGRESS->value,
+                    MaintenanceRequestStatus::AWAITING_VERIFICATION->value,
+                    MaintenanceRequestStatus::PENDING->value,
+                    MaintenanceRequestStatus::IN_PROGRESS->value,
+                    MaintenanceRequestStatus::AWAITING_VERIFICATION->value,
+                ]
+            )
+            ->first();
+
+        return MaintenanceRequestResource::collection($requests)->additional([
+            'summary' => [
+                'total' => (int) ($agg->total ?? 0),
+                'pending' => (int) ($agg->pending_count ?? 0),
+                'in_progress' => (int) ($agg->in_progress_count ?? 0),
+                'awaiting_verification' => (int) ($agg->awaiting_verification_count ?? 0),
+                'completed' => (int) ($agg->completed_count ?? 0),
+                'cancelled' => (int) ($agg->cancelled_count ?? 0),
+                'unassigned_open' => (int) ($agg->unassigned_open_count ?? 0),
+                'urgent_open' => (int) ($agg->urgent_open_count ?? 0),
+                'out_of_service_open' => (int) ($agg->out_of_service_open_count ?? 0),
+            ],
+        ]);
     }
 
     public function show(MaintenanceRequest $maintenanceRequest): JsonResponse
@@ -201,7 +247,7 @@ class MaintenanceController extends Controller
 
         $postRepairTask = $result['post_repair_task'];
         if ($postRepairTask !== null) {
-            $postRepairTask->load('room');
+            $postRepairTask->load('room.roomType');
         }
 
         return response()->json([
@@ -225,7 +271,7 @@ class MaintenanceController extends Controller
 
         $postRepairTask = $result['post_repair_task'];
         if ($postRepairTask !== null) {
-            $postRepairTask->load('room');
+            $postRepairTask->load('room.roomType');
         }
 
         return response()->json([
@@ -254,13 +300,13 @@ class MaintenanceController extends Controller
     private function loadRelations(MaintenanceRequest $maintenanceRequest): void
     {
         $maintenanceRequest->refresh()->load([
-            'room',
+            'room.roomType',
             'assignedStaff',
             'reportedBy',
             'assignedBy',
             'completedBy',
             'verifiedBy',
-            'housekeepingTasks.room',
+            'housekeepingTasks.room.roomType',
         ]);
     }
 }

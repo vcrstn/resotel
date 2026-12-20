@@ -18,6 +18,7 @@ use App\Enums\RoomStatus;
 use App\Enums\RoomTypeStatus;
 use App\Enums\StaffDepartment;
 use App\Enums\UserRole;
+use App\Http\Resources\HousekeepingTaskResource;
 use App\Models\Guest;
 use App\Models\HousekeepingTask;
 use App\Models\MaintenanceRequest;
@@ -482,5 +483,158 @@ class HousekeepingWorkflowApiTest extends TestCase
             ->assertJsonPath('data.room.status', RoomStatus::AVAILABLE->value);
 
         $this->assertSame(RoomStatus::AVAILABLE, $fx['room']->fresh()->status);
+    }
+
+    public function test_index_returns_global_summary_across_pagination_and_filters_and_serializes_room_type_conditionally(): void
+    {
+        $frontDesk = User::factory()->create();
+        $fx = $this->seedFixture();
+
+        $suiteType = RoomType::query()->create([
+            'name' => 'Executive Suite '.uniqid(),
+            'base_price' => 7500.00,
+            'max_occupancy' => 4,
+            'bed_type' => '2 Queen Beds',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $room2 = Room::query()->create([
+            'room_type_id' => $suiteType->id,
+            'room_number' => '402',
+            'floor' => 4,
+            'status' => RoomStatus::CLEANING,
+        ]);
+
+        Sanctum::actingAs($frontDesk);
+
+        // Empty table returns zeroed summary
+        $this->getJson('/api/housekeeping-tasks')
+            ->assertOk()
+            ->assertJsonPath('summary', [
+                'total' => 0,
+                'pending' => 0,
+                'in_progress' => 0,
+                'awaiting_inspection' => 0,
+                'completed' => 0,
+                'cancelled' => 0,
+                'unassigned_open' => 0,
+                'high_priority_open' => 0,
+            ]);
+
+        // Seed 6 tasks spanning all 5 statuses + open/closed priority & assignment edge cases
+        $pendingUnassignedHigh = HousekeepingTask::query()->create([
+            'task_code' => 'HK-900001',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::HIGH,
+            'status' => HousekeepingTaskStatus::PENDING,
+            'assigned_staff_id' => null,
+            'scheduled_for' => '2026-12-20',
+        ]);
+
+        HousekeepingTask::query()->create([
+            'task_code' => 'HK-900002',
+            'room_id' => $room2->id,
+            'task_type' => HousekeepingTaskType::ROOM_PREPARATION,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::IN_PROGRESS,
+            'assigned_staff_id' => $fx['hkStaff']->id,
+            'scheduled_for' => '2026-12-20',
+            'started_at' => now(),
+        ]);
+
+        HousekeepingTask::query()->create([
+            'task_code' => 'HK-900003',
+            'room_id' => $room2->id,
+            'task_type' => HousekeepingTaskType::INSPECTION,
+            'priority' => HousekeepingPriority::HIGH,
+            'status' => HousekeepingTaskStatus::AWAITING_INSPECTION,
+            'assigned_staff_id' => null,
+            'scheduled_for' => '2026-12-20',
+            'completed_at' => now(),
+        ]);
+
+        // Completed & cancelled tasks that are unassigned or high-priority must NOT increment *_open counters
+        HousekeepingTask::query()->create([
+            'task_code' => 'HK-900004',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::HIGH,
+            'status' => HousekeepingTaskStatus::COMPLETED,
+            'assigned_staff_id' => null,
+            'scheduled_for' => '2026-12-19',
+            'completed_at' => now()->subDay(),
+            'verified_at' => now()->subDay(),
+        ]);
+
+        HousekeepingTask::query()->create([
+            'task_code' => 'HK-900005',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::INSPECTION,
+            'priority' => HousekeepingPriority::HIGH,
+            'status' => HousekeepingTaskStatus::CANCELLED,
+            'assigned_staff_id' => null,
+            'scheduled_for' => '2026-12-19',
+        ]);
+
+        HousekeepingTask::query()->create([
+            'task_code' => 'HK-900006',
+            'room_id' => $room2->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::LOW,
+            'status' => HousekeepingTaskStatus::PENDING,
+            'assigned_staff_id' => $fx['hkStaff']->id,
+            'scheduled_for' => '2026-12-21',
+        ]);
+
+        $expectedSummary = [
+            'total' => 6,
+            'pending' => 2,
+            'in_progress' => 1,
+            'awaiting_inspection' => 1,
+            'completed' => 1,
+            'cancelled' => 1,
+            'unassigned_open' => 2,
+            'high_priority_open' => 2,
+        ];
+
+        // Page 1 & Page 2 preserve identical global summary and include room.room_type
+        $page1 = $this->getJson('/api/housekeeping-tasks?per_page=2&page=1')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 6)
+            ->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('summary', $expectedSummary);
+
+        $firstRow = $page1->json('data.0');
+        $this->assertSame($suiteType->id, $firstRow['room']['room_type']['id']);
+        $this->assertSame($suiteType->name, $firstRow['room']['room_type']['name']);
+
+        $this->getJson('/api/housekeeping-tasks?per_page=2&page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('summary', $expectedSummary);
+
+        // Status, priority, unassigned, and search filters narrow data/meta while keeping global summary intact
+        $this->getJson('/api/housekeeping-tasks?status=pending&assigned_staff_id=unassigned&search=HK-900001')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.task_code', 'HK-900001')
+            ->assertJsonPath('data.0.room.room_type.id', $fx['roomType']->id)
+            ->assertJsonPath('data.0.room.room_type.name', $fx['roomType']->name)
+            ->assertJsonPath('summary', $expectedSummary);
+
+        // Show endpoint also eager-loads room.roomType
+        $this->getJson("/api/housekeeping-tasks/{$pendingUnassignedHigh->id}")
+            ->assertOk()
+            ->assertJsonPath('data.room.room_type.id', $fx['roomType']->id)
+            ->assertJsonPath('data.room.room_type.name', $fx['roomType']->name);
+
+        // Backward compatibility: when room is loaded WITHOUT roomType (e.g., checkout response), room_type key is omitted
+        $taskWithoutRoomType = HousekeepingTask::query()->with('room')->findOrFail($pendingUnassignedHigh->id);
+        $serialized = (new HousekeepingTaskResource($taskWithoutRoomType))->resolve();
+        $this->assertArrayHasKey('room', $serialized);
+        $this->assertArrayNotHasKey('room_type', $serialized['room']);
     }
 }

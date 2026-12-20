@@ -6,6 +6,7 @@ import {
   deleteRoomType as apiDeleteRoomType,
 } from '@/services/roomTypesService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const BED_TYPE_SUGGESTIONS = [
   '1 Single Bed',
@@ -22,26 +23,49 @@ export const ROOM_TYPE_STATUS_OPTIONS = [
   { title: 'Inactive', value: 'inactive' },
 ]
 
+function createDefaultSummary() {
+  return {
+    total: 0,
+    active: 0,
+    inactive: 0,
+  }
+}
+
+function createDefaultMeta() {
+  return {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: 0,
+    to: 0,
+  }
+}
+
 const roomTypes = ref([])
 const roomTypeOptions = ref([])
-const summary = ref({
-  total: 0,
-  active: 0,
-  inactive: 0,
-})
-const meta = ref({
-  current_page: 1,
-  last_page: 1,
-  per_page: 10,
-  total: 0,
-  from: 0,
-  to: 0,
-})
+const summary = ref(createDefaultSummary())
+const meta = ref(createDefaultMeta())
 const isLoading = ref(false)
 const isSubmitting = ref(false)
 const loadError = ref('')
 
 let latestListRequestId = 0
+let latestOptionsRequestId = 0
+
+function resetRoomTypesSessionState() {
+  latestListRequestId++
+  latestOptionsRequestId++
+  roomTypes.value = []
+  roomTypeOptions.value = []
+  summary.value = createDefaultSummary()
+  meta.value = createDefaultMeta()
+  isLoading.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+}
+
+registerSessionCleanup('room-types', resetRoomTypesSessionState)
 
 function applySummary(incoming) {
   if (!incoming || typeof incoming !== 'object') return
@@ -78,25 +102,26 @@ export function useRoomTypesApi() {
   )
 
   async function fetchRoomTypes(params = {}) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     isLoading.value = true
     loadError.value = ''
 
     try {
       const response = await listRoomTypes(params)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       roomTypes.value = Array.isArray(response?.data) ? response.data : []
       applyMeta(response?.meta)
       applySummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load room types.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -106,8 +131,13 @@ export function useRoomTypesApi() {
    * Fetch room types catalog (up to 100) for Physical Room filters and form selects.
    */
   async function fetchRoomTypeOptions() {
+    const sessionGen = getSessionGeneration()
+    const requestId = ++latestOptionsRequestId
     try {
       const response = await listRoomTypes({ per_page: 100, page: 1 })
+      if (requestId !== latestOptionsRequestId || sessionGen !== getSessionGeneration()) {
+        return roomTypeOptions.value
+      }
       roomTypeOptions.value = Array.isArray(response?.data) ? response.data : []
       applySummary(response?.summary)
       return roomTypeOptions.value
@@ -117,29 +147,38 @@ export function useRoomTypesApi() {
   }
 
   async function createRoomType(payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCreateRoomType(payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateRoomType(id, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateRoomType(id, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function deleteRoomType(id) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiDeleteRoomType(id)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

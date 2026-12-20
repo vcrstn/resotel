@@ -8,6 +8,7 @@ import {
   checkOutReservation as apiCheckOutReservation,
 } from '@/services/frontDeskService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const FRONT_DESK_TIMEZONE = 'Asia/Manila'
 
@@ -295,6 +296,48 @@ let lastArrivalsParams = {}
 let lastInHouseParams = {}
 let lastDeparturesParams = {}
 
+function resetFrontDeskSessionState() {
+  latestArrivalsRequestId++
+  latestInHouseRequestId++
+  latestDeparturesRequestId++
+  lastArrivalsParams = {}
+  lastInHouseParams = {}
+  lastDeparturesParams = {}
+
+  arrivals.value = []
+  arrivalsMeta.value = createDefaultMeta()
+  arrivalsSummary.value = null
+  arrivalsFilters.value = {
+    date: getTodayManilaIsoDate(),
+    status: 'all',
+    search: '',
+  }
+  isLoadingArrivals.value = false
+  arrivalsError.value = ''
+
+  inHouse.value = []
+  inHouseMeta.value = createDefaultMeta()
+  inHouseSummary.value = null
+  inHouseFilters.value = { search: '' }
+  isLoadingInHouse.value = false
+  inHouseError.value = ''
+
+  departures.value = []
+  departuresMeta.value = createDefaultMeta()
+  departuresSummary.value = null
+  departuresFilters.value = {
+    date: getTodayManilaIsoDate(),
+    status: 'all',
+    search: '',
+  }
+  isLoadingDepartures.value = false
+  departuresError.value = ''
+
+  isSubmitting.value = false
+}
+
+registerSessionCleanup('front-desk', resetFrontDeskSessionState)
+
 function buildArrivalsParamsFromFilters(overrides = {}) {
   const f = arrivalsFilters.value
   const params = {}
@@ -325,6 +368,7 @@ function buildDeparturesParamsFromFilters(overrides = {}) {
 export function useFrontDeskApi() {
   async function fetchArrivals(params) {
     const resolvedParams = params !== undefined ? { ...params } : buildArrivalsParamsFromFilters()
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestArrivalsRequestId
     lastArrivalsParams = { ...resolvedParams }
     isLoadingArrivals.value = true
@@ -332,19 +376,23 @@ export function useFrontDeskApi() {
 
     try {
       const response = await apiListArrivals(resolvedParams)
-      if (requestId !== latestArrivalsRequestId) return null
+      if (requestId !== latestArrivalsRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
 
       arrivals.value = Array.isArray(response?.data) ? response.data : []
       arrivalsMeta.value = normalizeMeta(response?.meta)
       arrivalsSummary.value = normalizeArrivalsSummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestArrivalsRequestId) return null
+      if (requestId !== latestArrivalsRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
       const parsed = parseApiError(error, 'Unable to load arrivals queue.')
       arrivalsError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestArrivalsRequestId) {
+      if (requestId === latestArrivalsRequestId && sessionGen === getSessionGeneration()) {
         isLoadingArrivals.value = false
       }
     }
@@ -364,6 +412,7 @@ export function useFrontDeskApi() {
 
   async function fetchInHouse(params) {
     const resolvedParams = params !== undefined ? { ...params } : buildInHouseParamsFromFilters()
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestInHouseRequestId
     lastInHouseParams = { ...resolvedParams }
     isLoadingInHouse.value = true
@@ -371,19 +420,23 @@ export function useFrontDeskApi() {
 
     try {
       const response = await apiListInHouse(resolvedParams)
-      if (requestId !== latestInHouseRequestId) return null
+      if (requestId !== latestInHouseRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
 
       inHouse.value = Array.isArray(response?.data) ? response.data : []
       inHouseMeta.value = normalizeMeta(response?.meta)
       inHouseSummary.value = normalizeInHouseSummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestInHouseRequestId) return null
+      if (requestId !== latestInHouseRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
       const parsed = parseApiError(error, 'Unable to load in-house guests.')
       inHouseError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestInHouseRequestId) {
+      if (requestId === latestInHouseRequestId && sessionGen === getSessionGeneration()) {
         isLoadingInHouse.value = false
       }
     }
@@ -399,6 +452,7 @@ export function useFrontDeskApi() {
 
   async function fetchDepartures(params) {
     const resolvedParams = params !== undefined ? { ...params } : buildDeparturesParamsFromFilters()
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestDeparturesRequestId
     lastDeparturesParams = { ...resolvedParams }
     isLoadingDepartures.value = true
@@ -406,19 +460,23 @@ export function useFrontDeskApi() {
 
     try {
       const response = await apiListDepartures(resolvedParams)
-      if (requestId !== latestDeparturesRequestId) return null
+      if (requestId !== latestDeparturesRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
 
       departures.value = Array.isArray(response?.data) ? response.data : []
       departuresMeta.value = normalizeMeta(response?.meta)
       departuresSummary.value = normalizeDeparturesSummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestDeparturesRequestId) return null
+      if (requestId !== latestDeparturesRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
       const parsed = parseApiError(error, 'Unable to load departures queue.')
       departuresError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestDeparturesRequestId) {
+      if (requestId === latestDeparturesRequestId && sessionGen === getSessionGeneration()) {
         isLoadingDepartures.value = false
       }
     }
@@ -437,29 +495,38 @@ export function useFrontDeskApi() {
   }
 
   async function assignRooms(reservationId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiAssignRooms(reservationId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function checkInReservation(reservationId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCheckInReservation(reservationId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function checkOutReservation(reservationId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCheckOutReservation(reservationId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

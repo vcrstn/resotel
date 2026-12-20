@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import api, { configureApiAuth } from '@/services/api'
 import { extractApiErrorMessage } from '@/services/errorUtils'
+import { getSessionGeneration, resetSessionState } from '@/services/sessionState'
 
 const AUTH_STORAGE_KEY = 'resotel_auth_session_v1'
 
@@ -111,7 +112,9 @@ export function clearAuth() {
   rememberMe.value = false
   user.value = null
   isInitialized.value = true
+  initPromise = null
   clearStorage()
+  resetSessionState()
 }
 
 export function setOnUnauthorizedHandler(handler) {
@@ -197,6 +200,9 @@ export function useAuth() {
         throw new Error('Unexpected authentication response from the server.')
       }
 
+      resetSessionState()
+      initPromise = null
+
       token.value = payload.token
       expiresAt.value = payload.expires_at || null
       rememberMe.value = Boolean(shouldRemember)
@@ -222,7 +228,12 @@ export function useAuth() {
       return null
     }
 
+    const requestSessionGen = getSessionGeneration()
     const response = await api.get('/auth/me')
+    if (requestSessionGen !== getSessionGeneration() || !token.value) {
+      return null
+    }
+
     const fetchedUser = response?.data?.user
     if (!fetchedUser) {
       clearAuth()
@@ -253,11 +264,18 @@ export function useAuth() {
     }
 
     if (!initPromise) {
+      const initSessionGen = getSessionGeneration()
       initPromise = (async () => {
         try {
           const fetched = await fetchCurrentUser()
+          if (initSessionGen !== getSessionGeneration()) {
+            return Boolean(token.value) && !isTokenExpired(expiresAt.value)
+          }
           return Boolean(fetched)
         } catch (error) {
+          if (initSessionGen !== getSessionGeneration()) {
+            return Boolean(token.value) && !isTokenExpired(expiresAt.value)
+          }
           const status = error?.response?.status
           if (status === 401 || status === 403 || !user.value) {
             clearAuth()
@@ -266,7 +284,9 @@ export function useAuth() {
           isInitialized.value = true
           return Boolean(token.value)
         } finally {
-          initPromise = null
+          if (initSessionGen === getSessionGeneration()) {
+            initPromise = null
+          }
         }
       })()
     }

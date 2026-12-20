@@ -9,6 +9,7 @@ import {
   deleteRoom as apiDeleteRoom,
 } from '@/services/roomsService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const FLOOR_OPTIONS = [
   { title: '1st Floor', value: 1 },
@@ -117,28 +118,48 @@ export function getAllowedManualTargetStatuses(
   return candidates
 }
 
+function createDefaultSummary() {
+  return {
+    total: 0,
+    available: 0,
+    occupied: 0,
+    cleaning: 0,
+    maintenance: 0,
+    inactive: 0,
+  }
+}
+
+function createDefaultMeta() {
+  return {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: 0,
+    to: 0,
+  }
+}
+
 const rooms = ref([])
-const summary = ref({
-  total: 0,
-  available: 0,
-  occupied: 0,
-  cleaning: 0,
-  maintenance: 0,
-  inactive: 0,
-})
-const meta = ref({
-  current_page: 1,
-  last_page: 1,
-  per_page: 10,
-  total: 0,
-  from: 0,
-  to: 0,
-})
+const summary = ref(createDefaultSummary())
+const meta = ref(createDefaultMeta())
 const isLoading = ref(false)
 const isSubmitting = ref(false)
 const loadError = ref('')
 
 let latestListRequestId = 0
+
+function resetRoomsSessionState() {
+  latestListRequestId++
+  rooms.value = []
+  summary.value = createDefaultSummary()
+  meta.value = createDefaultMeta()
+  isLoading.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+}
+
+registerSessionCleanup('rooms', resetRoomsSessionState)
 
 function applySummary(incoming) {
   if (!incoming || typeof incoming !== 'object') return
@@ -210,25 +231,26 @@ export function useRoomsApi() {
   ])
 
   async function fetchRooms(params = {}) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     isLoading.value = true
     loadError.value = ''
 
     try {
       const response = await listRooms(params)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       rooms.value = Array.isArray(response?.data) ? response.data : []
       applyMeta(response?.meta)
       applySummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load physical rooms.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -244,38 +266,50 @@ export function useRoomsApi() {
   }
 
   async function createRoom(payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCreateRoom(payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateRoom(id, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateRoom(id, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateRoomStatus(id, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateRoomStatus(id, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function deleteRoom(id) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiDeleteRoom(id)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

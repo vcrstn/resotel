@@ -10,6 +10,7 @@ import {
   assertValidReportCategory,
 } from '@/services/reportsService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export {
   REPORT_CATEGORIES,
@@ -147,6 +148,26 @@ const activeCategoryAbortControllers = {
 
 let latestExportRequestId = 0
 
+function resetReportsSessionState() {
+  for (const cat of REPORT_CATEGORIES) {
+    latestCategoryRequestIds[cat]++
+    if (activeCategoryAbortControllers[cat]) {
+      activeCategoryAbortControllers[cat].abort()
+      activeCategoryAbortControllers[cat] = null
+    }
+    reportsByCategory[cat].value = createCategoryState()
+  }
+
+  latestExportRequestId++
+  activeCategory.value = 'reservations'
+  isExporting.value = false
+  exportError.value = ''
+  parsedExportError.value = null
+  lastExportMeta.value = null
+}
+
+registerSessionCleanup('reports', resetReportsSessionState)
+
 export function useReportsApi() {
   const activeReport = computed(() => reportsByCategory[activeCategory.value].value)
 
@@ -188,6 +209,7 @@ export function useReportsApi() {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
     activeCategoryAbortControllers[normalizedCategory] = controller
 
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestCategoryRequestIds[normalizedCategory]
     const resolvedParams = params && typeof params === 'object' ? { ...params } : {}
 
@@ -202,7 +224,12 @@ export function useReportsApi() {
     try {
       const config = controller ? { signal: controller.signal } : {}
       const response = await apiGetReportByCategory(normalizedCategory, resolvedParams, config)
-      if (requestId !== latestCategoryRequestIds[normalizedCategory]) return null
+      if (
+        requestId !== latestCategoryRequestIds[normalizedCategory] ||
+        sessionGen !== getSessionGeneration()
+      ) {
+        return null
+      }
 
       stateRef.value = {
         ...stateRef.value,
@@ -221,7 +248,11 @@ export function useReportsApi() {
 
       return response
     } catch (error) {
-      if (requestId !== latestCategoryRequestIds[normalizedCategory] || isCanceledRequest(error)) {
+      if (
+        requestId !== latestCategoryRequestIds[normalizedCategory] ||
+        sessionGen !== getSessionGeneration() ||
+        isCanceledRequest(error)
+      ) {
         return null
       }
 
@@ -234,7 +265,10 @@ export function useReportsApi() {
       }
       return null
     } finally {
-      if (requestId === latestCategoryRequestIds[normalizedCategory]) {
+      if (
+        requestId === latestCategoryRequestIds[normalizedCategory] &&
+        sessionGen === getSessionGeneration()
+      ) {
         activeCategoryAbortControllers[normalizedCategory] = null
       }
     }
@@ -269,6 +303,7 @@ export function useReportsApi() {
    */
   async function exportCategoryReport(category, params = {}) {
     const normalizedCategory = assertValidReportCategory(category)
+    const sessionGen = getSessionGeneration()
     const exportRequestId = ++latestExportRequestId
     isExporting.value = true
     exportError.value = ''
@@ -276,7 +311,9 @@ export function useReportsApi() {
 
     try {
       const response = await apiExportReport(normalizedCategory, params)
-      if (exportRequestId !== latestExportRequestId) return null
+      if (exportRequestId !== latestExportRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
 
       const normalizedResponse = {
         category: response?.category || normalizedCategory,
@@ -292,13 +329,15 @@ export function useReportsApi() {
       lastExportMeta.value = normalizedResponse.export_meta
       return normalizedResponse
     } catch (error) {
-      if (exportRequestId !== latestExportRequestId) return null
+      if (exportRequestId !== latestExportRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
       const parsed = parseApiError(error, `Unable to export ${normalizedCategory} report.`)
       exportError.value = parsed.message
       parsedExportError.value = parsed
       throw error
     } finally {
-      if (exportRequestId === latestExportRequestId) {
+      if (exportRequestId === latestExportRequestId && sessionGen === getSessionGeneration()) {
         isExporting.value = false
       }
     }

@@ -8,6 +8,7 @@ import {
   voidPayment as apiVoidPayment,
 } from '@/services/paymentsService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const PAYMENT_METHOD_OPTIONS = [
   { title: 'Cash', value: 'cash' },
@@ -202,6 +203,24 @@ let latestDetailRequestId = 0
 let latestReservationPaymentsRequestId = 0
 let lastListParams = {}
 
+function resetPaymentsSessionState() {
+  latestListRequestId++
+  latestDetailRequestId++
+  latestReservationPaymentsRequestId++
+  lastListParams = {}
+  payments.value = []
+  meta.value = createDefaultMeta()
+  summary.value = null
+  filters.value = createDefaultFilters()
+  isLoading.value = false
+  isLoadingDetails.value = false
+  isLoadingReservationPayments.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+}
+
+registerSessionCleanup('payments', resetPaymentsSessionState)
+
 function buildParamsFromFilters(overrides = {}) {
   const f = filters.value
   const params = {}
@@ -222,6 +241,7 @@ function buildParamsFromFilters(overrides = {}) {
 export function usePaymentsApi() {
   async function fetchPayments(params) {
     const resolvedParams = params !== undefined ? { ...params } : buildParamsFromFilters()
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     lastListParams = { ...resolvedParams }
     isLoading.value = true
@@ -229,19 +249,19 @@ export function usePaymentsApi() {
 
     try {
       const response = await apiListPayments(resolvedParams)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       payments.value = Array.isArray(response?.data) ? response.data : []
       meta.value = normalizeMeta(response?.meta)
       summary.value = normalizePaymentSummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load payment records.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -260,22 +280,36 @@ export function usePaymentsApi() {
    * without mutating the main paginated payments ledger state.
    */
   async function fetchReservationPayments(reservationId) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestReservationPaymentsRequestId
     isLoadingReservationPayments.value = true
 
     try {
       const response = await apiGetReservationPayments(reservationId)
-      if (requestId !== latestReservationPaymentsRequestId) return null
+      if (
+        requestId !== latestReservationPaymentsRequestId ||
+        sessionGen !== getSessionGeneration()
+      ) {
+        return null
+      }
 
       return {
         payments: Array.isArray(response?.data) ? response.data : [],
         summary: response?.summary && typeof response.summary === 'object' ? response.summary : null,
       }
     } catch (error) {
-      if (requestId !== latestReservationPaymentsRequestId) return null
+      if (
+        requestId !== latestReservationPaymentsRequestId ||
+        sessionGen !== getSessionGeneration()
+      ) {
+        return null
+      }
       throw error
     } finally {
-      if (requestId === latestReservationPaymentsRequestId) {
+      if (
+        requestId === latestReservationPaymentsRequestId &&
+        sessionGen === getSessionGeneration()
+      ) {
         isLoadingReservationPayments.value = false
       }
     }
@@ -285,12 +319,13 @@ export function usePaymentsApi() {
    * Fetch a single payment record along with its backend-calculated remaining_refundable_amount.
    */
   async function fetchPaymentDetails(paymentId) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestDetailRequestId
     isLoadingDetails.value = true
 
     try {
       const response = await apiGetPayment(paymentId)
-      if (requestId !== latestDetailRequestId) return null
+      if (requestId !== latestDetailRequestId || sessionGen !== getSessionGeneration()) return null
 
       return {
         payment: response?.data || null,
@@ -301,39 +336,48 @@ export function usePaymentsApi() {
             : null,
       }
     } catch (error) {
-      if (requestId !== latestDetailRequestId) return null
+      if (requestId !== latestDetailRequestId || sessionGen !== getSessionGeneration()) return null
       throw error
     } finally {
-      if (requestId === latestDetailRequestId) {
+      if (requestId === latestDetailRequestId && sessionGen === getSessionGeneration()) {
         isLoadingDetails.value = false
       }
     }
   }
 
   async function recordPayment(reservationId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiRecordPayment(reservationId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function refundPayment(paymentId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiRefundPayment(paymentId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function voidPayment(paymentId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiVoidPayment(paymentId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

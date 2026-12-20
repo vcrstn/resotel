@@ -14,6 +14,7 @@ import {
   assertValidSettingsGroup,
 } from '@/services/settingsService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export {
   SETTINGS_GROUPS,
@@ -85,6 +86,25 @@ const fieldErrorsByGroup = ref(createEmptyGroupMap(() => ({})))
 let latestLoadRequestId = 0
 let activeLoadAbortController = null
 
+function resetSettingsSessionState() {
+  latestLoadRequestId++
+  if (activeLoadAbortController) {
+    activeLoadAbortController.abort()
+    activeLoadAbortController = null
+  }
+  settings.value = createEmptyGroupMap(null)
+  groupMeta.value = createEmptyGroupMap(() => ({ updated_at: null, updated_by: null }))
+  hasLoaded.value = false
+  isLoading.value = false
+  loadError.value = ''
+  parsedLoadError.value = null
+  savingGroups.value = createEmptyGroupMap(false)
+  saveErrors.value = createEmptyGroupMap('')
+  fieldErrorsByGroup.value = createEmptyGroupMap(() => ({}))
+}
+
+registerSessionCleanup('settings', resetSettingsSessionState)
+
 export function useSettingsApi() {
   const isSaving = computed(() => Object.values(savingGroups.value).some(Boolean))
 
@@ -129,6 +149,7 @@ export function useSettingsApi() {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
     activeLoadAbortController = controller
 
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestLoadRequestId
     isLoading.value = true
     loadError.value = ''
@@ -137,7 +158,7 @@ export function useSettingsApi() {
     try {
       const config = controller ? { signal: controller.signal } : {}
       const response = await apiGetSettings(config)
-      if (requestId !== latestLoadRequestId) return null
+      if (requestId !== latestLoadRequestId || sessionGen !== getSessionGeneration()) return null
 
       const incomingData = response?.data && typeof response.data === 'object' ? response.data : {}
       const incomingMeta = response?.meta && typeof response.meta === 'object' ? response.meta : {}
@@ -157,7 +178,11 @@ export function useSettingsApi() {
       hasLoaded.value = true
       return response
     } catch (error) {
-      if (requestId !== latestLoadRequestId || isCanceledRequest(error)) {
+      if (
+        requestId !== latestLoadRequestId ||
+        sessionGen !== getSessionGeneration() ||
+        isCanceledRequest(error)
+      ) {
         return null
       }
 
@@ -166,7 +191,7 @@ export function useSettingsApi() {
       parsedLoadError.value = parsed
       return null
     } finally {
-      if (requestId === latestLoadRequestId) {
+      if (requestId === latestLoadRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
         activeLoadAbortController = null
       }
@@ -190,6 +215,8 @@ export function useSettingsApi() {
       return null
     }
 
+    const sessionGen = getSessionGeneration()
+
     savingGroups.value = {
       ...savingGroups.value,
       [normalizedGroup]: true,
@@ -198,6 +225,7 @@ export function useSettingsApi() {
 
     try {
       const response = await apiUpdateSettingsGroup(normalizedGroup, payload)
+      if (sessionGen !== getSessionGeneration()) return null
 
       if (response?.data && typeof response.data === 'object') {
         settings.value = {
@@ -216,6 +244,7 @@ export function useSettingsApi() {
       hasLoaded.value = true
       return response
     } catch (error) {
+      if (sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to save settings.')
       saveErrors.value = {
         ...saveErrors.value,
@@ -227,9 +256,11 @@ export function useSettingsApi() {
       }
       throw error
     } finally {
-      savingGroups.value = {
-        ...savingGroups.value,
-        [normalizedGroup]: false,
+      if (sessionGen === getSessionGeneration()) {
+        savingGroups.value = {
+          ...savingGroups.value,
+          [normalizedGroup]: false,
+        }
       }
     }
   }

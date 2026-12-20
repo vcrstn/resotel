@@ -8,6 +8,7 @@ import {
   cancelReservation as apiCancelReservation,
 } from '@/services/reservationsService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const RESERVATION_STATUS_OPTIONS = [
   { title: 'Pending', value: 'pending' },
@@ -114,24 +115,32 @@ export function canConfirmReservation(reservation) {
   return reservation?.status === 'pending'
 }
 
+function createDefaultSummary() {
+  return {
+    total: 0,
+    pending: 0,
+    confirmed: 0,
+    checked_in: 0,
+    checked_out: 0,
+    cancelled: 0,
+    no_show: 0,
+  }
+}
+
+function createDefaultMeta() {
+  return {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: 0,
+    to: 0,
+  }
+}
+
 const reservations = ref([])
-const summary = ref({
-  total: 0,
-  pending: 0,
-  confirmed: 0,
-  checked_in: 0,
-  checked_out: 0,
-  cancelled: 0,
-  no_show: 0,
-})
-const meta = ref({
-  current_page: 1,
-  last_page: 1,
-  per_page: 10,
-  total: 0,
-  from: 0,
-  to: 0,
-})
+const summary = ref(createDefaultSummary())
+const meta = ref(createDefaultMeta())
 const availability = ref(null)
 const isLoading = ref(false)
 const isLoadingAvailability = ref(false)
@@ -142,6 +151,23 @@ const availabilityError = ref('')
 let latestListRequestId = 0
 let latestAvailabilityRequestId = 0
 let lastListParams = {}
+
+function resetReservationsSessionState() {
+  latestListRequestId++
+  latestAvailabilityRequestId++
+  lastListParams = {}
+  reservations.value = []
+  summary.value = createDefaultSummary()
+  meta.value = createDefaultMeta()
+  availability.value = null
+  isLoading.value = false
+  isLoadingAvailability.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+  availabilityError.value = ''
+}
+
+registerSessionCleanup('reservations', resetReservationsSessionState)
 
 function applySummary(incoming) {
   if (!incoming || typeof incoming !== 'object') return
@@ -214,6 +240,7 @@ export function useReservationsApi() {
   ])
 
   async function fetchReservations(params = {}) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     lastListParams = { ...params }
     isLoading.value = true
@@ -221,19 +248,19 @@ export function useReservationsApi() {
 
     try {
       const response = await listReservations(params)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       reservations.value = Array.isArray(response?.data) ? response.data : []
       applyMeta(response?.meta)
       applySummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load reservations.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -263,24 +290,29 @@ export function useReservationsApi() {
   }
 
   async function fetchAvailability(params = {}) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestAvailabilityRequestId
     isLoadingAvailability.value = true
     availabilityError.value = ''
 
     try {
       const response = await apiSearchAvailability(params)
-      if (requestId !== latestAvailabilityRequestId) return null
+      if (requestId !== latestAvailabilityRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
 
       availability.value = response?.data || null
       return availability.value
     } catch (error) {
-      if (requestId !== latestAvailabilityRequestId) return null
+      if (requestId !== latestAvailabilityRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
       const parsed = parseApiError(error, 'Unable to check room availability.')
       availabilityError.value = parsed.message
       availability.value = null
       return null
     } finally {
-      if (requestId === latestAvailabilityRequestId) {
+      if (requestId === latestAvailabilityRequestId && sessionGen === getSessionGeneration()) {
         isLoadingAvailability.value = false
       }
     }
@@ -294,29 +326,38 @@ export function useReservationsApi() {
   }
 
   async function createReservation(payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCreateReservation(payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateReservation(id, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateReservation(id, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function cancelReservation(id, cancellationReason = null) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCancelReservation(id, cancellationReason)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

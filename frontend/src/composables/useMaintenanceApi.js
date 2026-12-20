@@ -11,6 +11,7 @@ import {
   cancelMaintenanceRequest as apiCancelMaintenanceRequest,
 } from '@/services/maintenanceService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const MAINTENANCE_STATUS_OPTIONS = [
   { title: 'All', value: 'all' },
@@ -239,6 +240,22 @@ let latestListRequestId = 0
 let latestDetailRequestId = 0
 let lastListParams = {}
 
+function resetMaintenanceSessionState() {
+  latestListRequestId++
+  latestDetailRequestId++
+  lastListParams = {}
+  requests.value = []
+  meta.value = createDefaultMeta()
+  summary.value = null
+  filters.value = createDefaultFilters()
+  isLoading.value = false
+  isLoadingDetails.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+}
+
+registerSessionCleanup('maintenance', resetMaintenanceSessionState)
+
 function buildParamsFromFilters(overrides = {}) {
   const f = filters.value
   const params = {}
@@ -267,6 +284,7 @@ function buildParamsFromFilters(overrides = {}) {
 export function useMaintenanceApi() {
   async function fetchRequests(params) {
     const resolvedParams = params !== undefined ? { ...params } : buildParamsFromFilters()
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     lastListParams = { ...resolvedParams }
     isLoading.value = true
@@ -274,19 +292,19 @@ export function useMaintenanceApi() {
 
     try {
       const response = await apiListMaintenanceRequests(resolvedParams)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       requests.value = Array.isArray(response?.data) ? response.data : []
       meta.value = normalizeMeta(response?.meta)
       summary.value = normalizeMaintenanceSummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load maintenance requests.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -305,83 +323,105 @@ export function useMaintenanceApi() {
    * without mutating the main paginated queue state.
    */
   async function fetchRequestDetails(requestId) {
+    const sessionGen = getSessionGeneration()
     const token = ++latestDetailRequestId
     isLoadingDetails.value = true
 
     try {
       const response = await apiGetMaintenanceRequest(requestId)
-      if (token !== latestDetailRequestId) return null
+      if (token !== latestDetailRequestId || sessionGen !== getSessionGeneration()) return null
       return response?.data || null
     } catch (error) {
-      if (token !== latestDetailRequestId) return null
+      if (token !== latestDetailRequestId || sessionGen !== getSessionGeneration()) return null
       throw error
     } finally {
-      if (token === latestDetailRequestId) {
+      if (token === latestDetailRequestId && sessionGen === getSessionGeneration()) {
         isLoadingDetails.value = false
       }
     }
   }
 
   async function createRequest(payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCreateMaintenanceRequest(payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function assignStaff(requestId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiAssignMaintenanceStaff(requestId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function startRequest(requestId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiStartMaintenanceRequest(requestId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function reportCompletion(requestId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiReportMaintenanceCompletion(requestId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function verifyCloseRequest(requestId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiVerifyCloseMaintenanceRequest(requestId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateRequestStatus(requestId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateMaintenanceRequestStatus(requestId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function cancelRequest(requestId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCancelMaintenanceRequest(requestId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

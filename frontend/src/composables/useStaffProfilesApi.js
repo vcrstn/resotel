@@ -7,6 +7,7 @@ import {
   deleteStaffProfile as apiDeleteStaffProfile,
 } from '@/services/staffProfilesService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const STAFF_DEPARTMENT_OPTIONS = [
   { title: 'Administration', value: 'administration' },
@@ -41,36 +42,56 @@ export function getEmploymentStatusLabel(status) {
   return match ? match.title : String(status || '—')
 }
 
+function createDefaultSummary() {
+  return {
+    total: 0,
+    active: 0,
+    on_leave: 0,
+    inactive: 0,
+    terminated: 0,
+    with_account: 0,
+    without_account: 0,
+    by_department: {
+      administration: 0,
+      management: 0,
+      front_office: 0,
+      housekeeping: 0,
+      maintenance: 0,
+    },
+  }
+}
+
+function createDefaultMeta() {
+  return {
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    from: 0,
+    to: 0,
+  }
+}
+
 const staffProfiles = ref([])
-const summary = ref({
-  total: 0,
-  active: 0,
-  on_leave: 0,
-  inactive: 0,
-  terminated: 0,
-  with_account: 0,
-  without_account: 0,
-  by_department: {
-    administration: 0,
-    management: 0,
-    front_office: 0,
-    housekeeping: 0,
-    maintenance: 0,
-  },
-})
-const meta = ref({
-  current_page: 1,
-  last_page: 1,
-  per_page: 10,
-  total: 0,
-  from: 0,
-  to: 0,
-})
+const summary = ref(createDefaultSummary())
+const meta = ref(createDefaultMeta())
 const isLoading = ref(false)
 const isSubmitting = ref(false)
 const loadError = ref('')
 
 let latestListRequestId = 0
+
+function resetStaffProfilesSessionState() {
+  latestListRequestId++
+  staffProfiles.value = []
+  summary.value = createDefaultSummary()
+  meta.value = createDefaultMeta()
+  isLoading.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+}
+
+registerSessionCleanup('staff-profiles', resetStaffProfilesSessionState)
 
 function applySummary(incoming) {
   if (!incoming || typeof incoming !== 'object') return
@@ -150,25 +171,26 @@ export function useStaffProfilesApi() {
   ])
 
   async function fetchStaffProfiles(params = {}) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     isLoading.value = true
     loadError.value = ''
 
     try {
       const response = await listStaffProfiles(params)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       staffProfiles.value = Array.isArray(response?.data) ? response.data : []
       applyMeta(response?.meta)
       applySummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load staff directory.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -180,29 +202,38 @@ export function useStaffProfilesApi() {
   }
 
   async function createStaffProfile(payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCreateStaffProfile(payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateStaffProfile(id, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateStaffProfile(id, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function deleteStaffProfile(id) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiDeleteStaffProfile(id)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

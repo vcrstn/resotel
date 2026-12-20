@@ -11,6 +11,7 @@ import {
   cancelHousekeepingTask as apiCancelHousekeepingTask,
 } from '@/services/housekeepingService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export const HOUSEKEEPING_STATUS_OPTIONS = [
   { title: 'All', value: 'all' },
@@ -201,6 +202,22 @@ let latestListRequestId = 0
 let latestDetailRequestId = 0
 let lastListParams = {}
 
+function resetHousekeepingSessionState() {
+  latestListRequestId++
+  latestDetailRequestId++
+  lastListParams = {}
+  tasks.value = []
+  meta.value = createDefaultMeta()
+  summary.value = null
+  filters.value = createDefaultFilters()
+  isLoading.value = false
+  isLoadingDetails.value = false
+  isSubmitting.value = false
+  loadError.value = ''
+}
+
+registerSessionCleanup('housekeeping', resetHousekeepingSessionState)
+
 function buildParamsFromFilters(overrides = {}) {
   const f = filters.value
   const params = {}
@@ -226,6 +243,7 @@ function buildParamsFromFilters(overrides = {}) {
 export function useHousekeepingApi() {
   async function fetchTasks(params) {
     const resolvedParams = params !== undefined ? { ...params } : buildParamsFromFilters()
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestListRequestId
     lastListParams = { ...resolvedParams }
     isLoading.value = true
@@ -233,19 +251,19 @@ export function useHousekeepingApi() {
 
     try {
       const response = await apiListHousekeepingTasks(resolvedParams)
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
 
       tasks.value = Array.isArray(response?.data) ? response.data : []
       meta.value = normalizeMeta(response?.meta)
       summary.value = normalizeHousekeepingSummary(response?.summary)
       return response
     } catch (error) {
-      if (requestId !== latestListRequestId) return null
+      if (requestId !== latestListRequestId || sessionGen !== getSessionGeneration()) return null
       const parsed = parseApiError(error, 'Unable to load housekeeping tasks.')
       loadError.value = parsed.message
       return null
     } finally {
-      if (requestId === latestListRequestId) {
+      if (requestId === latestListRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
       }
     }
@@ -263,83 +281,105 @@ export function useHousekeepingApi() {
    * Fetch a single housekeeping task without mutating the main paginated queue state.
    */
   async function fetchTaskDetails(taskId) {
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestDetailRequestId
     isLoadingDetails.value = true
 
     try {
       const response = await apiGetHousekeepingTask(taskId)
-      if (requestId !== latestDetailRequestId) return null
+      if (requestId !== latestDetailRequestId || sessionGen !== getSessionGeneration()) return null
       return response?.data || null
     } catch (error) {
-      if (requestId !== latestDetailRequestId) return null
+      if (requestId !== latestDetailRequestId || sessionGen !== getSessionGeneration()) return null
       throw error
     } finally {
-      if (requestId === latestDetailRequestId) {
+      if (requestId === latestDetailRequestId && sessionGen === getSessionGeneration()) {
         isLoadingDetails.value = false
       }
     }
   }
 
   async function createTask(payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCreateHousekeepingTask(payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function assignStaff(taskId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiAssignHousekeepingStaff(taskId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function startTask(taskId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiStartHousekeepingTask(taskId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function reportCompletion(taskId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiReportHousekeepingCompletion(taskId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function confirmReadiness(taskId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiConfirmHousekeepingReadiness(taskId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function updateTaskStatus(taskId, payload) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiUpdateHousekeepingTaskStatus(taskId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 
   async function cancelTask(taskId, payload = {}) {
+    const sessionGen = getSessionGeneration()
     isSubmitting.value = true
     try {
       return await apiCancelHousekeepingTask(taskId, payload)
     } finally {
-      isSubmitting.value = false
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
     }
   }
 

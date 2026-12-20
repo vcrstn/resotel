@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getSessionGeneration } from './sessionState'
 
 /**
  * Configured Axios instance for the Resotel Laravel API.
@@ -32,6 +33,7 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = getAuthToken()
+  config._resotelSessionGeneration = getSessionGeneration()
   if (token) {
     config.headers = config.headers || {}
     config.headers.Authorization = `Bearer ${token}`
@@ -45,8 +47,18 @@ api.interceptors.response.use(
     const status = error?.response?.status
     const requestUrl = String(error?.config?.url || '')
     const isAuthLoginRequest = requestUrl.includes('/auth/login')
+    const isAuthLogoutRequest = requestUrl.includes('/auth/logout')
+    const requestSessionGen = error?.config?._resotelSessionGeneration
+    const isFromCurrentSession =
+      requestSessionGen === undefined || requestSessionGen === getSessionGeneration()
 
-    if (status === 401 && !isAuthLoginRequest && typeof handleUnauthorized === 'function') {
+    if (
+      status === 401 &&
+      !isAuthLoginRequest &&
+      !isAuthLogoutRequest &&
+      isFromCurrentSession &&
+      typeof handleUnauthorized === 'function'
+    ) {
       handleUnauthorized(error)
     }
 

@@ -6,6 +6,7 @@ import {
   isValidDashboardPeriod,
 } from '@/services/dashboardService'
 import { parseApiError } from '@/services/errorUtils'
+import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
 export { DASHBOARD_PERIODS, DASHBOARD_PERIOD_OPTIONS, isValidDashboardPeriod }
 
@@ -121,6 +122,24 @@ const parsedError = ref(null)
 let latestRequestId = 0
 let activeAbortController = null
 
+function resetDashboardSessionState() {
+  latestRequestId++
+  if (activeAbortController) {
+    activeAbortController.abort()
+    activeAbortController = null
+  }
+  period.value = 'week'
+  kpis.value = null
+  reservationOverview.value = null
+  roomAvailability.value = null
+  recentReservations.value = []
+  isLoading.value = false
+  loadError.value = ''
+  parsedError.value = null
+}
+
+registerSessionCleanup('dashboard', resetDashboardSessionState)
+
 export function useDashboardApi() {
   function cancelPendingRequest() {
     latestRequestId++
@@ -149,6 +168,7 @@ export function useDashboardApi() {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
     activeAbortController = controller
 
+    const sessionGen = getSessionGeneration()
     const requestId = ++latestRequestId
     isLoading.value = true
     loadError.value = ''
@@ -157,7 +177,7 @@ export function useDashboardApi() {
     try {
       const config = controller ? { signal: controller.signal } : {}
       const response = await apiGetDashboard({ period: requestedPeriod }, config)
-      if (requestId !== latestRequestId) return null
+      if (requestId !== latestRequestId || sessionGen !== getSessionGeneration()) return null
 
       kpis.value = normalizeDashboardKpis(response?.kpis)
       reservationOverview.value = normalizeReservationOverview(response?.reservation_overview)
@@ -168,7 +188,11 @@ export function useDashboardApi() {
 
       return response
     } catch (error) {
-      if (requestId !== latestRequestId || isCanceledRequest(error)) {
+      if (
+        requestId !== latestRequestId ||
+        sessionGen !== getSessionGeneration() ||
+        isCanceledRequest(error)
+      ) {
         return null
       }
       const parsed = parseApiError(error, 'Unable to load dashboard overview.')
@@ -176,7 +200,7 @@ export function useDashboardApi() {
       parsedError.value = parsed
       return null
     } finally {
-      if (requestId === latestRequestId) {
+      if (requestId === latestRequestId && sessionGen === getSessionGeneration()) {
         isLoading.value = false
         activeAbortController = null
       }

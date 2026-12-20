@@ -430,4 +430,200 @@ class ReportApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['category']);
     }
+
+    public function test_revenue_report_search_filters_total_billed_and_outstanding_balance_consistently(): void
+    {
+        $admin = $this->createUserWithRole(UserRole::ADMIN);
+        Sanctum::actingAs($admin);
+
+        $guestAlicia = Guest::query()->create([
+            'first_name' => 'Alicia',
+            'last_name' => 'Gomez',
+            'phone' => '+63 917 500 0001',
+        ]);
+
+        $guestBenito = Guest::query()->create([
+            'first_name' => 'Benito',
+            'last_name' => 'Cruz',
+            'phone' => '+63 917 500 0002',
+        ]);
+
+        // Reservation A: billed 5000.00, 2 payments totaling 3000.00 -> outstanding 2000.00
+        $resA = Reservation::query()->create([
+            'reservation_code' => 'RSV-SRCH-001',
+            'primary_guest_id' => $guestAlicia->id,
+            'check_in_date' => '2026-12-10',
+            'check_out_date' => '2026-12-12',
+            'guests_count' => 2,
+            'status' => ReservationStatus::CONFIRMED,
+            'payment_status' => PaymentStatus::PARTIAL,
+            'preferred_payment_method' => PaymentMethod::CARD,
+            'total_amount' => 5000.00,
+            'created_by' => $admin->id,
+        ]);
+
+        // Reservation B: billed 8000.00, paid 4500.00 - refund 500.00 = 4000.00 -> outstanding 4000.00
+        $resB = Reservation::query()->create([
+            'reservation_code' => 'RSV-SRCH-002',
+            'primary_guest_id' => $guestBenito->id,
+            'check_in_date' => '2026-12-12',
+            'check_out_date' => '2026-12-15',
+            'guests_count' => 2,
+            'status' => ReservationStatus::CHECKED_IN,
+            'payment_status' => PaymentStatus::PARTIAL,
+            'preferred_payment_method' => PaymentMethod::ONLINE,
+            'total_amount' => 8000.00,
+            'created_by' => $admin->id,
+        ]);
+
+        // Reservation Unpaid: billed 3000.00, 0 payments -> included only when unfiltered
+        Reservation::query()->create([
+            'reservation_code' => 'RSV-SRCH-UNPAID',
+            'primary_guest_id' => $guestAlicia->id,
+            'check_in_date' => '2026-12-15',
+            'check_out_date' => '2026-12-16',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CONFIRMED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'preferred_payment_method' => PaymentMethod::CASH,
+            'total_amount' => 3000.00,
+            'created_by' => $admin->id,
+        ]);
+
+        // Cancelled reservation: excluded from total_billed & outstanding even if a payment matches search
+        $resCancelled = Reservation::query()->create([
+            'reservation_code' => 'RSV-SRCH-CXL',
+            'primary_guest_id' => $guestBenito->id,
+            'check_in_date' => '2026-12-14',
+            'check_out_date' => '2026-12-16',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CANCELLED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'preferred_payment_method' => PaymentMethod::CASH,
+            'total_amount' => 9000.00,
+            'created_by' => $admin->id,
+        ]);
+
+        $paidAt = static fn (int $day, int $hour): Carbon => Carbon::create(2026, 12, $day, $hour, 0, 0, 'Asia/Manila')
+            ->setTimezone(config('app.timezone'));
+
+        Payment::query()->create([
+            'payment_code' => 'PAY-SRCH-A1',
+            'reservation_id' => $resA->id,
+            'guest_id' => $guestAlicia->id,
+            'transaction_type' => PaymentTransactionType::PAYMENT,
+            'method' => PaymentMethod::CARD,
+            'amount' => 2000.00,
+            'status' => PaymentRecordStatus::COMPLETED,
+            'paid_at' => $paidAt(10, 10),
+            'received_by' => $admin->id,
+        ]);
+
+        Payment::query()->create([
+            'payment_code' => 'PAY-SRCH-A2',
+            'reservation_id' => $resA->id,
+            'guest_id' => $guestAlicia->id,
+            'transaction_type' => PaymentTransactionType::PAYMENT,
+            'method' => PaymentMethod::CASH,
+            'amount' => 1000.00,
+            'status' => PaymentRecordStatus::COMPLETED,
+            'paid_at' => $paidAt(11, 14),
+            'received_by' => $admin->id,
+        ]);
+
+        Payment::query()->create([
+            'payment_code' => 'PAY-SRCH-B1',
+            'reservation_id' => $resB->id,
+            'guest_id' => $guestBenito->id,
+            'transaction_type' => PaymentTransactionType::PAYMENT,
+            'method' => PaymentMethod::ONLINE,
+            'reference_number' => 'GCASH-9988',
+            'amount' => 4500.00,
+            'status' => PaymentRecordStatus::COMPLETED,
+            'paid_at' => $paidAt(12, 11),
+            'received_by' => $admin->id,
+        ]);
+
+        Payment::query()->create([
+            'payment_code' => 'REF-SRCH-B1',
+            'reservation_id' => $resB->id,
+            'guest_id' => $guestBenito->id,
+            'transaction_type' => PaymentTransactionType::REFUND,
+            'method' => PaymentMethod::ONLINE,
+            'amount' => 500.00,
+            'status' => PaymentRecordStatus::COMPLETED,
+            'paid_at' => $paidAt(13, 15),
+            'received_by' => $admin->id,
+        ]);
+
+        Payment::query()->create([
+            'payment_code' => 'PAY-SRCH-CXL',
+            'reservation_id' => $resCancelled->id,
+            'guest_id' => $guestBenito->id,
+            'transaction_type' => PaymentTransactionType::PAYMENT,
+            'method' => PaymentMethod::CASH,
+            'amount' => 9000.00,
+            'status' => PaymentRecordStatus::VOIDED,
+            'paid_at' => $paidAt(14, 12),
+            'received_by' => $admin->id,
+            'voided_at' => $paidAt(14, 13),
+            'voided_by' => $admin->id,
+            'void_reason' => 'Cancelled booking',
+        ]);
+
+        // 1. Unfiltered period summary preserves full period billed/outstanding (including unpaid reservation)
+        $unfiltered = $this->getJson('/api/reports/revenue?date_from=2026-12-01&date_to=2026-12-20')
+            ->assertOk();
+        $this->assertEquals(16000.00, $unfiltered->json('summary.total_billed'));
+        $this->assertEquals(9000.00, $unfiltered->json('summary.outstanding_balance'));
+        $this->assertEquals(7500.00, $unfiltered->json('summary.total_collected'));
+        $this->assertEquals(500.00, $unfiltered->json('summary.total_refunded'));
+        $this->assertEquals(7000.00, $unfiltered->json('summary.net_collected'));
+        $unfiltered->assertJsonPath('summary.transactions_count', 5);
+
+        // 2. Search matching multiple payments on Reservation A must not double-count billed/outstanding
+        $searchAlicia = $this->getJson('/api/reports/revenue?date_from=2026-12-01&date_to=2026-12-20&search=Alicia')
+            ->assertOk();
+        $this->assertEquals(5000.00, $searchAlicia->json('summary.total_billed'));
+        $this->assertEquals(2000.00, $searchAlicia->json('summary.outstanding_balance'));
+        $this->assertEquals(3000.00, $searchAlicia->json('summary.total_collected'));
+        $this->assertEquals(3000.00, $searchAlicia->json('summary.net_collected'));
+        $searchAlicia->assertJsonPath('summary.transactions_count', 2);
+
+        // 3. Search by payment reference_number scopes billed/outstanding strictly to Reservation B
+        $searchRef = $this->getJson('/api/reports/revenue?date_from=2026-12-01&date_to=2026-12-20&search=GCASH-9988')
+            ->assertOk();
+        $this->assertEquals(8000.00, $searchRef->json('summary.total_billed'));
+        $this->assertEquals(4000.00, $searchRef->json('summary.outstanding_balance'));
+        $this->assertEquals(4500.00, $searchRef->json('summary.total_collected'));
+        $this->assertEquals(0.0, $searchRef->json('summary.total_refunded'));
+        $this->assertEquals(4500.00, $searchRef->json('summary.net_collected'));
+        $searchRef->assertJsonPath('summary.transactions_count', 1);
+
+        // 4. Search matching only a cancelled reservation's payment keeps billed/outstanding at zero
+        $searchCancelled = $this->getJson('/api/reports/revenue?date_from=2026-12-01&date_to=2026-12-20&search=PAY-SRCH-CXL')
+            ->assertOk();
+        $this->assertEquals(0.0, $searchCancelled->json('summary.total_billed'));
+        $this->assertEquals(0.0, $searchCancelled->json('summary.outstanding_balance'));
+        $this->assertEquals(0.0, $searchCancelled->json('summary.net_collected'));
+        $searchCancelled->assertJsonPath('summary.transactions_count', 1);
+
+        // 5. Empty search results return zero across all summary metrics
+        $emptySearch = $this->getJson('/api/reports/revenue?date_from=2026-12-01&date_to=2026-12-20&search=NO-SUCH-MATCH')
+            ->assertOk();
+        $this->assertEquals(0.0, $emptySearch->json('summary.total_billed'));
+        $this->assertEquals(0.0, $emptySearch->json('summary.outstanding_balance'));
+        $this->assertEquals(0.0, $emptySearch->json('summary.total_collected'));
+        $this->assertEquals(0.0, $emptySearch->json('summary.total_refunded'));
+        $this->assertEquals(0.0, $emptySearch->json('summary.net_collected'));
+        $emptySearch->assertJsonPath('summary.transactions_count', 0);
+        $emptySearch->assertJsonPath('meta.total', 0);
+
+        // 6. Export endpoint reflects the exact same search-filtered summary
+        $exportAlicia = $this->getJson('/api/reports/revenue/export?date_from=2026-12-01&date_to=2026-12-20&search=Alicia')
+            ->assertOk();
+        $this->assertEquals(5000.00, $exportAlicia->json('summary.total_billed'));
+        $this->assertEquals(2000.00, $exportAlicia->json('summary.outstanding_balance'));
+        $exportAlicia->assertJsonPath('export_meta.total_matching', 2);
+    }
 }

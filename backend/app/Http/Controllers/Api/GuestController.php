@@ -10,6 +10,7 @@ use App\Http\Resources\GuestResource;
 use App\Models\ActivityLog;
 use App\Models\Guest;
 use App\Models\Reservation;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -20,10 +21,14 @@ use Symfony\Component\HttpFoundation\Response;
 
 class GuestController extends Controller
 {
+    private const TIMEZONE = 'Asia/Manila';
+
     public function index(Request $request): AnonymousResourceCollection
     {
-        $monthStart = now()->startOfMonth();
-        $monthEnd = now()->endOfMonth();
+        $nowManila = CarbonImmutable::now(self::TIMEZONE);
+        $appTimezone = (string) config('app.timezone', 'UTC');
+        $monthStart = $nowManila->startOfMonth()->setTimezone($appTimezone);
+        $monthEnd = $nowManila->endOfMonth()->setTimezone($appTimezone);
 
         $query = $this->withStayIndicators(
             Guest::query()
@@ -313,7 +318,7 @@ class GuestController extends Controller
     }
 
     /**
-     * New This Month: guest profile created within the current calendar month (app timezone).
+     * New This Month: guest profile created within the current Asia/Manila calendar month.
      *
      * @param  Builder<Guest>  $query
      */

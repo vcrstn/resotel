@@ -14,6 +14,7 @@ use App\Models\Permission;
 use App\Models\Reservation;
 use App\Models\Role;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -416,5 +417,71 @@ class GuestApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.is_currently_staying', true)
             ->assertJsonPath('data.last_stay_date', '2026-10-10');
+    }
+
+    public function test_new_this_month_uses_explicit_asia_manila_month_boundary_even_when_app_timezone_is_utc(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        $originalTimezone = config('app.timezone');
+
+        try {
+            // Simulate a server/test environment running in UTC while hotel business dates remain Asia/Manila
+            config(['app.timezone' => 'UTC']);
+
+            // 2026-12-01 01:00:00 Asia/Manila === 2026-11-30 17:00:00 UTC (UTC is still November; Manila is December)
+            Carbon::setTestNow(Carbon::create(2026, 12, 1, 1, 0, 0, 'Asia/Manila')->setTimezone('UTC'));
+
+            // Created 2026-11-30 23:30:00 Manila (15:30:00 UTC) -> previous Manila month (excluded)
+            $beforeManilaMonth = Guest::query()->create([
+                'first_name' => 'November',
+                'last_name' => 'Guest',
+                'phone' => '+63 917 800 0001',
+            ]);
+            $beforeTs = Carbon::create(2026, 11, 30, 23, 30, 0, 'Asia/Manila')->setTimezone('UTC');
+            $beforeManilaMonth->forceFill(['created_at' => $beforeTs, 'updated_at' => $beforeTs])->save();
+
+            // Created 2026-12-01 00:30:00 Manila (2026-11-30 16:30:00 UTC) -> current Manila month (included)
+            $startOfManilaMonth = Guest::query()->create([
+                'first_name' => 'Midnight',
+                'last_name' => 'Manila',
+                'phone' => '+63 917 800 0002',
+            ]);
+            $startTs = Carbon::create(2026, 12, 1, 0, 30, 0, 'Asia/Manila')->setTimezone('UTC');
+            $startOfManilaMonth->forceFill(['created_at' => $startTs, 'updated_at' => $startTs])->save();
+
+            // Created 2026-12-31 23:59:59 Manila (2026-12-31 15:59:59 UTC) -> end of December Manila (included)
+            $endOfManilaMonth = Guest::query()->create([
+                'first_name' => 'YearEnd',
+                'last_name' => 'Manila',
+                'phone' => '+63 917 800 0003',
+            ]);
+            $endTs = Carbon::create(2026, 12, 31, 23, 59, 59, 'Asia/Manila')->setTimezone('UTC');
+            $endOfManilaMonth->forceFill(['created_at' => $endTs, 'updated_at' => $endTs])->save();
+
+            // Created 2027-01-01 00:00:00 Manila (2026-12-31 16:00:00 UTC) -> next Manila month (excluded)
+            $nextManilaMonth = Guest::query()->create([
+                'first_name' => 'January',
+                'last_name' => 'NextYear',
+                'phone' => '+63 917 800 0004',
+            ]);
+            $nextTs = Carbon::create(2027, 1, 1, 0, 0, 0, 'Asia/Manila')->setTimezone('UTC');
+            $nextManilaMonth->forceFill(['created_at' => $nextTs, 'updated_at' => $nextTs])->save();
+
+            $res = $this->getJson('/api/guests?category=new')
+                ->assertOk()
+                ->assertJsonPath('summary.total', 4)
+                ->assertJsonPath('summary.new_this_month', 2)
+                ->assertJsonPath('meta.total', 2);
+
+            $this->assertEqualsCanonicalizing(
+                [$startOfManilaMonth->id, $endOfManilaMonth->id],
+                collect($res->json('data'))->pluck('id')->all()
+            );
+        } finally {
+            Carbon::setTestNow();
+            config(['app.timezone' => $originalTimezone]);
+        }
     }
 }

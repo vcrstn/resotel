@@ -553,7 +553,7 @@ class ReportController extends Controller
     {
         $paymentRows = $this->buildRevenuePaymentsQuery($period, $search)
             ->toBase()
-            ->select(['status', 'transaction_type', 'method', 'amount', 'paid_at'])
+            ->select(['reservation_id', 'status', 'transaction_type', 'method', 'amount', 'paid_at'])
             ->get();
 
         $totalCollectedCents = 0;
@@ -613,8 +613,24 @@ class ReportController extends Controller
 
         $netCollectedCents = $totalCollectedCents - $totalRefundedCents;
 
-        // Authoritative billed & outstanding totals for non-cancelled reservations with check_in_date in period
-        [$totalBilledCents, $outstandingBalanceCents] = $this->computePeriodReservationFinancials($period);
+        // Authoritative billed & outstanding totals:
+        // - Unfiltered: non-cancelled reservations with check_in_date in period.
+        // - Filtered by search: distinct non-cancelled reservations linked to the filtered payments.
+        $matchedReservationIds = null;
+        if ($search !== null) {
+            $matchedReservationIds = $paymentRows
+                ->pluck('reservation_id')
+                ->filter(static fn (mixed $id): bool => $id !== null)
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        [$totalBilledCents, $outstandingBalanceCents] = $this->computePeriodReservationFinancials(
+            $period,
+            $matchedReservationIds
+        );
 
         $series = [];
         foreach ($buckets as $idx => $bucket) {
@@ -663,13 +679,22 @@ class ReportController extends Controller
 
     /**
      * Compute total_billed and authoritative outstanding_balance (in centavos)
-     * across non-cancelled reservations whose check_in_date falls within the period.
+     * across non-cancelled reservations.
+     *
+     * When $reservationIds is null (unfiltered revenue report), scopes to reservations
+     * whose check_in_date falls within the period. When $reservationIds is provided
+     * (search-filtered revenue report), scopes strictly to those matched reservations.
      *
      * @param  array<string, mixed>  $period
+     * @param  list<int>|null  $reservationIds
      * @return array{0: int, 1: int}
      */
-    private function computePeriodReservationFinancials(array $period): array
+    private function computePeriodReservationFinancials(array $period, ?array $reservationIds = null): array
     {
+        if ($reservationIds === []) {
+            return [0, 0];
+        }
+
         $completedTotalsSubquery = DB::table('payments')
             ->where('status', PaymentRecordStatus::COMPLETED->value)
             ->selectRaw(
@@ -683,31 +708,43 @@ class ReportController extends Controller
             )
             ->groupBy('reservation_id');
 
-        $rows = DB::table('reservations')
-            ->leftJoinSub($completedTotalsSubquery, 'pay_agg', static function ($join): void {
-                $join->on('pay_agg.reservation_id', '=', 'reservations.id');
-            })
-            ->where('reservations.status', '!=', ReservationStatus::CANCELLED->value)
-            ->whereDate('reservations.check_in_date', '>=', $period['date_from'])
-            ->whereDate('reservations.check_in_date', '<=', $period['date_to'])
-            ->select([
-                'reservations.total_amount',
-                'pay_agg.total_paid',
-                'pay_agg.total_refunded',
-            ])
-            ->get();
-
         $totalBilledCents = 0;
         $outstandingCents = 0;
 
-        foreach ($rows as $row) {
-            $billedCents = $this->paymentService->toCents((string) $row->total_amount);
-            $paidCents = $this->paymentService->toCents((string) ($row->total_paid ?? '0'));
-            $refundedCents = $this->paymentService->toCents((string) ($row->total_refunded ?? '0'));
-            $effectivePaidCents = max(0, $paidCents - $refundedCents);
+        $chunks = $reservationIds === null ? [null] : array_chunk($reservationIds, 500);
 
-            $totalBilledCents += $billedCents;
-            $outstandingCents += max(0, $billedCents - $effectivePaidCents);
+        foreach ($chunks as $idChunk) {
+            $query = DB::table('reservations')
+                ->leftJoinSub($completedTotalsSubquery, 'pay_agg', static function ($join): void {
+                    $join->on('pay_agg.reservation_id', '=', 'reservations.id');
+                })
+                ->where('reservations.status', '!=', ReservationStatus::CANCELLED->value);
+
+            if ($idChunk === null) {
+                $query
+                    ->whereDate('reservations.check_in_date', '>=', $period['date_from'])
+                    ->whereDate('reservations.check_in_date', '<=', $period['date_to']);
+            } else {
+                $query->whereIn('reservations.id', $idChunk);
+            }
+
+            $rows = $query
+                ->select([
+                    'reservations.total_amount',
+                    'pay_agg.total_paid',
+                    'pay_agg.total_refunded',
+                ])
+                ->get();
+
+            foreach ($rows as $row) {
+                $billedCents = $this->paymentService->toCents((string) $row->total_amount);
+                $paidCents = $this->paymentService->toCents((string) ($row->total_paid ?? '0'));
+                $refundedCents = $this->paymentService->toCents((string) ($row->total_refunded ?? '0'));
+                $effectivePaidCents = max(0, $paidCents - $refundedCents);
+
+                $totalBilledCents += $billedCents;
+                $outstandingCents += max(0, $billedCents - $effectivePaidCents);
+            }
         }
 
         return [$totalBilledCents, $outstandingCents];

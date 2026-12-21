@@ -17,7 +17,7 @@
       class="sidebar-brand d-flex flex-column justify-center px-4"
       :class="brandContainerClasses"
     >
-      <router-link to="/" class="text-decoration-none" @click="handleNavClick">
+      <router-link to="/dashboard" class="text-decoration-none" @click="handleNavClick">
         <ResotelLogo
           :compact="false"
           :stacked="!isCompactHeight"
@@ -194,7 +194,7 @@ async function handleSignOut() {
 }
 
 const primaryNavItems = [
-  { title: 'Dashboard', icon: 'mdi-home-outline', to: '/', exact: true, permission: 'dashboard.view' },
+  { title: 'Dashboard', icon: 'mdi-home-outline', to: '/dashboard', exact: true, permission: 'dashboard.view' },
   { title: 'Check In', icon: 'mdi-door-open', to: '/check-in', permission: 'front_desk.check_in' },
   { title: 'Check Out', icon: 'mdi-exit-run', to: '/check-out', permission: 'front_desk.check_out' },
   { title: 'Reservations', icon: 'mdi-calendar-check-outline', to: '/reservations', permission: 'reservations.view' },

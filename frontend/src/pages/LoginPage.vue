@@ -229,7 +229,7 @@ function resolveRedirectTarget() {
   if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')) {
     return redirect
   }
-  return '/'
+  return '/dashboard'
 }
 
 function handleForgotPassword() {

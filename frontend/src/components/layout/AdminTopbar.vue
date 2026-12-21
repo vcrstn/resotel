@@ -133,7 +133,7 @@
               v-if="can('dashboard.view')"
               prepend-icon="mdi-view-dashboard-outline"
               title="Dashboard"
-              to="/"
+              to="/dashboard"
             />
             <v-list-item
               v-if="can('settings.view')"

@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { setOnUnauthorizedHandler, useAuth } from '@/composables/useAuth'
 
 import AdminLayout from '@/layouts/AdminLayout.vue'
+import LandingPage from '@/pages/LandingPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
 import DashboardPage from '@/pages/DashboardPage.vue'
 import RoomsPage from '@/pages/RoomsPage.vue'
@@ -19,6 +20,15 @@ import UnauthorizedPage from '@/pages/UnauthorizedPage.vue'
 
 const routes = [
   {
+    path: '/',
+    name: 'Landing',
+    component: LandingPage,
+    meta: {
+      title: 'Resotel — Stay. Relax. Reconnect.',
+      public: true,
+    },
+  },
+  {
     path: '/login',
     name: 'Login',
     component: LoginPage,
@@ -29,14 +39,14 @@ const routes = [
     },
   },
   {
-    path: '/',
+    path: '/_admin',
     component: AdminLayout,
     meta: {
       requiresAuth: true,
     },
     children: [
       {
-        path: '',
+        path: '/dashboard',
         name: 'Dashboard',
         component: DashboardPage,
         meta: {
@@ -47,11 +57,7 @@ const routes = [
         },
       },
       {
-        path: 'dashboard',
-        redirect: { name: 'Dashboard' },
-      },
-      {
-        path: 'check-in',
+        path: '/check-in',
         name: 'CheckIn',
         component: CheckInPage,
         meta: {
@@ -62,7 +68,7 @@ const routes = [
         },
       },
       {
-        path: 'check-out',
+        path: '/check-out',
         name: 'CheckOut',
         component: CheckOutPage,
         meta: {
@@ -73,7 +79,7 @@ const routes = [
         },
       },
       {
-        path: 'rooms',
+        path: '/rooms',
         name: 'Rooms',
         component: RoomsPage,
         meta: {
@@ -84,7 +90,7 @@ const routes = [
         },
       },
       {
-        path: 'reservations',
+        path: '/reservations',
         name: 'Reservations',
         component: ReservationsPage,
         meta: {
@@ -95,7 +101,7 @@ const routes = [
         },
       },
       {
-        path: 'guests',
+        path: '/guests',
         name: 'Guests',
         component: GuestsPage,
         meta: {
@@ -106,7 +112,7 @@ const routes = [
         },
       },
       {
-        path: 'payments',
+        path: '/payments',
         name: 'Payments',
         component: PaymentsPage,
         meta: {
@@ -117,19 +123,19 @@ const routes = [
         },
       },
       {
-        path: 'check-in-out',
+        path: '/check-in-out',
         redirect: { name: 'CheckIn' },
       },
       {
-        path: 'check-in-out/check-in',
+        path: '/check-in-out/check-in',
         redirect: { name: 'CheckIn' },
       },
       {
-        path: 'check-in-out/check-out',
+        path: '/check-in-out/check-out',
         redirect: { name: 'CheckOut' },
       },
       {
-        path: 'housekeeping',
+        path: '/housekeeping',
         name: 'Housekeeping',
         component: HousekeepingPage,
         meta: {
@@ -140,7 +146,7 @@ const routes = [
         },
       },
       {
-        path: 'maintenance',
+        path: '/maintenance',
         name: 'Maintenance',
         component: MaintenancePage,
         meta: {
@@ -151,7 +157,7 @@ const routes = [
         },
       },
       {
-        path: 'staff',
+        path: '/staff',
         name: 'StaffDirectory',
         component: StaffDirectoryPage,
         meta: {
@@ -162,7 +168,7 @@ const routes = [
         },
       },
       {
-        path: 'reports',
+        path: '/reports',
         name: 'Reports',
         component: ReportsPage,
         meta: {
@@ -173,7 +179,7 @@ const routes = [
         },
       },
       {
-        path: 'settings',
+        path: '/settings',
         name: 'Settings',
         component: SettingsPage,
         meta: {
@@ -184,7 +190,7 @@ const routes = [
         },
       },
       {
-        path: 'unauthorized',
+        path: '/unauthorized',
         name: 'Unauthorized',
         component: UnauthorizedPage,
         meta: {

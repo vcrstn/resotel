@@ -1,172 +1,209 @@
 <template>
-  <div class="login-page fill-height d-flex align-center justify-center pa-4">
-    <!-- Top-Right Theme Toggle -->
-    <div class="login-topbar d-flex align-center ga-3">
-      <v-btn
-        variant="tonal"
-        color="secondary"
-        size="small"
-        prepend-icon="mdi-theme-light-dark"
-        class="text-none"
-        @click="toggleTheme"
-      >
-        {{ isDark ? 'Light Mode' : 'Dark Mode' }}
-      </v-btn>
-    </div>
+  <div class="login-split-shell">
+    <!-- Left Half: Hero / Brand Panel -->
+    <section class="login-hero-panel" aria-label="Resotel Brand Overview">
+      <img
+        :src="loginBg"
+        alt=""
+        aria-hidden="true"
+        class="login-hero-panel__bg"
+      />
+      <div class="login-hero-panel__scrim" aria-hidden="true" />
 
-    <v-container style="max-width: 1020px">
-      <v-card class="login-container-card overflow-hidden rounded-xl elevation-8">
-        <v-row no-gutters>
-          <!-- Left Brand Showcase Column matching uploaded Login UI -->
-          <v-col
-            cols="12"
-            md="6"
-            class="login-brand-panel d-flex flex-column align-center justify-center pa-8 pa-md-12 text-center"
+      <div class="login-hero-panel__content">
+        <!-- Brand Header Row -->
+        <div class="login-brand-row">
+          <div class="login-brand-row__mark">
+            <ResotelLogo
+              :compact="true"
+              :stacked="false"
+              :show-tagline="false"
+              icon-color="#E5B45C"
+              :icon-size="52"
+            />
+            <span class="login-brand-row__wordmark">RESOTEL</span>
+          </div>
+          <span class="login-brand-row__badge">MANAGEMENT</span>
+        </div>
+
+        <!-- Editorial Serif Headline -->
+        <h1 class="login-hero-panel__headline">
+          Sign in to your
+          <br />
+          hospitality <em class="login-hero-panel__accent">workspace.</em>
+        </h1>
+
+        <!-- Supporting Subtext -->
+        <p class="login-hero-panel__subtext">
+          Stay. Relax. Reconnect. Manage reservations, guests, and daily operations in one cohesive system.
+        </p>
+
+        <!-- Feature Pills -->
+        <div class="login-feature-pills" aria-label="Platform capabilities">
+          <span
+            v-for="pill in featurePills"
+            :key="pill"
+            class="login-feature-pill"
           >
-            <div class="login-brand-panel__inner">
-              <ResotelLogo
-                :stacked="true"
-                :icon-size="92"
-                title-size="2rem"
-                tagline-size="0.82rem"
-              />
+            {{ pill }}
+          </span>
+        </div>
+      </div>
+    </section>
 
-              <p class="text-body-2 text-grey-lighten-2 mt-6 mb-0" style="max-width: 310px">
-                Modern hospitality management for reservations, guest experiences, and front-desk operations.
-              </p>
+    <!-- Right Half: Solid Midnight Navy Form Panel -->
+    <main class="login-form-panel">
+      <section class="login-card" aria-labelledby="login-card-title">
+        <h2 id="login-card-title" class="login-card__title">Welcome back</h2>
 
-              <div class="d-flex justify-center ga-4 mt-8 text-caption text-grey-lighten-1">
-                <span class="d-inline-flex align-center ga-1">
-                  <v-icon icon="mdi-shield-check-outline" size="16" color="#EFBF04" />
-                  Front Desk Portal
-                </span>
-                <span class="d-inline-flex align-center ga-1">
-                  <v-icon icon="mdi-star-four-points-outline" size="16" color="#EFBF04" />
-                  Resotel Suite v1.0
-                </span>
-              </div>
-            </div>
-          </v-col>
+        <v-alert
+          v-if="errorMessage"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="login-card__alert mb-5 text-body-2"
+          closable
+          @click:close="errorMessage = ''"
+        >
+          {{ errorMessage }}
+        </v-alert>
 
-          <!-- Right Sign-In Form Card matching uploaded Login UI -->
-          <v-col
-            cols="12"
-            md="6"
-            class="bg-surface d-flex flex-column justify-center pa-8 pa-md-12"
-          >
-            <div class="text-center mb-7">
-              <h1 class="page-title-display mb-1">Welcome Back!</h1>
-              <p class="text-body-2 text-medium-emphasis mb-0">
-                Sign in to your Resotel management account
-              </p>
-            </div>
+        <v-alert
+          v-if="infoMessage"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="login-card__alert mb-5 text-body-2"
+          closable
+          @click:close="infoMessage = ''"
+        >
+          {{ infoMessage }}
+        </v-alert>
 
-            <v-alert
-              v-if="errorMessage"
-              type="error"
-              variant="tonal"
-              density="compact"
-              class="mb-4 text-body-2"
-              closable
-              @click:close="errorMessage = ''"
+        <v-form ref="loginFormRef" @submit.prevent="handleSignIn">
+          <!-- Email Field -->
+          <div class="login-field-group">
+            <label for="login-email" class="login-field-label">EMAIL</label>
+            <v-text-field
+              id="login-email"
+              v-model="email"
+              type="email"
+              placeholder="admin@resotel.hotel"
+              autocomplete="username"
+              variant="outlined"
+              density="comfortable"
+              :rules="emailRules"
+              :disabled="isSubmitting"
+              hide-details="auto"
+              class="login-dark-input"
             >
-              {{ errorMessage }}
-            </v-alert>
+              <template #prepend-inner>
+                <v-icon icon="mdi-email-outline" size="18" class="login-input-icon" />
+              </template>
+            </v-text-field>
+          </div>
 
-            <v-alert
-              v-if="infoMessage"
-              type="info"
-              variant="tonal"
-              density="compact"
-              class="mb-4 text-body-2"
-              closable
-              @click:close="infoMessage = ''"
+          <!-- Password Field -->
+          <div class="login-field-group">
+            <label for="login-password" class="login-field-label">PASSWORD</label>
+            <v-text-field
+              id="login-password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              placeholder="••••••••••••"
+              autocomplete="current-password"
+              variant="outlined"
+              density="comfortable"
+              :rules="passwordRules"
+              :disabled="isSubmitting"
+              hide-details="auto"
+              class="login-dark-input"
             >
-              {{ infoMessage }}
-            </v-alert>
-
-            <v-form ref="loginFormRef" @submit.prevent="handleSignIn">
-              <div class="mb-4">
-                <label class="text-caption font-weight-semibold d-block mb-1">
-                  Email Address
-                </label>
-                <v-text-field
-                  v-model="email"
-                  type="email"
-                  placeholder="admin@resotel.hotel"
-                  prepend-inner-icon="mdi-email-outline"
-                  autocomplete="username"
-                  :rules="emailRules"
+              <template #prepend-inner>
+                <v-icon icon="mdi-lock-outline" size="18" class="login-input-icon" />
+              </template>
+              <template #append-inner>
+                <button
+                  type="button"
+                  class="login-password-toggle"
+                  :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                  :aria-pressed="showPassword"
                   :disabled="isSubmitting"
-                  hide-details="auto"
-                />
-              </div>
-
-              <div class="mb-3">
-                <label class="text-caption font-weight-semibold d-block mb-1">
-                  Password
-                </label>
-                <v-text-field
-                  v-model="password"
-                  :type="showPassword ? 'text' : 'password'"
-                  placeholder="Enter your password"
-                  prepend-inner-icon="mdi-lock-outline"
-                  :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-                  autocomplete="current-password"
-                  :rules="passwordRules"
-                  :disabled="isSubmitting"
-                  hide-details="auto"
-                  @click:append-inner="showPassword = !showPassword"
-                />
-              </div>
-
-              <div class="d-flex align-center justify-space-between mb-6">
-                <v-checkbox
-                  v-model="rememberMe"
-                  label="Remember me"
-                  density="compact"
-                  hide-details
-                  color="secondary"
-                  :disabled="isSubmitting"
-                />
-                <a
-                  href="#"
-                  class="text-caption font-weight-semibold text-decoration-none"
-                  style="color: #EFBF04"
-                  @click.prevent="handleForgotPassword"
+                  @click="showPassword = !showPassword"
                 >
-                  Forgot your password?
-                </a>
-              </div>
+                  <v-icon
+                    :icon="showPassword ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+                    size="18"
+                  />
+                </button>
+              </template>
+            </v-text-field>
+          </div>
 
-              <v-btn
-                type="submit"
-                block
-                height="46"
-                class="btn-gold text-body-1"
-                :loading="isSubmitting"
+          <!-- Options Row -->
+          <div class="login-options-row">
+            <label class="login-remember" :class="{ 'is-disabled': isSubmitting }">
+              <input
+                v-model="rememberMe"
+                type="checkbox"
+                class="login-remember__native"
                 :disabled="isSubmitting"
+              />
+              <span
+                class="login-remember__box"
+                :class="{ 'is-checked': rememberMe }"
+                aria-hidden="true"
               >
-                Sign In
-              </v-btn>
-            </v-form>
-          </v-col>
-        </v-row>
-      </v-card>
-    </v-container>
+                <v-icon v-if="rememberMe" icon="mdi-check" size="13" />
+              </span>
+              <span class="login-remember__text">REMEMBER ME</span>
+            </label>
+
+            <button
+              type="button"
+              class="login-forgot-link"
+              :disabled="isSubmitting"
+              @click="handleForgotPassword"
+            >
+              FORGOT PASSWORD
+            </button>
+          </div>
+
+          <!-- Primary CTA Button -->
+          <v-btn
+            type="submit"
+            block
+            height="48"
+            variant="flat"
+            class="login-submit-btn"
+            :loading="isSubmitting"
+            :disabled="isSubmitting"
+          >
+            SIGN IN
+          </v-btn>
+        </v-form>
+
+        <!-- Card Footer -->
+        <footer class="login-card__footer">
+          <span class="login-card__copyright">© 2026 RESOTEL</span>
+          <span class="login-card__version">v1.0.0</span>
+        </footer>
+      </section>
+    </main>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import loginBg from '@/assets/login-bg.jpg'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
-import { useAppTheme } from '@/composables/useAppTheme'
 import { extractAuthErrorMessage, useAuth } from '@/composables/useAuth'
+
+const featurePills = ['RESERVATIONS', 'GUEST OPS', 'PAYMENTS', 'REAL-TIME']
 
 const route = useRoute()
 const router = useRouter()
-const { isDark, toggleTheme } = useAppTheme()
 const { login } = useAuth()
 
 const loginFormRef = ref(null)
@@ -227,31 +264,486 @@ async function handleSignIn() {
 </script>
 
 <style scoped>
-.login-page {
+.login-split-shell {
   min-height: 100vh;
-  position: relative;
-  background:
-    radial-gradient(circle at 18% 82%, rgba(239, 191, 4, 0.16) 0%, transparent 45%),
-    radial-gradient(circle at 85% 18%, rgba(239, 191, 4, 0.1) 0%, transparent 45%),
-    #142247;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background-color: #080d1a;
+  color: #f8fafc;
+  overflow-x: hidden;
 }
 
-.login-topbar {
+/* Left Hero / Brand Panel */
+.login-hero-panel {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background-color: #080d1a;
+}
+
+.login-hero-panel__bg {
   position: absolute;
-  top: 20px;
-  right: 24px;
-  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
-.login-container-card {
-  border: 1px solid rgba(239, 191, 4, 0.28);
-}
-
-.login-brand-panel {
-  position: relative;
+.login-hero-panel__scrim {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(circle at 50% 35%, rgba(239, 191, 4, 0.18) 0%, transparent 65%),
-    #142247;
-  border-right: 1px solid rgba(239, 191, 4, 0.18);
+    linear-gradient(
+      to top,
+      rgba(8, 13, 26, 0.35) 0%,
+      transparent 40%
+    ),
+    linear-gradient(
+      to right,
+      rgba(8, 13, 26, 0.85) 0%,
+      rgba(8, 13, 26, 0.65) 45%,
+      rgba(8, 13, 26, 0.25) 100%
+    );
+}
+
+.login-hero-panel__content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 40px 24px 36px;
+}
+
+.login-brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.login-brand-row__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-brand-row__wordmark {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  line-height: 1;
+  color: #f8fafc;
+  text-shadow: 0 2px 12px rgba(8, 13, 26, 0.55);
+}
+
+.login-brand-row__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  border: 1px solid #c8a055;
+  background-color: rgba(8, 13, 26, 0.42);
+  color: #e5b45c;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.login-hero-panel__headline {
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 4.4vw, 3.55rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85);
+  margin: 0;
+}
+
+.login-hero-panel__accent {
+  font-style: italic;
+  font-weight: 500;
+  color: #e5b45c;
+}
+
+.login-hero-panel__subtext {
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 500;
+  line-height: 1.65;
+  color: #e2e8f0;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85);
+  max-width: 460px;
+  margin: 18px 0 0;
+}
+
+.login-feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.login-feature-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  background-color: rgba(11, 18, 34, 0.64);
+  border: 1px solid #2a3754;
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  backdrop-filter: blur(4px);
+}
+
+/* Right Solid Deep Navy Form Panel */
+.login-form-panel {
+  width: 100%;
+  flex: 1 0 auto;
+  background-color: #080d1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px 44px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: #0b1120;
+  border: 1px solid #1e2a42;
+  border-radius: 16px;
+  padding: 32px 24px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.36);
+}
+
+.login-card__title {
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #f8fafc;
+  margin: 0 0 28px;
+}
+
+.login-card__alert {
+  border-radius: 10px;
+}
+
+.login-field-group {
+  margin-bottom: 20px;
+}
+
+.login-field-label {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 8px;
+}
+
+.login-dark-input :deep(.v-field) {
+  background-color: #11192c;
+  border-radius: 8px;
+  color: #f8fafc;
+  font-size: 0.92rem;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.login-dark-input :deep(.v-field__outline) {
+  --v-field-border-opacity: 1;
+  color: #263552;
+}
+
+.login-dark-input :deep(.v-field:hover .v-field__outline) {
+  color: #364a72;
+}
+
+.login-dark-input :deep(.v-field--focused .v-field__outline) {
+  color: #e5b45c;
+  --v-field-border-width: 1px;
+}
+
+.login-dark-input :deep(.v-field--focused) {
+  box-shadow: 0 0 0 2px rgba(229, 180, 92, 0.22);
+}
+
+.login-dark-input :deep(.v-field--error .v-field__outline) {
+  color: #fc8181;
+}
+
+.login-dark-input :deep(.v-field__input) {
+  color: #f8fafc;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  min-height: 46px;
+}
+
+.login-dark-input :deep(.v-field__input::placeholder) {
+  color: #94a3b8;
+  opacity: 0.85;
+}
+
+.login-dark-input :deep(.v-field__input:-webkit-autofill),
+.login-dark-input :deep(.v-field__input:-webkit-autofill:hover),
+.login-dark-input :deep(.v-field__input:-webkit-autofill:focus) {
+  -webkit-box-shadow: 0 0 0 1000px #11192c inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc;
+}
+
+.login-dark-input :deep(.v-messages__message) {
+  color: #fca5a5;
+  font-size: 0.75rem;
+  padding-top: 4px;
+}
+
+.login-input-icon {
+  color: #94a3b8;
+  margin-right: 4px;
+}
+
+.login-password-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.login-password-toggle:hover:not(:disabled) {
+  color: #f8fafc;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.login-password-toggle:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+  color: #e5b45c;
+}
+
+.login-password-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Options Row */
+.login-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 24px;
+}
+
+.login-remember {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.login-remember.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.login-remember__native {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.login-remember__box {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid #364a72;
+  background-color: #11192c;
+  color: #080d1a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.login-remember__box.is-checked {
+  background-color: #e5b45c;
+  border-color: #e5b45c;
+  color: #080d1a;
+}
+
+.login-remember__native:focus-visible + .login-remember__box {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+}
+
+.login-remember__text {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+  text-transform: uppercase;
+}
+
+.login-forgot-link {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e5b45c;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.login-forgot-link:hover:not(:disabled) {
+  color: #f0c678;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.login-forgot-link:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+}
+
+.login-forgot-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Primary CTA */
+.login-submit-btn {
+  background-color: #e5b45c !important;
+  color: #080d1a !important;
+  border-radius: 8px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.14em !important;
+  text-transform: uppercase !important;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+.login-submit-btn:hover:not(:disabled) {
+  background-color: #d9a64c !important;
+}
+
+.login-submit-btn:focus-visible {
+  outline: 2px solid #e5b45c !important;
+  outline-offset: 3px !important;
+}
+
+.login-submit-btn :deep(.v-btn__overlay) {
+  display: none;
+}
+
+/* Card Footer */
+.login-card__footer {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #1e2a42;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.login-card__copyright {
+  letter-spacing: 0.06em;
+}
+
+.login-card__version {
+  border: 1px solid #1e2a42;
+  background-color: #0f172a;
+  color: #94a3b8;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+/* Desktop 60 / 40 Vertical Split */
+@media (min-width: 960px) {
+  .login-split-shell {
+    flex-direction: row;
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .login-hero-panel {
+    width: 60%;
+    flex: 0 0 60%;
+    height: 100%;
+    box-sizing: border-box;
+  }
+
+  .login-form-panel {
+    width: 40%;
+    flex: 0 0 40%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 40px 28px;
+    overflow-y: auto;
+  }
+
+  .login-hero-panel__content {
+    padding: 48px 48px;
+  }
+
+  .login-card {
+    padding: 36px 32px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .login-hero-panel__content {
+    padding: 56px 64px;
+  }
+
+  .login-card {
+    padding: 40px 40px;
+  }
 }
 </style>

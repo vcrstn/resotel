@@ -348,3 +348,10 @@ svg text {
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
+
+/* Remove Vuetify's forced root vertical scrollbar gutter on the desktop login screen */
+@media (min-width: 960px) {
+  html:has(.login-split-shell) {
+    overflow: hidden;
+  }
+}

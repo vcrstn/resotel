@@ -25,34 +25,34 @@
       </defs>
 
       <!-- Left Building Wing -->
-      <path d="M22 78 V48 L40 36 V78 H33 V50 L28 54 V78 Z" fill="url(#resotelGold)" />
+      <path d="M22 78 V48 L40 36 V78 H33 V50 L28 54 V78 Z" :fill="fillValue" />
 
       <!-- Center Main Tower -->
       <path
         d="M44 74 V24 L60 12 L76 24 V74 H68 V27 L60 21 L53 27 V74 Z"
-        fill="url(#resotelGold)"
+        :fill="fillValue"
       />
 
       <!-- Right Building Wing -->
-      <path d="M68 78 V32 L98 50 V82 H89 V53 L76 44 V78 Z" fill="url(#resotelGold)" />
+      <path d="M68 78 V32 L98 50 V82 H89 V53 L76 44 V78 Z" :fill="fillValue" />
 
       <!-- Central Archway & 4-Pane Window -->
       <path
         d="M47 78 C47 67 73 67 73 78"
-        stroke="url(#resotelGold)"
+        :stroke="fillValue"
         stroke-width="4.5"
         stroke-linecap="round"
         fill="none"
       />
-      <rect x="55" y="70" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
-      <rect x="61" y="70" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
-      <rect x="55" y="75.5" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
-      <rect x="61" y="75.5" width="4" height="4" rx="0.6" fill="url(#resotelGold)" />
+      <rect x="55" y="70" width="4" height="4" rx="0.6" :fill="fillValue" />
+      <rect x="61" y="70" width="4" height="4" rx="0.6" :fill="fillValue" />
+      <rect x="55" y="75.5" width="4" height="4" rx="0.6" :fill="fillValue" />
+      <rect x="61" y="75.5" width="4" height="4" rx="0.6" :fill="fillValue" />
 
       <!-- Sweeping Golden Horizon Wave -->
       <path
         d="M10 89 Q54 71 110 89 Q56 79 10 89 Z"
-        fill="url(#resotelGold)"
+        :fill="fillValue"
       />
     </svg>
 
@@ -78,7 +78,9 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue'
+
+const props = defineProps({
   stacked: {
     type: Boolean,
     default: true,
@@ -95,6 +97,10 @@ defineProps({
     type: Boolean,
     default: true,
   },
+  iconColor: {
+    type: String,
+    default: '',
+  },
   iconSize: {
     type: [Number, String],
     default: 56,
@@ -108,6 +114,8 @@ defineProps({
     default: '0.68rem',
   },
 })
+
+const fillValue = computed(() => props.iconColor || 'url(#resotelGold)')
 </script>
 
 <style scoped>

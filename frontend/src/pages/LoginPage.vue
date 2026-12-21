@@ -13,7 +13,7 @@
       <div class="login-hero-panel__content">
         <!-- Brand Header Row -->
         <div class="login-brand-row">
-          <div class="login-brand-row__mark">
+          <router-link to="/" class="login-brand-row__mark" aria-label="Resotel Home">
             <ResotelLogo
               :compact="true"
               :stacked="false"
@@ -22,7 +22,7 @@
               :icon-size="52"
             />
             <span class="login-brand-row__wordmark">RESOTEL</span>
-          </div>
+          </router-link>
           <span class="login-brand-row__badge">MANAGEMENT</span>
         </div>
 
@@ -41,9 +41,10 @@
         <!-- Feature Pills -->
         <div class="login-feature-pills" aria-label="Platform capabilities">
           <span
-            v-for="pill in featurePills"
+            v-for="(pill, index) in featurePills"
             :key="pill"
             class="login-feature-pill"
+            :style="{ '--pill-index': index }"
           >
             {{ pill }}
           </span>
@@ -53,6 +54,24 @@
 
     <!-- Right Half: Solid Midnight Navy Form Panel -->
     <main class="login-form-panel">
+      <router-link to="/" class="login-back-link">
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </svg>
+        <span>Back to Home</span>
+      </router-link>
+
       <section class="login-card" aria-labelledby="login-card-title">
         <h2 id="login-card-title" class="login-card__title">Welcome back</h2>
 
@@ -331,6 +350,18 @@ async function handleSignIn() {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: opacity 0.16s ease;
+}
+
+.login-brand-row__mark:hover {
+  opacity: 0.9;
+}
+
+.login-brand-row__mark:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 4px;
 }
 
 .login-brand-row__wordmark {
@@ -375,6 +406,23 @@ async function handleSignIn() {
   font-style: italic;
   font-weight: 500;
   color: #e5b45c;
+  display: inline-block;
+  padding-right: 0.08em;
+  background-image: linear-gradient(
+    105deg,
+    #e5b45c 0%,
+    #e5b45c 38%,
+    #f9e2b3 50%,
+    #e5b45c 62%,
+    #e5b45c 100%
+  );
+  background-size: 260% 100%;
+  background-position: 120% center;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.72));
 }
 
 .login-hero-panel__subtext {
@@ -414,13 +462,42 @@ async function handleSignIn() {
 
 /* Right Solid Deep Navy Form Panel */
 .login-form-panel {
+  position: relative;
   width: 100%;
   flex: 1 0 auto;
   background-color: #080d1a;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 32px 20px 44px;
+  padding: 28px 20px 44px;
+}
+
+.login-back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #94a3b8;
+  border-radius: 4px;
+  padding: 2px 4px;
+  transition: color 0.16s ease;
+}
+
+.login-back-link:hover {
+  color: #e5b45c;
+}
+
+.login-back-link:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
 }
 
 .login-card {
@@ -728,6 +805,13 @@ async function handleSignIn() {
     overflow-y: auto;
   }
 
+  .login-back-link {
+    position: absolute;
+    top: 32px;
+    left: 32px;
+    margin-bottom: 0;
+  }
+
   .login-hero-panel__content {
     padding: 48px 48px;
   }
@@ -744,6 +828,63 @@ async function handleSignIn() {
 
   .login-card {
     padding: 40px 40px;
+  }
+}
+
+/* Luxury Staggered Hero Entrance & Subtle Gold Shimmer */
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-distance, 14px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes goldTextShimmer {
+  0%,
+  72% {
+    background-position: 130% center;
+  }
+  100% {
+    background-position: -30% center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-brand-row {
+    --rise-distance: 14px;
+    animation: heroFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+  }
+
+  .login-hero-panel__headline {
+    --rise-distance: 18px;
+    animation: heroFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+  }
+
+  .login-hero-panel__subtext {
+    --rise-distance: 14px;
+    animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+  }
+
+  .login-feature-pill {
+    --rise-distance: 10px;
+    animation: heroFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1)
+      calc(0.55s + var(--pill-index, 0) * 0.08s) both;
+  }
+
+  .login-hero-panel__accent {
+    animation: goldTextShimmer 7s ease-in-out 1.1s infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-hero-panel__accent {
+    background-image: none;
+    -webkit-text-fill-color: #e5b45c;
+    color: #e5b45c;
   }
 }
 </style>

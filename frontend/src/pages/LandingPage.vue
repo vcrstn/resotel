@@ -634,9 +634,9 @@
       </section>
 
       <!-- 5. Contact & Reservation Inquiry (#contact / #inquiry) -->
-      <section id="contact" class="landing-section landing-section--navy landing-section--contact">
-        <div class="landing-container contact-grid">
-          <!-- Left Column: Get in Touch -->
+      <section id="contact" class="landing-section--contact-split">
+        <!-- Left Half: Dark Midnight Navy (Get in Touch) -->
+        <div class="contact-half contact-half--navy">
           <div class="contact-info-col">
             <div class="section-header">
               <span class="section-eyebrow">CONTACT US</span>
@@ -657,153 +657,163 @@
               </li>
             </ul>
           </div>
+        </div>
 
-          <!-- Right Column: Reservation Inquiry Form -->
-          <div id="inquiry" class="inquiry-col">
-            <div class="inquiry-card">
-              <h3 class="inquiry-card__title">Reservation Inquiry</h3>
+        <!-- Right Half: Deluxe Room Photo Backdrop + Elevated Dark-Navy Inquiry Card -->
+        <div id="inquiry" class="contact-half contact-half--photo">
+          <img
+            :src="deluxeRoomImg"
+            alt=""
+            aria-hidden="true"
+            class="contact-half__bg"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="contact-half__scrim" aria-hidden="true" />
 
-              <div v-if="inquirySubmitted" class="inquiry-success" role="status">
-                <div class="inquiry-success__header">
-                  <v-icon icon="mdi-check-circle-outline" size="22" class="inquiry-success__icon" />
-                  <h4 class="inquiry-success__title">Inquiry Received</h4>
+          <div class="inquiry-card">
+            <h3 class="inquiry-card__title">Reservation Inquiry</h3>
+
+            <div v-if="inquirySubmitted" class="inquiry-success" role="status">
+              <div class="inquiry-success__header">
+                <v-icon icon="mdi-check-circle-outline" size="22" class="inquiry-success__icon" />
+                <h4 class="inquiry-success__title">Inquiry Received</h4>
+              </div>
+              <p class="inquiry-success__text">
+                Thank you, <strong>{{ inquirySubmittedSummary.fullName }}</strong>. Our reservations
+                team has received your request for
+                <strong>{{ inquirySubmittedSummary.roomType }}</strong>
+                ({{ inquirySubmittedSummary.checkIn }} to {{ inquirySubmittedSummary.checkOut }})
+                and will reach out to <strong>{{ inquirySubmittedSummary.email }}</strong> shortly.
+              </p>
+              <button
+                type="button"
+                class="text-gold-link"
+                @click="resetInquiryForm"
+              >
+                <span>Send another inquiry</span>
+                <v-icon icon="mdi-arrow-right" size="15" />
+              </button>
+            </div>
+
+            <form v-else class="inquiry-form" novalidate @submit.prevent="handleSubmitInquiry">
+              <div class="inquiry-form__grid">
+                <div class="inquiry-field">
+                  <label for="inq-name" class="inquiry-label">
+                    Full Name <span class="inquiry-req">*</span>
+                  </label>
+                  <input
+                    id="inq-name"
+                    v-model="inquiry.fullName"
+                    type="text"
+                    placeholder="Enter your full name"
+                    class="inquiry-input"
+                    :class="{ 'is-invalid': errors.fullName }"
+                  />
+                  <span v-if="errors.fullName" class="inquiry-error">{{ errors.fullName }}</span>
                 </div>
-                <p class="inquiry-success__text">
-                  Thank you, <strong>{{ inquirySubmittedSummary.fullName }}</strong>. Our reservations
-                  team has received your request for
-                  <strong>{{ inquirySubmittedSummary.roomType }}</strong>
-                  ({{ inquirySubmittedSummary.checkIn }} to {{ inquirySubmittedSummary.checkOut }})
-                  and will reach out to <strong>{{ inquirySubmittedSummary.email }}</strong> shortly.
-                </p>
-                <button
-                  type="button"
-                  class="text-gold-link"
-                  @click="resetInquiryForm"
-                >
-                  <span>Send another inquiry</span>
-                  <v-icon icon="mdi-arrow-right" size="15" />
-                </button>
+
+                <div class="inquiry-field">
+                  <label for="inq-email" class="inquiry-label">
+                    Email <span class="inquiry-req">*</span>
+                  </label>
+                  <input
+                    id="inq-email"
+                    v-model="inquiry.email"
+                    type="email"
+                    placeholder="Enter your email address"
+                    class="inquiry-input"
+                    :class="{ 'is-invalid': errors.email }"
+                  />
+                  <span v-if="errors.email" class="inquiry-error">{{ errors.email }}</span>
+                </div>
+
+                <div class="inquiry-field">
+                  <label for="inq-room" class="inquiry-label">
+                    Preferred Room Type <span class="inquiry-req">*</span>
+                  </label>
+                  <select
+                    id="inq-room"
+                    v-model="inquiry.roomType"
+                    class="inquiry-input inquiry-select"
+                    :class="{ 'is-invalid': errors.roomType }"
+                  >
+                    <option value="">Select a room type</option>
+                    <option v-for="room in rooms" :key="room.name" :value="room.name">
+                      {{ room.name }}
+                    </option>
+                  </select>
+                  <span v-if="errors.roomType" class="inquiry-error">{{ errors.roomType }}</span>
+                </div>
+
+                <div class="inquiry-field">
+                  <label for="inq-guests" class="inquiry-label">
+                    Guests <span class="inquiry-req">*</span>
+                  </label>
+                  <select
+                    id="inq-guests"
+                    v-model="inquiry.guests"
+                    class="inquiry-input inquiry-select"
+                    :class="{ 'is-invalid': errors.guests }"
+                  >
+                    <option value="">Select number of guests</option>
+                    <option v-for="option in guestOptions" :key="option" :value="option">
+                      {{ option }}
+                    </option>
+                  </select>
+                  <span v-if="errors.guests" class="inquiry-error">{{ errors.guests }}</span>
+                </div>
+
+                <div class="inquiry-field inquiry-field--full">
+                  <span id="inq-dates-label" class="inquiry-label">
+                    Preferred Check-in / Check-out <span class="inquiry-req">*</span>
+                  </span>
+                  <div class="inquiry-dates-row" role="group" aria-labelledby="inq-dates-label">
+                    <label class="inquiry-date-field">
+                      <span class="inquiry-sublabel">Check-in</span>
+                      <input
+                        id="inq-checkin"
+                        v-model="inquiry.checkIn"
+                        type="date"
+                        :min="todayIso"
+                        aria-label="Preferred check-in date"
+                        class="inquiry-input inquiry-input--date"
+                        :class="{ 'is-invalid': errors.dates }"
+                      />
+                    </label>
+                    <label class="inquiry-date-field">
+                      <span class="inquiry-sublabel">Check-out</span>
+                      <input
+                        id="inq-checkout"
+                        v-model="inquiry.checkOut"
+                        type="date"
+                        :min="inquiry.checkIn || todayIso"
+                        aria-label="Preferred check-out date"
+                        class="inquiry-input inquiry-input--date"
+                        :class="{ 'is-invalid': errors.dates }"
+                      />
+                    </label>
+                  </div>
+                  <span v-if="errors.dates" class="inquiry-error">{{ errors.dates }}</span>
+                </div>
+
+                <div class="inquiry-field inquiry-field--full">
+                  <label for="inq-message" class="inquiry-label">Message (Optional)</label>
+                  <textarea
+                    id="inq-message"
+                    v-model="inquiry.message"
+                    rows="3"
+                    placeholder="Any special requests?"
+                    class="inquiry-input inquiry-textarea"
+                  />
+                </div>
               </div>
 
-              <form v-else class="inquiry-form" novalidate @submit.prevent="handleSubmitInquiry">
-                <div class="inquiry-form__grid">
-                  <div class="inquiry-field">
-                    <label for="inq-name" class="inquiry-label">
-                      Full Name <span class="inquiry-req">*</span>
-                    </label>
-                    <input
-                      id="inq-name"
-                      v-model="inquiry.fullName"
-                      type="text"
-                      placeholder="Enter your full name"
-                      class="inquiry-input"
-                      :class="{ 'is-invalid': errors.fullName }"
-                    />
-                    <span v-if="errors.fullName" class="inquiry-error">{{ errors.fullName }}</span>
-                  </div>
-
-                  <div class="inquiry-field">
-                    <label for="inq-email" class="inquiry-label">
-                      Email <span class="inquiry-req">*</span>
-                    </label>
-                    <input
-                      id="inq-email"
-                      v-model="inquiry.email"
-                      type="email"
-                      placeholder="Enter your email address"
-                      class="inquiry-input"
-                      :class="{ 'is-invalid': errors.email }"
-                    />
-                    <span v-if="errors.email" class="inquiry-error">{{ errors.email }}</span>
-                  </div>
-
-                  <div class="inquiry-field">
-                    <label for="inq-room" class="inquiry-label">
-                      Preferred Room Type <span class="inquiry-req">*</span>
-                    </label>
-                    <select
-                      id="inq-room"
-                      v-model="inquiry.roomType"
-                      class="inquiry-input inquiry-select"
-                      :class="{ 'is-invalid': errors.roomType }"
-                    >
-                      <option value="">Select a room type</option>
-                      <option v-for="room in rooms" :key="room.name" :value="room.name">
-                        {{ room.name }}
-                      </option>
-                    </select>
-                    <span v-if="errors.roomType" class="inquiry-error">{{ errors.roomType }}</span>
-                  </div>
-
-                  <div class="inquiry-field">
-                    <label for="inq-guests" class="inquiry-label">
-                      Guests <span class="inquiry-req">*</span>
-                    </label>
-                    <select
-                      id="inq-guests"
-                      v-model="inquiry.guests"
-                      class="inquiry-input inquiry-select"
-                      :class="{ 'is-invalid': errors.guests }"
-                    >
-                      <option value="">Select number of guests</option>
-                      <option v-for="option in guestOptions" :key="option" :value="option">
-                        {{ option }}
-                      </option>
-                    </select>
-                    <span v-if="errors.guests" class="inquiry-error">{{ errors.guests }}</span>
-                  </div>
-
-                  <div class="inquiry-field inquiry-field--full">
-                    <span id="inq-dates-label" class="inquiry-label">
-                      Preferred Check-in / Check-out <span class="inquiry-req">*</span>
-                    </span>
-                    <div class="inquiry-dates-row" role="group" aria-labelledby="inq-dates-label">
-                      <label class="inquiry-date-field">
-                        <span class="inquiry-sublabel">Check-in</span>
-                        <input
-                          id="inq-checkin"
-                          v-model="inquiry.checkIn"
-                          type="date"
-                          :min="todayIso"
-                          aria-label="Preferred check-in date"
-                          class="inquiry-input inquiry-input--date"
-                          :class="{ 'is-invalid': errors.dates }"
-                        />
-                      </label>
-                      <label class="inquiry-date-field">
-                        <span class="inquiry-sublabel">Check-out</span>
-                        <input
-                          id="inq-checkout"
-                          v-model="inquiry.checkOut"
-                          type="date"
-                          :min="inquiry.checkIn || todayIso"
-                          aria-label="Preferred check-out date"
-                          class="inquiry-input inquiry-input--date"
-                          :class="{ 'is-invalid': errors.dates }"
-                        />
-                      </label>
-                    </div>
-                    <span v-if="errors.dates" class="inquiry-error">{{ errors.dates }}</span>
-                  </div>
-
-                  <div class="inquiry-field inquiry-field--full">
-                    <label for="inq-message" class="inquiry-label">Message (Optional)</label>
-                    <textarea
-                      id="inq-message"
-                      v-model="inquiry.message"
-                      rows="3"
-                      placeholder="Any special requests?"
-                      class="inquiry-input inquiry-textarea"
-                    />
-                  </div>
-                </div>
-
-                <button type="submit" class="landing-btn landing-btn--gold inquiry-submit">
-                  <span>Send Inquiry</span>
-                  <v-icon icon="mdi-arrow-right" size="16" />
-                </button>
-              </form>
-            </div>
+              <button type="submit" class="landing-btn landing-btn--gold inquiry-submit">
+                <span>Send Inquiry</span>
+                <v-icon icon="mdi-arrow-right" size="16" />
+              </button>
+            </form>
           </div>
         </div>
       </section>
@@ -2662,12 +2672,55 @@ function resetInquiryForm() {
   background-color: #e5b45c;
 }
 
-/* 5. Contact & Reservation Inquiry */
-.contact-grid {
+/* 5. Contact & Reservation Inquiry (Full-Bleed Navy / Room Photo Split) */
+.landing-section--contact-split {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 44px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-top: 76px;
+}
+
+.contact-half {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.contact-half--navy {
+  background-color: #080d1a;
+  color: #f8fafc;
+  padding: 64px 24px;
+}
+
+.contact-half--photo {
+  position: relative;
+  overflow: hidden;
+  background-color: #080d1a;
+  padding: 56px 24px 72px;
+  justify-content: center;
+}
+
+.contact-half__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+}
+
+.contact-half__scrim {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(8, 13, 26, 0.3);
+  z-index: 1;
+}
+
+.contact-info-col {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
 }
 
 .contact-list {
@@ -2709,25 +2762,31 @@ function resetInquiryForm() {
 }
 
 .inquiry-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 640px;
   background-color: #0d1630;
   border: 1px solid #1e2e52;
-  border-radius: 14px;
-  padding: 28px 22px;
+  border-radius: 16px;
+  padding: 32px 24px;
+  color: #f8fafc;
+  box-shadow: 0 25px 50px -12px rgba(8, 13, 26, 0.55);
 }
 
 .inquiry-card__title {
   font-family: var(--font-display);
-  font-size: 1.8rem;
+  font-size: 1.85rem;
   font-weight: 500;
   color: #f8fafc;
-  margin: 0 0 22px;
+  margin: 0 0 24px;
 }
 
 .inquiry-form__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 
 .inquiry-field {
@@ -3323,18 +3382,26 @@ function resetInquiryForm() {
     aspect-ratio: 4 / 3;
   }
 
-  .contact-grid {
-    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
-    gap: 0;
+  .landing-section--contact-split {
+    grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+  }
+
+  .contact-half--navy {
+    padding: 84px 48px 84px 40px;
+    justify-content: flex-end;
+  }
+
+  .contact-half--photo {
+    padding: 84px 48px;
+    justify-content: center;
   }
 
   .contact-info-col {
-    padding-right: 36px;
+    margin: 0;
   }
 
-  .inquiry-col {
-    padding-left: 36px;
-    border-left: 1px solid #1e2e52;
+  .inquiry-card {
+    padding: 36px 34px;
   }
 
   .landing-footer__grid {
@@ -3395,12 +3462,16 @@ function resetInquiryForm() {
     right: 32px;
   }
 
-  .contact-info-col {
-    padding-right: 48px;
+  .contact-half--navy {
+    padding: 96px 64px 96px 48px;
   }
 
-  .inquiry-col {
-    padding-left: 48px;
+  .contact-half--photo {
+    padding: 96px 64px;
+  }
+
+  .inquiry-card {
+    padding: 40px 40px;
   }
 
   .landing-footer__brand {

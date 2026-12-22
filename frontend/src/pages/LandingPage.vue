@@ -2,21 +2,79 @@
   <div class="landing-page">
     <!-- 1. Sticky Navbar -->
     <header class="landing-navbar" :class="{ 'is-scrolled': isScrolled }">
-      <div class="landing-container landing-navbar__inner">
+      <div class="landing-navbar__inner">
         <a
           href="#top"
-          class="landing-brand"
+          class="landing-brand landing-brand--stacked"
           aria-label="Resotel Home"
-          @click.prevent="scrollToSection('top')"
+          @click.prevent="handleNavClick('top')"
         >
-          <ResotelLogo
-            :compact="true"
-            :stacked="false"
-            :show-tagline="false"
-            icon-color="#E5B45C"
-            :icon-size="38"
-          />
+          <!-- Arched Gold Resotel Emblem -->
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 64 64"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            class="landing-brand__crest"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="resotelArchGold" x1="12%" y1="6%" x2="88%" y2="94%">
+                <stop offset="0%" stop-color="#F6D58B" />
+                <stop offset="50%" stop-color="#E5B45C" />
+                <stop offset="100%" stop-color="#C89340" />
+              </linearGradient>
+            </defs>
+            <!-- Outer pointed arch -->
+            <path
+              d="M12 56 V32 C12 18 22 10 32 6 C42 10 52 18 52 32 V56"
+              stroke="url(#resotelArchGold)"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+            />
+            <!-- Middle pointed arch -->
+            <path
+              d="M18 56 V34 C18 23 25 17 32 14 C39 17 46 23 46 34 V56"
+              stroke="url(#resotelArchGold)"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <!-- Inner doorway pointed arch -->
+            <path
+              d="M24.5 56 V37 C24.5 29 28 25.5 32 23 C36 25.5 39.5 29 39.5 37 V56"
+              stroke="url(#resotelArchGold)"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+            <!-- Horizontal side transoms -->
+            <path
+              d="M12 31 H21 M43 31 H52"
+              stroke="url(#resotelArchGold)"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <!-- Central pillar with diamond star finial -->
+            <path
+              d="M32 38 V56"
+              stroke="url(#resotelArchGold)"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M32 32.5 L34.6 36.2 L32 39.9 L29.4 36.2 Z"
+              fill="url(#resotelArchGold)"
+            />
+            <!-- Flared base accents -->
+            <path
+              d="M8.5 56 H24.5 M39.5 56 H55.5"
+              stroke="url(#resotelArchGold)"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            />
+          </svg>
           <span class="landing-brand__wordmark">RESOTEL</span>
+          <span class="landing-brand__tagline">Stay. Relax. Reconnect.</span>
         </a>
 
         <nav class="landing-nav-links" aria-label="Primary navigation">
@@ -25,22 +83,25 @@
             :key="link.target"
             :href="`#${link.target}`"
             class="landing-nav-link"
-            @click.prevent="scrollToSection(link.target)"
+            :class="{ 'is-active': activeNav === link.target }"
+            @click.prevent="handleNavClick(link.target)"
           >
             {{ link.label }}
           </a>
         </nav>
 
-        <div class="landing-nav-actions">
-          <router-link to="/login" class="landing-btn landing-btn--outline landing-btn--nav">
+        <div class="landing-nav-right">
+          <router-link to="/login" class="landing-btn landing-btn--staff-pill landing-btn--pill">
             Staff Login
           </router-link>
+
           <button
             type="button"
-            class="landing-btn landing-btn--gold landing-btn--nav"
+            class="landing-btn landing-btn--gold landing-btn--pill landing-btn--nav"
             @click="scrollToSection('inquiry')"
           >
-            Reserve Now
+            <span>Reserve Now</span>
+            <v-icon icon="mdi-chevron-right" size="16" />
           </button>
         </div>
 
@@ -63,6 +124,7 @@
             :key="link.target"
             :href="`#${link.target}`"
             class="landing-mobile-menu__link"
+            :class="{ 'is-active': activeNav === link.target }"
             @click.prevent="handleMobileNav(link.target)"
           >
             {{ link.label }}
@@ -70,17 +132,18 @@
           <div class="landing-mobile-menu__actions">
             <router-link
               to="/login"
-              class="landing-btn landing-btn--outline"
+              class="landing-btn landing-btn--outline landing-btn--pill"
               @click="mobileMenuOpen = false"
             >
               Staff Login
             </router-link>
             <button
               type="button"
-              class="landing-btn landing-btn--gold"
+              class="landing-btn landing-btn--gold landing-btn--pill"
               @click="handleMobileNav('inquiry')"
             >
-              Reserve Now
+              <span>Reserve Now</span>
+              <v-icon icon="mdi-chevron-right" size="16" />
             </button>
           </div>
         </div>
@@ -88,114 +151,115 @@
     </header>
 
     <main id="top">
-      <!-- 2. Hero Section + Floating Availability Bar -->
+      <!-- 2. Full-Viewport Editorial Hero Section -->
       <section class="landing-hero">
-        <img
-          :src="heroBg"
-          alt="Resotel luxury lobby illuminated at night"
-          class="landing-hero__bg"
-        />
+        <div class="landing-hero__slides" aria-hidden="true">
+          <img
+            v-for="(slide, index) in heroSlides"
+            :key="slide.id"
+            :src="slide.src"
+            :alt="slide.alt"
+            class="landing-hero__bg"
+            :class="{ 'is-active': activeSlide === index }"
+            :fetchpriority="index === 0 ? 'high' : 'auto'"
+            decoding="async"
+          />
+        </div>
         <div class="landing-hero__scrim" aria-hidden="true" />
 
-        <div class="landing-container landing-hero__inner">
+        <div class="landing-hero__inner">
           <div class="landing-hero__copy">
-            <h1 class="landing-hero__headline">
-              Stay. Relax. <em class="landing-hero__accent">Reconnect.</em>
+            <h1 class="landing-hero__headline hero-reveal hero-reveal--headline">
+              Stay. Relax.
+              <br />
+              <em class="landing-hero__accent">Reconnect.</em>
             </h1>
-            <p class="landing-hero__subtext">
-              Experience refined comfort and timeless elegance at Resotel.
+
+            <span class="landing-hero__rule hero-reveal hero-reveal--rule" aria-hidden="true" />
+
+            <p class="landing-hero__subtext hero-reveal hero-reveal--subtext">
+              An exceptional stay, thoughtfully designed around you.
             </p>
-            <div class="landing-hero__actions">
+
+            <div class="landing-hero__actions hero-reveal hero-reveal--actions">
               <button
                 type="button"
-                class="landing-btn landing-btn--gold"
-                @click="scrollToSection('inquiry')"
+                class="landing-btn landing-btn--gold landing-btn--pill landing-btn--hero"
+                @click="scrollToSection('rooms')"
               >
-                <span>Reserve Now</span>
-                <v-icon icon="mdi-arrow-right" size="17" />
+                <span>Discover Our Rooms</span>
+                <v-icon icon="mdi-chevron-right" size="18" />
               </button>
               <button
                 type="button"
-                class="landing-btn landing-btn--outline"
-                @click="scrollToSection('rooms')"
+                class="landing-btn landing-btn--outline-hero landing-btn--pill landing-btn--hero"
+                @click="scrollToSection('about')"
               >
-                <span>Explore Rooms</span>
-                <v-icon icon="mdi-arrow-right" size="17" />
+                <span>Explore Resotel</span>
+                <v-icon icon="mdi-chevron-right" size="18" />
               </button>
             </div>
           </div>
+        </div>
 
-          <!-- Floating Availability Bar -->
-          <form
-            class="availability-bar"
-            aria-label="Quick room availability search"
-            @submit.prevent="handleCheckAvailability"
+        <!-- Right-Edge Minimalist Circular Next Slide Button -->
+        <button
+          v-if="heroSlides.length > 1"
+          type="button"
+          class="hero-next-btn"
+          aria-label="Next slide"
+          @mouseenter="isSlideHovered = true"
+          @mouseleave="isSlideHovered = false"
+          @click="nextHeroSlide"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            <label class="availability-field">
-              <v-icon icon="mdi-calendar-outline" size="19" class="availability-field__icon" />
-              <span class="availability-field__meta">
-                <span class="availability-field__label">Check-in</span>
-                <input
-                  v-model="availability.checkIn"
-                  type="date"
-                  class="availability-field__control"
-                  :min="todayIso"
-                  aria-label="Check-in date"
-                />
-              </span>
-            </label>
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
 
-            <label class="availability-field">
-              <v-icon icon="mdi-calendar-check-outline" size="19" class="availability-field__icon" />
-              <span class="availability-field__meta">
-                <span class="availability-field__label">Check-out</span>
-                <input
-                  v-model="availability.checkOut"
-                  type="date"
-                  class="availability-field__control"
-                  :min="availability.checkIn || todayIso"
-                  aria-label="Check-out date"
-                />
-              </span>
-            </label>
+        <!-- Bottom-Center Mouse Scroll Indicator -->
+        <button
+          type="button"
+          class="hero-scroll-indicator"
+          aria-label="Scroll to Our Rooms and Suites"
+          @click="scrollToSection('rooms')"
+        >
+          <span class="hero-scroll-indicator__line" aria-hidden="true" />
+          <span class="hero-scroll-indicator__mouse" aria-hidden="true">
+            <span class="hero-scroll-indicator__wheel" />
+          </span>
+        </button>
 
-            <label class="availability-field">
-              <v-icon icon="mdi-account-group-outline" size="19" class="availability-field__icon" />
-              <span class="availability-field__meta">
-                <span class="availability-field__label">Guests</span>
-                <select
-                  v-model="availability.guests"
-                  class="availability-field__control availability-field__select"
-                  aria-label="Number of guests"
-                >
-                  <option v-for="option in guestOptions" :key="option" :value="option">
-                    {{ option }}
-                  </option>
-                </select>
-              </span>
-            </label>
-
-            <label class="availability-field availability-field--last">
-              <v-icon icon="mdi-bed-outline" size="19" class="availability-field__icon" />
-              <span class="availability-field__meta">
-                <span class="availability-field__label">Room Type</span>
-                <select
-                  v-model="availability.roomType"
-                  class="availability-field__control availability-field__select"
-                  aria-label="Preferred room type"
-                >
-                  <option value="">Any Room</option>
-                  <option v-for="room in rooms" :key="room.name" :value="room.name">
-                    {{ room.name }}
-                  </option>
-                </select>
-              </span>
-            </label>
-
-            <button type="submit" class="landing-btn landing-btn--gold availability-bar__submit">
-              Check Availability
-            </button>
-          </form>
+        <!-- Bottom-Right Interactive Slide Indicator Bars -->
+        <div
+          class="hero-slide-indicators"
+          role="group"
+          aria-label="Hero background slideshow controls"
+          @mouseenter="isSlideHovered = true"
+          @mouseleave="isSlideHovered = false"
+        >
+          <button
+            v-for="(slide, index) in heroSlides"
+            :key="slide.id"
+            type="button"
+            class="hero-slide-btn"
+            :class="{ 'is-active': activeSlide === index }"
+            :aria-label="`Go to slide ${index + 1}`"
+            :aria-pressed="activeSlide === index"
+            @click="selectHeroSlide(index)"
+          >
+            <span class="hero-slide-bar" aria-hidden="true" />
+          </button>
         </div>
       </section>
 
@@ -263,7 +327,7 @@
 
             <div class="amenities-grid">
               <article v-for="amenity in amenities" :key="amenity.label" class="amenity-card">
-                <span class="amenity-card__icon" aria-hidden="true" v-html="amenity.svg" />
+                <v-icon :icon="amenity.icon" size="28" class="amenity-card__icon" aria-hidden="true" />
                 <h3 class="amenity-card__label">{{ amenity.label }}</h3>
               </article>
             </div>
@@ -289,7 +353,8 @@
             <button
               type="button"
               class="text-gold-link"
-              @click="scrollToSection('contact')"
+              aria-haspopup="dialog"
+              @click="storyDialogOpen = true"
             >
               <span>Discover Our Story</span>
               <v-icon icon="mdi-arrow-right" size="16" />
@@ -401,33 +466,6 @@
                   </div>
 
                   <div class="inquiry-field">
-                    <span class="inquiry-label">
-                      Preferred Check-in / Check-out <span class="inquiry-req">*</span>
-                    </span>
-                    <div class="inquiry-dates-row">
-                      <input
-                        id="inq-checkin"
-                        v-model="inquiry.checkIn"
-                        type="date"
-                        :min="todayIso"
-                        aria-label="Preferred check-in date"
-                        class="inquiry-input inquiry-input--date"
-                        :class="{ 'is-invalid': errors.dates }"
-                      />
-                      <input
-                        id="inq-checkout"
-                        v-model="inquiry.checkOut"
-                        type="date"
-                        :min="inquiry.checkIn || todayIso"
-                        aria-label="Preferred check-out date"
-                        class="inquiry-input inquiry-input--date"
-                        :class="{ 'is-invalid': errors.dates }"
-                      />
-                    </div>
-                    <span v-if="errors.dates" class="inquiry-error">{{ errors.dates }}</span>
-                  </div>
-
-                  <div class="inquiry-field">
                     <label for="inq-guests" class="inquiry-label">
                       Guests <span class="inquiry-req">*</span>
                     </label>
@@ -445,7 +483,40 @@
                     <span v-if="errors.guests" class="inquiry-error">{{ errors.guests }}</span>
                   </div>
 
-                  <div class="inquiry-field">
+                  <div class="inquiry-field inquiry-field--full">
+                    <span id="inq-dates-label" class="inquiry-label">
+                      Preferred Check-in / Check-out <span class="inquiry-req">*</span>
+                    </span>
+                    <div class="inquiry-dates-row" role="group" aria-labelledby="inq-dates-label">
+                      <label class="inquiry-date-field">
+                        <span class="inquiry-sublabel">Check-in</span>
+                        <input
+                          id="inq-checkin"
+                          v-model="inquiry.checkIn"
+                          type="date"
+                          :min="todayIso"
+                          aria-label="Preferred check-in date"
+                          class="inquiry-input inquiry-input--date"
+                          :class="{ 'is-invalid': errors.dates }"
+                        />
+                      </label>
+                      <label class="inquiry-date-field">
+                        <span class="inquiry-sublabel">Check-out</span>
+                        <input
+                          id="inq-checkout"
+                          v-model="inquiry.checkOut"
+                          type="date"
+                          :min="inquiry.checkIn || todayIso"
+                          aria-label="Preferred check-out date"
+                          class="inquiry-input inquiry-input--date"
+                          :class="{ 'is-invalid': errors.dates }"
+                        />
+                      </label>
+                    </div>
+                    <span v-if="errors.dates" class="inquiry-error">{{ errors.dates }}</span>
+                  </div>
+
+                  <div class="inquiry-field inquiry-field--full">
                     <label for="inq-message" class="inquiry-label">Message (Optional)</label>
                     <textarea
                       id="inq-message"
@@ -488,7 +559,7 @@
         <div class="landing-footer__col">
           <h4 class="landing-footer__heading">Quick Links</h4>
           <ul class="landing-footer__list">
-            <li v-for="link in navLinks" :key="link.target">
+            <li v-for="link in footerQuickLinks" :key="link.target">
               <a
                 :href="`#${link.target}`"
                 class="landing-footer__link"
@@ -503,9 +574,16 @@
         <div class="landing-footer__col">
           <h4 class="landing-footer__heading">Guest Services</h4>
           <ul class="landing-footer__list">
-            <li><a href="#contact" class="landing-footer__link" @click.prevent="scrollToSection('contact')">FAQs</a></li>
-            <li><a href="#contact" class="landing-footer__link" @click.prevent="scrollToSection('contact')">Policies</a></li>
-            <li><a href="#contact" class="landing-footer__link" @click.prevent="scrollToSection('contact')">Terms &amp; Conditions</a></li>
+            <li v-for="(info, key) in infoContent" :key="key">
+              <button
+                type="button"
+                class="landing-footer__link landing-footer__link--button"
+                aria-haspopup="dialog"
+                @click="openInfoDialog(key)"
+              >
+                {{ info.linkLabel }}
+              </button>
+            </li>
           </ul>
         </div>
 
@@ -519,37 +597,174 @@
         </div>
 
         <div class="landing-footer__social-col">
-          <div class="landing-footer__socials" aria-label="Resotel social channels">
-            <a href="#contact" class="landing-social-link" aria-label="Facebook" @click.prevent="scrollToSection('contact')">
-              <v-icon icon="mdi-facebook" size="18" />
-            </a>
-            <a href="#contact" class="landing-social-link" aria-label="Instagram" @click.prevent="scrollToSection('contact')">
-              <v-icon icon="mdi-instagram" size="18" />
-            </a>
-            <a href="#contact" class="landing-social-link" aria-label="X" @click.prevent="scrollToSection('contact')">
-              <v-icon icon="mdi-twitter" size="18" />
-            </a>
-            <a href="#contact" class="landing-social-link" aria-label="YouTube" @click.prevent="scrollToSection('contact')">
-              <v-icon icon="mdi-youtube" size="18" />
-            </a>
+          <div class="landing-footer__socials-wrap">
+            <ul class="landing-footer__socials" aria-label="Resotel social channels (coming soon)">
+              <li
+                v-for="social in socialChannels"
+                :key="social.label"
+                class="landing-social-link is-inactive"
+                :title="`${social.label} — official account coming soon`"
+              >
+                <v-icon :icon="social.icon" size="18" aria-hidden="true" />
+                <span class="visually-hidden">{{ social.label }} (official account coming soon)</span>
+              </li>
+            </ul>
+            <span class="landing-footer__socials-note">Social channels coming soon</span>
           </div>
           <p class="landing-footer__copy">© 2026 RESOTEL. All rights reserved.</p>
         </div>
       </div>
     </footer>
+
+    <!-- Our Story Dialog -->
+    <v-dialog
+      v-model="storyDialogOpen"
+      max-width="720"
+      scrollable
+      aria-labelledby="story-dialog-title"
+    >
+      <div class="lux-dialog" role="document">
+        <div class="lux-dialog__media">
+          <img
+            :src="aboutLobbyImg"
+            alt=""
+            aria-hidden="true"
+            class="lux-dialog__media-img"
+            loading="lazy"
+          />
+        </div>
+        <div class="lux-dialog__header">
+          <div>
+            <span class="section-eyebrow">OUR STORY</span>
+            <h2 id="story-dialog-title" class="lux-dialog__title">More Than Just a Stay.</h2>
+          </div>
+          <button
+            type="button"
+            class="lux-dialog__close"
+            aria-label="Close Our Story dialog"
+            @click="storyDialogOpen = false"
+          >
+            <v-icon icon="mdi-close" size="20" />
+          </button>
+        </div>
+        <div class="lux-dialog__body">
+          <p class="lux-dialog__lead">
+            At Resotel, we believe in creating memorable experiences. From luxurious
+            accommodations to world-class service, every moment here is designed for your comfort.
+          </p>
+          <ul class="story-pillars">
+            <li v-for="pillar in storyPillars" :key="pillar.title" class="story-pillar">
+              <v-icon :icon="pillar.icon" size="22" class="story-pillar__icon" aria-hidden="true" />
+              <div>
+                <h3 class="story-pillar__title">{{ pillar.title }}</h3>
+                <p class="story-pillar__text">{{ pillar.text }}</p>
+              </div>
+            </li>
+          </ul>
+          <p class="lux-dialog__pending">
+            <v-icon icon="mdi-information-outline" size="15" aria-hidden="true" />
+            Our full brand history will be shared here soon.
+          </p>
+        </div>
+        <div class="lux-dialog__actions">
+          <button type="button" class="landing-btn landing-btn--outline" @click="closeStoryAndGo('rooms')">
+            Explore Rooms
+          </button>
+          <button type="button" class="landing-btn landing-btn--gold" @click="closeStoryAndGo('inquiry')">
+            <span>Make an Inquiry</span>
+            <v-icon icon="mdi-arrow-right" size="16" />
+          </button>
+        </div>
+      </div>
+    </v-dialog>
+
+    <!-- Guest Information Dialog (FAQs / Policies / Terms) -->
+    <v-dialog
+      v-model="infoDialogOpen"
+      max-width="640"
+      scrollable
+      aria-labelledby="info-dialog-title"
+    >
+      <div v-if="activeInfo" class="lux-dialog" role="document">
+        <div class="lux-dialog__header">
+          <div>
+            <span class="section-eyebrow">GUEST SERVICES</span>
+            <h2 id="info-dialog-title" class="lux-dialog__title">{{ activeInfo.title }}</h2>
+          </div>
+          <button
+            type="button"
+            class="lux-dialog__close"
+            :aria-label="`Close ${activeInfo.title} dialog`"
+            @click="infoDialogOpen = false"
+          >
+            <v-icon icon="mdi-close" size="20" />
+          </button>
+        </div>
+        <div class="lux-dialog__body">
+          <p v-if="activeInfo.intro" class="lux-dialog__lead">{{ activeInfo.intro }}</p>
+          <dl class="info-list">
+            <div v-for="item in activeInfo.items" :key="item.heading" class="info-list__item">
+              <dt class="info-list__heading">{{ item.heading }}</dt>
+              <dd class="info-list__text">{{ item.text }}</dd>
+            </div>
+          </dl>
+          <p class="lux-dialog__pending">
+            <v-icon icon="mdi-information-outline" size="15" aria-hidden="true" />
+            {{ activeInfo.pendingNote }}
+          </p>
+        </div>
+        <div class="lux-dialog__actions">
+          <button type="button" class="landing-btn landing-btn--outline" @click="infoDialogOpen = false">
+            Close
+          </button>
+          <button type="button" class="landing-btn landing-btn--gold" @click="closeInfoAndGo('contact')">
+            <span>Contact Us</span>
+            <v-icon icon="mdi-arrow-right" size="16" />
+          </button>
+        </div>
+      </div>
+    </v-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
-import heroBg from '@/assets/login-bg.jpg'
-import deluxeRoomImg from '@/assets/deluxe-room.jpg'
-import executiveSuiteImg from '@/assets/executive-suite.jpg'
-import presidentialSuiteImg from '@/assets/presidential-suite.jpg'
-import aboutLobbyImg from '@/assets/about-lobby.jpg'
+import heroBg from '@/assets/hero-lobby.webp'
+import heroTwilightSuiteImg from '@/assets/hero-twilight-suite.webp'
+import heroTwilightPoolImg from '@/assets/hero-twilight-pool.webp'
+import deluxeRoomImg from '@/assets/deluxe-room.webp'
+import executiveSuiteImg from '@/assets/executive-suite.webp'
+import presidentialSuiteImg from '@/assets/presidential-suite.webp'
+import aboutLobbyImg from '@/assets/about-lobby.webp'
+
+const heroSlides = [
+  {
+    id: 'lobby',
+    src: heroBg,
+    alt: 'Resotel luxury lobby illuminated at night with chandelier and reception desk',
+  },
+  {
+    id: 'twilight-retreat',
+    src: heroTwilightSuiteImg,
+    alt: 'Resotel twilight suite overlooking the city skyline at dusk',
+  },
+  {
+    id: 'twilight-pool',
+    src: heroTwilightPoolImg,
+    alt: 'Resotel luxury resort facade and glowing swimming pool at twilight',
+  },
+]
 
 const navLinks = [
+  { label: 'Home', target: 'top' },
+  { label: 'Rooms & Suites', target: 'rooms' },
+  { label: 'Experiences', target: 'amenities' },
+  { label: 'About', target: 'about' },
+  { label: 'Contact', target: 'contact' },
+]
+
+const footerQuickLinks = [
   { label: 'Rooms', target: 'rooms' },
   { label: 'Amenities', target: 'amenities' },
   { label: 'About', target: 'about' },
@@ -586,31 +801,107 @@ const rooms = [
 ]
 
 const amenities = [
+  { label: 'Swimming Pool', icon: 'mdi-pool' },
+  { label: 'Fine Dining', icon: 'mdi-silverware-fork-knife' },
+  { label: 'Spa & Wellness', icon: 'mdi-spa-outline' },
+  { label: 'Fitness Center', icon: 'mdi-dumbbell' },
+  { label: 'Complimentary Wi-Fi', icon: 'mdi-wifi' },
+  { label: '24/7 Guest Services', icon: 'mdi-room-service-outline' },
+]
+
+const socialChannels = [
+  { label: 'Facebook', icon: 'mdi-facebook' },
+  { label: 'Instagram', icon: 'mdi-instagram' },
+  { label: 'X', icon: 'mdi-twitter' },
+  { label: 'YouTube', icon: 'mdi-youtube' },
+]
+
+// Story pillars only reference offerings already presented on this page
+const storyPillars = [
   {
-    label: 'Swimming Pool',
-    svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0 2 1 2 1"/><path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0 2 1 2 1"/><path d="M9 8V5a2 2 0 1 1 4 0"/><path d="M15 8V5a2 2 0 1 1 4 0"/></svg>',
+    icon: 'mdi-bed-king-outline',
+    title: 'Thoughtful Accommodations',
+    text: 'From our Deluxe Room to the Presidential Suite, each space is designed for rest and quiet elegance.',
   },
   {
-    label: 'Fine Dining',
-    svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16"/><path d="M12 7v-2"/><path d="M5 17a7 7 0 0 1 14 0"/><path d="M2 20h20"/></svg>',
+    icon: 'mdi-spa-outline',
+    title: 'Curated Amenities',
+    text: 'Swimming pool, fine dining, spa and wellness, a fitness center, and complimentary Wi-Fi.',
   },
   {
-    label: 'Spa & Wellness',
-    svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20c4-2 7-5 7-9-3 0-5 1.5-7 4-2-2.5-4-4-7-4 0 4 3 7 7 9Z"/><path d="M12 15c1.5-2.5 2-5.5 0-9-2 3.5-1.5 6.5 0 9Z"/><path d="M5 13c-1.5-1-2.5-2.5-2.5-4.5 2 0 3.5.5 4.8 1.6"/><path d="M19 13c1.5-1 2.5-2.5 2.5-4.5-2 0-3.5.5-4.8 1.6"/></svg>',
-  },
-  {
-    label: 'Fitness Center',
-    svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>',
-  },
-  {
-    label: 'Complimentary Wi-Fi',
-    svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>',
-  },
-  {
-    label: '24/7 Guest Services',
-    svg: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 17a6 6 0 0 0-12 0"/><path d="M12 7v4"/><path d="M10 7h4"/><path d="M3 17h18"/><path d="M5 20h14"/></svg>',
+    icon: 'mdi-room-service-outline',
+    title: 'Attentive Service',
+    text: 'Our front desk is available 24/7 to help make every stay comfortable.',
   },
 ]
+
+// Neutral guest information; detailed policies require confirmation by hotel management
+const infoContent = {
+  faqs: {
+    linkLabel: 'FAQs',
+    title: 'Frequently Asked Questions',
+    intro: 'Quick answers to common questions about planning your stay at Resotel.',
+    items: [
+      {
+        heading: 'How do I request a reservation?',
+        text: 'Use the Reservation Inquiry form on this page to share your preferred room, dates, and number of guests. An inquiry is a request only and is not a confirmed booking.',
+      },
+      {
+        heading: 'Are the room rates shown final?',
+        text: 'Rates are displayed per night in Philippine Peso (₱). Final rates and availability are confirmed directly by our reservations team.',
+      },
+      {
+        heading: 'What are the check-in and check-out times?',
+        text: 'Check-in and check-out times are confirmed by our front desk when your reservation is finalized.',
+      },
+      {
+        heading: 'How can I reach the hotel?',
+        text: 'Our front desk is available 24/7. You may also use the contact details listed in the Get in Touch section.',
+      },
+    ],
+    pendingNote: 'Additional answers will be added once confirmed by Resotel management.',
+  },
+  policies: {
+    linkLabel: 'Policies',
+    title: 'Hotel Policies',
+    intro: 'Our complete hotel policies are being finalized and will be published here.',
+    items: [
+      {
+        heading: 'Reservations & Cancellations',
+        text: 'Reservation, modification, and cancellation terms will be provided by our reservations team when your booking is confirmed.',
+      },
+      {
+        heading: 'Payments',
+        text: 'Accepted payment methods and deposit requirements will be confirmed with your reservation.',
+      },
+      {
+        heading: 'Guest Conduct & House Rules',
+        text: 'House rules, including guidance on smoking, pets, and visitors, will be shared upon confirmation.',
+      },
+    ],
+    pendingNote: 'Policy details are pending confirmation by Resotel management.',
+  },
+  terms: {
+    linkLabel: 'Terms & Conditions',
+    title: 'Terms & Conditions',
+    intro: 'These general notes describe how information on this website should be understood.',
+    items: [
+      {
+        heading: 'Website Information',
+        text: 'Room descriptions, images, and rates on this page are provided for general information and may change without prior notice.',
+      },
+      {
+        heading: 'Reservation Inquiries',
+        text: 'Submitting an inquiry does not create a confirmed reservation. A reservation is only confirmed once our team has verified availability with you.',
+      },
+      {
+        heading: 'Personal Information',
+        text: 'Details you share in the inquiry form are used only to respond to your request.',
+      },
+    ],
+    pendingNote: 'Full terms and conditions are pending review by Resotel management.',
+  },
+}
 
 const contactItems = [
   {
@@ -636,17 +927,51 @@ const contactItems = [
   },
 ]
 
-const todayIso = new Date().toISOString().split('T')[0]
+const todayIso = getManilaIsoDate()
 
 const isScrolled = ref(false)
+const activeNav = ref('top')
 const mobileMenuOpen = ref(false)
+const activeSlide = ref(0)
+const isSlideHovered = ref(false)
+const isAutoplayPausedByUser = ref(false)
+let slideTimerId = null
+const storyDialogOpen = ref(false)
+const infoDialogOpen = ref(false)
+const activeInfoKey = ref('')
+const activeInfo = computed(() => infoContent[activeInfoKey.value] || null)
 
-const availability = reactive({
-  checkIn: '',
-  checkOut: '',
-  guests: '1 Guest',
-  roomType: '',
-})
+/**
+ * Return today's calendar date (YYYY-MM-DD) in Asia/Manila, independent of the
+ * visitor's device timezone, so the minimum selectable date matches the hotel's local day.
+ */
+function getManilaIsoDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  const pick = (type) => parts.find((part) => part.type === type)?.value
+  return `${pick('year')}-${pick('month')}-${pick('day')}`
+}
+
+function openInfoDialog(key) {
+  activeInfoKey.value = key
+  infoDialogOpen.value = true
+}
+
+async function closeStoryAndGo(target) {
+  storyDialogOpen.value = false
+  await nextTick()
+  scrollToSection(target)
+}
+
+async function closeInfoAndGo(target) {
+  infoDialogOpen.value = false
+  await nextTick()
+  scrollToSection(target)
+}
 
 const inquiry = reactive({
   fullName: '',
@@ -677,15 +1002,64 @@ const inquirySubmittedSummary = reactive({
 
 function handleScroll() {
   isScrolled.value = window.scrollY > 24
+
+  if (window.scrollY < 180) {
+    activeNav.value = 'top'
+    return
+  }
+
+  const sectionIds = ['contact', 'about', 'amenities', 'rooms']
+  for (const id of sectionIds) {
+    const el = document.getElementById(id)
+    if (el && el.getBoundingClientRect().top <= 160) {
+      activeNav.value = id
+      return
+    }
+  }
+  activeNav.value = 'top'
+}
+
+function startHeroSlideshow() {
+  stopHeroSlideshow()
+  if (heroSlides.length <= 1) return
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    return
+  }
+  slideTimerId = window.setInterval(() => {
+    if (!isSlideHovered.value && !isAutoplayPausedByUser.value) {
+      activeSlide.value = (activeSlide.value + 1) % heroSlides.length
+    }
+  }, 6500)
+}
+
+function stopHeroSlideshow() {
+  if (slideTimerId !== null) {
+    window.clearInterval(slideTimerId)
+    slideTimerId = null
+  }
+}
+
+function selectHeroSlide(index) {
+  activeSlide.value = index
+  isAutoplayPausedByUser.value = true
+  stopHeroSlideshow()
+}
+
+function nextHeroSlide() {
+  activeSlide.value = (activeSlide.value + 1) % heroSlides.length
+  isAutoplayPausedByUser.value = true
+  stopHeroSlideshow()
 }
 
 onMounted(() => {
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
+  startHeroSlideshow()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
+  stopHeroSlideshow()
 })
 
 function scrollToSection(id) {
@@ -699,18 +1073,14 @@ function scrollToSection(id) {
   }
 }
 
-function handleMobileNav(target) {
-  mobileMenuOpen.value = false
+function handleNavClick(target) {
+  activeNav.value = target
   scrollToSection(target)
 }
 
-function handleCheckAvailability() {
-  inquirySubmitted.value = false
-  if (availability.checkIn) inquiry.checkIn = availability.checkIn
-  if (availability.checkOut) inquiry.checkOut = availability.checkOut
-  if (availability.guests) inquiry.guests = availability.guests
-  if (availability.roomType) inquiry.roomType = availability.roomType
-  scrollToSection('inquiry')
+function handleMobileNav(target) {
+  mobileMenuOpen.value = false
+  handleNavClick(target)
 }
 
 function inquireForRoom(roomName) {
@@ -826,9 +1196,20 @@ function resetInquiryForm() {
   outline-offset: 2px;
 }
 
+.landing-btn--pill {
+  border-radius: 9999px;
+}
+
 .landing-btn--nav {
   padding: 9px 18px;
   font-size: 0.8125rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.landing-btn--hero {
+  padding: 12px 28px;
+  font-size: 0.875rem;
 }
 
 .landing-btn--gold {
@@ -838,8 +1219,8 @@ function resetInquiryForm() {
 }
 
 .landing-btn--gold:hover {
-  background-color: #d9ad03;
-  border-color: #d9ad03;
+  background-color: #d9a64c;
+  border-color: #d9a64c;
 }
 
 .landing-btn--outline {
@@ -849,6 +1230,35 @@ function resetInquiryForm() {
 }
 
 .landing-btn--outline:hover {
+  border-color: #e5b45c;
+  color: #e5b45c;
+  background-color: rgba(229, 180, 92, 0.08);
+}
+
+.landing-btn--outline-hero {
+  background-color: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.landing-btn--outline-hero:hover {
+  border-color: #e5b45c;
+  color: #e5b45c;
+  background-color: rgba(229, 180, 92, 0.08);
+}
+
+.landing-btn--staff-pill {
+  background-color: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  padding: 9px 18px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.landing-btn--staff-pill:hover {
   border-color: #e5b45c;
   color: #e5b45c;
   background-color: rgba(229, 180, 92, 0.08);
@@ -881,23 +1291,32 @@ function resetInquiryForm() {
   left: 0;
   right: 0;
   z-index: 40;
-  background-color: rgba(8, 13, 26, 0.72);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(30, 46, 82, 0.7);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  background: linear-gradient(
+    to bottom,
+    rgba(8, 13, 26, 0.72) 0%,
+    rgba(8, 13, 26, 0.56) 100%
+  );
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 0.22s ease, border-color 0.22s ease;
 }
 
 .landing-navbar.is-scrolled {
-  background-color: rgba(8, 13, 26, 0.92);
-  border-bottom-color: #1e2e52;
+  background: rgba(8, 13, 26, 0.92);
+  border-bottom-color: rgba(30, 46, 82, 0.85);
 }
 
 .landing-navbar__inner {
-  height: 76px;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 86px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+  box-sizing: border-box;
 }
 
 .landing-brand {
@@ -908,13 +1327,36 @@ function resetInquiryForm() {
   flex-shrink: 0;
 }
 
+.landing-brand--stacked {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.landing-brand__crest {
+  display: block;
+  margin-bottom: 1px;
+}
+
 .landing-brand__wordmark {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.35rem;
   font-weight: 500;
-  letter-spacing: 0.22em;
-  line-height: 1;
-  color: #f8fafc;
+  letter-spacing: 0.28em;
+  line-height: 1.05;
+  color: #e8cfa0;
+  padding-left: 0.28em;
+}
+
+.landing-brand__tagline {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+  opacity: 0.88;
+  line-height: 1.1;
 }
 
 .landing-nav-links {
@@ -924,21 +1366,44 @@ function resetInquiryForm() {
 }
 
 .landing-nav-link {
-  color: #cbd5e1;
+  position: relative;
+  color: #e2e8f0;
   text-decoration: none;
   font-size: 0.875rem;
   font-weight: 500;
+  padding: 6px 0;
   transition: color 0.16s ease;
+  white-space: nowrap;
 }
 
-.landing-nav-link:hover {
+.landing-nav-link:hover,
+.landing-nav-link.is-active {
   color: #e5b45c;
 }
 
-.landing-nav-actions {
+.landing-nav-link.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background-color: #e5b45c;
+  border-radius: 9999px;
+}
+
+.landing-nav-right {
   display: none;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
+}
+
+.landing-nav-link:focus-visible,
+.landing-brand:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .landing-mobile-toggle {
@@ -947,9 +1412,9 @@ function resetInquiryForm() {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid #1e2e52;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 8px;
-  background: rgba(13, 22, 48, 0.65);
+  background: rgba(8, 13, 26, 0.55);
   color: #f8fafc;
   cursor: pointer;
 }
@@ -976,6 +1441,10 @@ function resetInquiryForm() {
   padding: 6px 0;
 }
 
+.landing-mobile-menu__link.is-active {
+  color: #e5b45c;
+}
+
 .landing-mobile-menu__actions {
   display: flex;
   flex-direction: column;
@@ -983,15 +1452,23 @@ function resetInquiryForm() {
   margin-top: 8px;
 }
 
-/* 2. Hero Section + Floating Availability Bar */
+/* 2. Full-Viewport Editorial Hero Section */
 .landing-hero {
   position: relative;
-  min-height: 680px;
-  padding-top: 76px;
+  min-height: 100vh;
+  padding-top: 86px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   overflow: hidden;
   background-color: #080d1a;
+  box-sizing: border-box;
+}
+
+.landing-hero__slides {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
 }
 
 .landing-hero__bg {
@@ -1002,47 +1479,51 @@ function resetInquiryForm() {
   object-fit: cover;
   object-position: center;
   display: block;
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 1000ms ease-in-out, transform 1000ms ease-in-out;
+  will-change: opacity, transform;
+}
+
+.landing-hero__bg.is-active {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .landing-hero__scrim {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(
-      to top,
-      rgba(8, 13, 26, 0.92) 0%,
-      rgba(8, 13, 26, 0.28) 38%,
-      rgba(8, 13, 26, 0.35) 100%
-    ),
-    linear-gradient(
-      to right,
-      rgba(8, 13, 26, 0.86) 0%,
-      rgba(8, 13, 26, 0.6) 46%,
-      rgba(8, 13, 26, 0.22) 100%
-    );
+  background: linear-gradient(
+    to right,
+    rgba(8, 13, 26, 0.85) 0%,
+    rgba(8, 13, 26, 0.55) 40%,
+    rgba(8, 13, 26, 0.15) 75%,
+    rgba(8, 13, 26, 0.25) 100%
+  );
 }
 
 .landing-hero__inner {
   position: relative;
   z-index: 2;
-  padding-top: 88px;
-  padding-bottom: 44px;
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 48px 32px 112px;
+  box-sizing: border-box;
 }
 
 .landing-hero__copy {
-  max-width: 680px;
+  max-width: 672px;
 }
 
 .landing-hero__headline {
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+  font-size: clamp(3.15rem, 6.4vw, 5.4rem);
   font-weight: 500;
-  line-height: 1.06;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
   color: #f8fafc;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.72);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.65);
   margin: 0;
 }
 
@@ -1050,93 +1531,161 @@ function resetInquiryForm() {
   font-style: italic;
   font-weight: 500;
   color: #e5b45c;
+  display: inline-block;
+  padding-right: 0.08em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.65);
+}
+
+.landing-hero__rule {
+  display: block;
+  width: 64px;
+  height: 1.5px;
+  background-color: #e5b45c;
+  margin: 24px 0;
 }
 
 .landing-hero__subtext {
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 1.6;
   color: #e2e8f0;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
-  max-width: 480px;
-  margin: 18px 0 0;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+  max-width: 520px;
+  margin: 0;
 }
 
 .landing-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 30px;
+  gap: 16px;
+  margin-top: 32px;
 }
 
-/* Floating Availability Bar */
-.availability-bar {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-  background-color: rgba(11, 18, 34, 0.9);
-  backdrop-filter: blur(12px);
-  border: 1px solid #1e2e52;
-  border-radius: 12px;
-  padding: 14px;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42);
-}
-
-.availability-field {
-  display: flex;
+/* 3. Minimal Hero Controls & Bottom Indicators */
+.hero-next-btn {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background-color: rgba(8, 13, 26, 0.35);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(30, 46, 82, 0.7);
-  background-color: rgba(8, 13, 26, 0.45);
+  justify-content: center;
   cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
 
-.availability-field__icon {
+.hero-next-btn:hover {
+  border-color: #e5b45c;
   color: #e5b45c;
-  flex-shrink: 0;
+  background-color: rgba(8, 13, 26, 0.6);
 }
 
-.availability-field__meta {
-  display: flex;
+.hero-next-btn:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 3px;
+}
+
+.hero-scroll-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
   flex-direction: column;
-  width: 100%;
-  min-width: 0;
-}
-
-.availability-field__label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #f8fafc;
-  letter-spacing: 0.03em;
-}
-
-.availability-field__control {
+  align-items: center;
+  gap: 10px;
   background: transparent;
   border: none;
-  color: #cbd5e1;
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
-  padding: 2px 0 0;
-  width: 100%;
-  outline: none;
-  color-scheme: dark;
-}
-
-.availability-field__select {
+  padding: 6px;
   cursor: pointer;
 }
 
-.availability-field__select option {
-  background-color: #0d1630;
-  color: #f8fafc;
+.hero-scroll-indicator:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 4px;
+  border-radius: 9999px;
 }
 
-.availability-bar__submit {
-  width: 100%;
-  padding: 14px 24px;
-  white-space: nowrap;
+.hero-scroll-indicator__line {
+  width: 1px;
+  height: 24px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.75));
+}
+
+.hero-scroll-indicator__mouse {
+  width: 22px;
+  height: 36px;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  border-radius: 9999px;
+  display: inline-flex;
+  justify-content: center;
+  padding-top: 7px;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease;
+}
+
+.hero-scroll-indicator:hover .hero-scroll-indicator__mouse {
+  border-color: #e5b45c;
+}
+
+.hero-scroll-indicator__wheel {
+  width: 2.5px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+}
+
+.hero-slide-indicators {
+  position: absolute;
+  right: 32px;
+  bottom: 28px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-slide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 8px 2px;
+  cursor: pointer;
+}
+
+.hero-slide-btn:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.hero-slide-bar {
+  display: block;
+  width: 28px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.4);
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.hero-slide-btn:hover .hero-slide-bar {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+.hero-slide-btn.is-active .hero-slide-bar {
+  width: 40px;
+  background-color: #e5b45c;
 }
 
 /* Section Helpers */
@@ -1346,7 +1895,8 @@ function resetInquiryForm() {
 
 .amenities-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 14px;
 }
 
@@ -1354,7 +1904,9 @@ function resetInquiryForm() {
   background-color: #0d1630;
   border: 1px solid #1e2e52;
   border-radius: 12px;
-  padding: 24px 16px;
+  padding: 22px 14px;
+  height: 100%;
+  min-height: 116px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1475,7 +2027,7 @@ function resetInquiryForm() {
 
 .inquiry-form__grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 22px;
 }
@@ -1484,6 +2036,25 @@ function resetInquiryForm() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+}
+
+.inquiry-field--full {
+  grid-column: 1 / -1;
+}
+
+.inquiry-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.inquiry-sublabel {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #94a3b8;
+  letter-spacing: 0.03em;
 }
 
 .inquiry-label {
@@ -1534,7 +2105,7 @@ function resetInquiryForm() {
 
 .inquiry-dates-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -1635,8 +2206,23 @@ function resetInquiryForm() {
   transition: color 0.16s ease;
 }
 
+.landing-footer__link--button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
 .landing-footer__link:hover {
   color: #e5b45c;
+}
+
+.landing-footer__link:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
 .landing-footer__social-col {
@@ -1645,7 +2231,16 @@ function resetInquiryForm() {
   gap: 14px;
 }
 
+.landing-footer__socials-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .landing-footer__socials {
+  list-style: none;
+  padding: 0;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1659,8 +2254,199 @@ function resetInquiryForm() {
   transition: color 0.16s ease;
 }
 
-.landing-social-link:hover {
+.landing-social-link.is-inactive {
+  color: #475569;
+  cursor: default;
+  opacity: 0.72;
+}
+
+.landing-footer__socials-note {
+  font-size: 0.7rem;
+  color: #64748b;
+  letter-spacing: 0.02em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Luxury Info & Story Dialogs */
+.lux-dialog {
+  background-color: #0b1224;
+  border: 1px solid #1e2e52;
+  border-radius: 16px;
+  overflow: hidden;
+  color: #f8fafc;
+  font-family: var(--font-sans);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+}
+
+.lux-dialog__media {
+  height: 180px;
+  overflow: hidden;
+  border-bottom: 1px solid #1e2e52;
+}
+
+.lux-dialog__media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.lux-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 28px 16px;
+  border-bottom: 1px solid rgba(30, 46, 82, 0.7);
+}
+
+.lux-dialog__title {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.lux-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #1e2e52;
+  background-color: rgba(16, 27, 56, 0.7);
+  color: #cbd5e1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.lux-dialog__close:hover {
   color: #e5b45c;
+  border-color: rgba(229, 180, 92, 0.6);
+}
+
+.lux-dialog__close:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+}
+
+.lux-dialog__body {
+  padding: 20px 28px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.lux-dialog__lead {
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+  margin: 0 0 20px;
+}
+
+.story-pillars {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.story-pillar {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background-color: #0d1630;
+  border: 1px solid #1e2e52;
+}
+
+.story-pillar__icon {
+  color: #e5b45c;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.story-pillar__title {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f8fafc;
+  margin: 0 0 4px;
+}
+
+.story-pillar__text {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.info-list {
+  margin: 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.info-list__item {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background-color: #0d1630;
+  border: 1px solid #1e2e52;
+}
+
+.info-list__heading {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #e5b45c;
+  margin: 0 0 5px;
+}
+
+.info-list__text {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+  margin: 0;
+}
+
+.lux-dialog__pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: rgba(16, 27, 56, 0.55);
+  border: 1px dashed rgba(229, 180, 92, 0.35);
+}
+
+.lux-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 28px 22px;
+  border-top: 1px solid rgba(30, 46, 82, 0.7);
 }
 
 .landing-footer__copy {
@@ -1670,13 +2456,34 @@ function resetInquiryForm() {
 }
 
 /* Responsive Breakpoints */
+@media (min-width: 480px) {
+  .inquiry-dates-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 640px) {
+  .landing-hero__inner {
+    padding: 56px 64px 112px;
+  }
+
+  .rooms-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .room-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    max-width: calc(50% - 12px);
+    width: 100%;
+    margin: 0 auto;
+  }
+
   .amenities-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .inquiry-form__grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .inquiry-card {
@@ -1684,13 +2491,18 @@ function resetInquiryForm() {
   }
 
   .landing-footer__grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 960px) {
+  .landing-navbar__inner {
+    padding: 0 24px;
+    gap: 16px;
+  }
+
   .landing-nav-links,
-  .landing-nav-actions {
+  .landing-nav-right {
     display: flex;
   }
 
@@ -1699,47 +2511,100 @@ function resetInquiryForm() {
     display: none;
   }
 
-  .landing-hero {
-    min-height: 700px;
+  .landing-hero__inner {
+    padding: 56px 80px 104px;
   }
 
-  .availability-bar {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-    gap: 0;
-    padding: 12px 14px;
-    align-items: center;
-  }
-
-  .availability-field {
-    border: none;
-    border-right: 1px solid #1e2e52;
-    border-radius: 0;
-    background: transparent;
-    padding: 6px 16px;
-  }
-
-  .availability-field--last {
-    border-right: none;
-  }
-
-  .availability-bar__submit {
-    width: auto;
-    margin-left: 8px;
+  .hero-slide-indicators {
+    right: 48px;
   }
 
   .rooms-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .room-card:last-child:nth-child(odd) {
+    grid-column: auto;
+    max-width: none;
+    margin: 0;
   }
 
   .experience-grid {
-    grid-template-columns: 1fr 1.05fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
     gap: 48px;
     align-items: center;
   }
 
   .contact-grid {
-    grid-template-columns: 0.78fr 1.22fr;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
     gap: 0;
+  }
+
+  .contact-info-col {
+    padding-right: 36px;
+  }
+
+  .inquiry-col {
+    padding-left: 36px;
+    border-left: 1px solid #1e2e52;
+  }
+
+  .landing-footer__grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 1.35fr);
+    gap: 0;
+    align-items: start;
+  }
+
+  .landing-footer__brand {
+    padding-right: 18px;
+  }
+
+  .landing-footer__col {
+    padding: 0 18px;
+    border-left: 1px solid #1e2e52;
+    min-height: 108px;
+  }
+
+  .landing-footer__social-col {
+    padding-left: 18px;
+    border-left: 1px solid #1e2e52;
+    align-items: flex-end;
+    text-align: right;
+    min-height: 108px;
+    justify-content: center;
+  }
+
+  .landing-footer__socials-wrap {
+    align-items: flex-end;
+  }
+}
+
+@media (min-width: 1180px) {
+  .landing-navbar__inner {
+    padding: 0 36px;
+    gap: 24px;
+  }
+
+  .landing-nav-links {
+    gap: 56px;
+  }
+
+  .landing-nav-right {
+    gap: 12px;
+  }
+
+  .landing-btn--staff-pill {
+    padding: 10px 20px;
+    font-size: 0.875rem;
+  }
+
+  .landing-btn--nav {
+    padding: 10px 24px;
+    font-size: 0.875rem;
+  }
+
+  .hero-next-btn {
+    right: 32px;
   }
 
   .contact-info-col {
@@ -1748,13 +2613,6 @@ function resetInquiryForm() {
 
   .inquiry-col {
     padding-left: 48px;
-    border-left: 1px solid #1e2e52;
-  }
-
-  .landing-footer__grid {
-    grid-template-columns: 1.4fr 1fr 1fr 1fr 1.2fr;
-    gap: 0;
-    align-items: start;
   }
 
   .landing-footer__brand {
@@ -1763,17 +2621,70 @@ function resetInquiryForm() {
 
   .landing-footer__col {
     padding: 0 28px;
-    border-left: 1px solid #1e2e52;
-    min-height: 108px;
   }
 
   .landing-footer__social-col {
     padding-left: 28px;
-    border-left: 1px solid #1e2e52;
-    align-items: flex-end;
-    text-align: right;
-    min-height: 108px;
-    justify-content: center;
+  }
+}
+
+/* Luxury Staggered Hero Entrance & Subtle Gold Shimmer */
+@keyframes landingFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise-distance, 14px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroMouseBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-reveal--headline {
+    --rise-distance: 18px;
+    animation: landingFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+  }
+
+  .hero-reveal--rule {
+    --rise-distance: 10px;
+    animation: landingFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
+  }
+
+  .hero-reveal--subtext {
+    --rise-distance: 14px;
+    animation: landingFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+  }
+
+  .hero-reveal--actions {
+    --rise-distance: 12px;
+    animation: landingFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.44s both;
+  }
+
+  .hero-scroll-indicator__wheel {
+    animation: heroMouseBounce 2.2s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero__bg {
+    transition: none;
+    transform: none;
+  }
+
+  .hero-slide-bar {
+    transition: none;
   }
 }
 </style>

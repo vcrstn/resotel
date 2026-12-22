@@ -1,22 +1,24 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { setOnUnauthorizedHandler, useAuth } from '@/composables/useAuth'
 
-import AdminLayout from '@/layouts/AdminLayout.vue'
 import LandingPage from '@/pages/LandingPage.vue'
 import LoginPage from '@/pages/LoginPage.vue'
-import DashboardPage from '@/pages/DashboardPage.vue'
-import RoomsPage from '@/pages/RoomsPage.vue'
-import ReservationsPage from '@/pages/ReservationsPage.vue'
-import GuestsPage from '@/pages/GuestsPage.vue'
-import PaymentsPage from '@/pages/PaymentsPage.vue'
-import CheckInPage from '@/pages/CheckInPage.vue'
-import CheckOutPage from '@/pages/CheckOutPage.vue'
-import HousekeepingPage from '@/pages/HousekeepingPage.vue'
-import MaintenancePage from '@/pages/MaintenancePage.vue'
-import ReportsPage from '@/pages/ReportsPage.vue'
-import SettingsPage from '@/pages/SettingsPage.vue'
-import StaffDirectoryPage from '@/pages/StaffDirectoryPage.vue'
-import UnauthorizedPage from '@/pages/UnauthorizedPage.vue'
+
+// Lazy-load admin layout and protected management modules so public '/' loads fast
+const AdminLayout = () => import('@/layouts/AdminLayout.vue')
+const DashboardPage = () => import('@/pages/DashboardPage.vue')
+const RoomsPage = () => import('@/pages/RoomsPage.vue')
+const ReservationsPage = () => import('@/pages/ReservationsPage.vue')
+const GuestsPage = () => import('@/pages/GuestsPage.vue')
+const PaymentsPage = () => import('@/pages/PaymentsPage.vue')
+const CheckInPage = () => import('@/pages/CheckInPage.vue')
+const CheckOutPage = () => import('@/pages/CheckOutPage.vue')
+const HousekeepingPage = () => import('@/pages/HousekeepingPage.vue')
+const MaintenancePage = () => import('@/pages/MaintenancePage.vue')
+const ReportsPage = () => import('@/pages/ReportsPage.vue')
+const SettingsPage = () => import('@/pages/SettingsPage.vue')
+const StaffDirectoryPage = () => import('@/pages/StaffDirectoryPage.vue')
+const UnauthorizedPage = () => import('@/pages/UnauthorizedPage.vue')
 
 const routes = [
   {

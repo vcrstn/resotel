@@ -84,6 +84,7 @@
             :href="`#${link.target}`"
             class="landing-nav-link"
             :class="{ 'is-active': activeNav === link.target }"
+            :aria-current="activeNav === link.target ? 'location' : undefined"
             @click.prevent="handleNavClick(link.target)"
           >
             {{ link.label }}
@@ -210,6 +211,8 @@
           aria-label="Next slide"
           @mouseenter="isSlideHovered = true"
           @mouseleave="isSlideHovered = false"
+          @keydown.left.prevent="prevHeroSlide"
+          @keydown.right.prevent="nextHeroSlide"
           @click="nextHeroSlide"
         >
           <svg
@@ -649,7 +652,14 @@
                   <v-icon :icon="item.icon" size="18" />
                 </span>
                 <div>
-                  <span class="contact-list__text">{{ item.value }}</span>
+                  <a
+                    v-if="item.href"
+                    :href="item.href"
+                    class="contact-list__text contact-list__link"
+                  >
+                    {{ item.value }}
+                  </a>
+                  <span v-else class="contact-list__text">{{ item.value }}</span>
                   <span v-if="item.sub" class="contact-list__text contact-list__text--sub">
                     {{ item.sub }}
                   </span>
@@ -706,11 +716,18 @@
                     id="inq-name"
                     v-model="inquiry.fullName"
                     type="text"
+                    autocomplete="name"
+                    maxlength="120"
                     placeholder="Enter your full name"
                     class="inquiry-input"
                     :class="{ 'is-invalid': errors.fullName }"
+                    :aria-invalid="Boolean(errors.fullName)"
+                    :aria-describedby="errors.fullName ? 'inq-name-error' : undefined"
+                    @input="errors.fullName = ''"
                   />
-                  <span v-if="errors.fullName" class="inquiry-error">{{ errors.fullName }}</span>
+                  <span v-if="errors.fullName" id="inq-name-error" class="inquiry-error" role="alert">
+                    {{ errors.fullName }}
+                  </span>
                 </div>
 
                 <div class="inquiry-field">
@@ -721,11 +738,18 @@
                     id="inq-email"
                     v-model="inquiry.email"
                     type="email"
+                    autocomplete="email"
+                    maxlength="160"
                     placeholder="Enter your email address"
                     class="inquiry-input"
                     :class="{ 'is-invalid': errors.email }"
+                    :aria-invalid="Boolean(errors.email)"
+                    :aria-describedby="errors.email ? 'inq-email-error' : undefined"
+                    @input="errors.email = ''"
                   />
-                  <span v-if="errors.email" class="inquiry-error">{{ errors.email }}</span>
+                  <span v-if="errors.email" id="inq-email-error" class="inquiry-error" role="alert">
+                    {{ errors.email }}
+                  </span>
                 </div>
 
                 <div class="inquiry-field">
@@ -737,13 +761,18 @@
                     v-model="inquiry.roomType"
                     class="inquiry-input inquiry-select"
                     :class="{ 'is-invalid': errors.roomType }"
+                    :aria-invalid="Boolean(errors.roomType)"
+                    :aria-describedby="errors.roomType ? 'inq-room-error' : undefined"
+                    @change="errors.roomType = ''"
                   >
                     <option value="">Select a room type</option>
                     <option v-for="room in rooms" :key="room.name" :value="room.name">
                       {{ room.name }}
                     </option>
                   </select>
-                  <span v-if="errors.roomType" class="inquiry-error">{{ errors.roomType }}</span>
+                  <span v-if="errors.roomType" id="inq-room-error" class="inquiry-error" role="alert">
+                    {{ errors.roomType }}
+                  </span>
                 </div>
 
                 <div class="inquiry-field">
@@ -755,13 +784,18 @@
                     v-model="inquiry.guests"
                     class="inquiry-input inquiry-select"
                     :class="{ 'is-invalid': errors.guests }"
+                    :aria-invalid="Boolean(errors.guests)"
+                    :aria-describedby="errors.guests ? 'inq-guests-error' : undefined"
+                    @change="errors.guests = ''"
                   >
                     <option value="">Select number of guests</option>
                     <option v-for="option in guestOptions" :key="option" :value="option">
                       {{ option }}
                     </option>
                   </select>
-                  <span v-if="errors.guests" class="inquiry-error">{{ errors.guests }}</span>
+                  <span v-if="errors.guests" id="inq-guests-error" class="inquiry-error" role="alert">
+                    {{ errors.guests }}
+                  </span>
                 </div>
 
                 <div class="inquiry-field inquiry-field--full">
@@ -779,6 +813,9 @@
                         aria-label="Preferred check-in date"
                         class="inquiry-input inquiry-input--date"
                         :class="{ 'is-invalid': errors.dates }"
+                        :aria-invalid="Boolean(errors.dates)"
+                        :aria-describedby="errors.dates ? 'inq-dates-error' : undefined"
+                        @change="errors.dates = ''"
                       />
                     </label>
                     <label class="inquiry-date-field">
@@ -791,10 +828,15 @@
                         aria-label="Preferred check-out date"
                         class="inquiry-input inquiry-input--date"
                         :class="{ 'is-invalid': errors.dates }"
+                        :aria-invalid="Boolean(errors.dates)"
+                        :aria-describedby="errors.dates ? 'inq-dates-error' : undefined"
+                        @change="errors.dates = ''"
                       />
                     </label>
                   </div>
-                  <span v-if="errors.dates" class="inquiry-error">{{ errors.dates }}</span>
+                  <span v-if="errors.dates" id="inq-dates-error" class="inquiry-error" role="alert">
+                    {{ errors.dates }}
+                  </span>
                 </div>
 
                 <div class="inquiry-field inquiry-field--full">
@@ -803,14 +845,19 @@
                     id="inq-message"
                     v-model="inquiry.message"
                     rows="3"
+                    maxlength="1000"
                     placeholder="Any special requests?"
                     class="inquiry-input inquiry-textarea"
                   />
                 </div>
               </div>
 
-              <button type="submit" class="landing-btn landing-btn--gold inquiry-submit">
-                <span>Send Inquiry</span>
+              <button
+                type="submit"
+                class="landing-btn landing-btn--gold inquiry-submit"
+                :disabled="isSubmittingInquiry"
+              >
+                <span>{{ isSubmittingInquiry ? 'Sending Inquiry...' : 'Send Inquiry' }}</span>
                 <v-icon icon="mdi-arrow-right" size="16" />
               </button>
             </form>
@@ -1225,8 +1272,8 @@ const infoContent = {
         text: 'Use the Reservation Inquiry form on this page to share your preferred room, dates, and number of guests. An inquiry is a request only and is not a confirmed booking.',
       },
       {
-        heading: 'Are the room rates shown final?',
-        text: 'Rates are displayed per night in Philippine Peso (₱). Final rates and availability are confirmed directly by our reservations team.',
+        heading: 'How can I check room rates and availability?',
+        text: 'Current nightly rates in Philippine Peso (₱) and room availability are confirmed directly by our reservations team once you submit a Reservation Inquiry.',
       },
       {
         heading: 'What are the check-in and check-out times?',
@@ -1264,7 +1311,7 @@ const infoContent = {
     items: [
       {
         heading: 'Website Information',
-        text: 'Room descriptions, images, and rates on this page are provided for general information and may change without prior notice.',
+        text: 'Room descriptions, imagery, and amenity details on this page are provided for general information and may change without prior notice.',
       },
       {
         heading: 'Reservation Inquiries',
@@ -1295,11 +1342,13 @@ const contactItems = [
     label: 'Phone',
     icon: 'mdi-phone-outline',
     value: '+63 912 345 6789',
+    href: 'tel:+639123456789',
   },
   {
     label: 'Email',
     icon: 'mdi-email-outline',
     value: 'hello@resotel.com',
+    href: 'mailto:hello@resotel.com',
   },
   {
     label: 'Front Desk',
@@ -1382,6 +1431,7 @@ const errors = reactive({
 })
 
 const inquirySubmitted = ref(false)
+const isSubmittingInquiry = ref(false)
 const inquirySubmittedSummary = reactive({
   fullName: '',
   email: '',
@@ -1398,6 +1448,13 @@ function handleScroll() {
     return
   }
 
+  const nearBottom =
+    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40
+  if (nearBottom) {
+    activeNav.value = 'contact'
+    return
+  }
+
   const sectionIds = ['contact', 'about', 'amenities', 'rooms']
   for (const id of sectionIds) {
     const el = document.getElementById(id)
@@ -1407,6 +1464,18 @@ function handleScroll() {
     }
   }
   activeNav.value = 'top'
+}
+
+function handleResize() {
+  if (window.innerWidth >= 960 && mobileMenuOpen.value) {
+    mobileMenuOpen.value = false
+  }
+}
+
+function handleKeydown(event) {
+  if (event.key === 'Escape' && mobileMenuOpen.value) {
+    mobileMenuOpen.value = false
+  }
 }
 
 function startHeroSlideshow() {
@@ -1437,18 +1506,36 @@ function selectHeroSlide(index) {
 
 function nextHeroSlide() {
   activeSlide.value = (activeSlide.value + 1) % heroSlides.length
-  isAutoplayPausedByUser.value = true
-  stopHeroSlideshow()
+  if (!isAutoplayPausedByUser.value) {
+    startHeroSlideshow()
+  }
 }
 
-onMounted(() => {
+function prevHeroSlide() {
+  activeSlide.value = (activeSlide.value - 1 + heroSlides.length) % heroSlides.length
+  if (!isAutoplayPausedByUser.value) {
+    startHeroSlideshow()
+  }
+}
+
+onMounted(async () => {
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
+  window.addEventListener('resize', handleResize, { passive: true })
+  window.addEventListener('keydown', handleKeydown)
   startHeroSlideshow()
+
+  const initialHash = window.location.hash?.replace(/^#/, '')
+  if (initialHash && ['rooms', 'amenities', 'about', 'contact', 'inquiry'].includes(initialHash)) {
+    await nextTick()
+    scrollToSection(initialHash)
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('resize', handleResize)
+  window.removeEventListener('keydown', handleKeydown)
   stopHeroSlideshow()
 })
 
@@ -1489,24 +1576,30 @@ function clearErrors() {
 }
 
 function handleSubmitInquiry() {
+  if (isSubmittingInquiry.value) return
   clearErrors()
   let valid = true
 
-  if (!inquiry.fullName.trim()) {
+  const trimmedName = inquiry.fullName.trim()
+  const trimmedEmail = inquiry.email.trim()
+  const currentTodayIso = getManilaIsoDate()
+  const validRoomNames = rooms.map((room) => room.name)
+
+  if (!trimmedName) {
     errors.fullName = 'Please enter your full name.'
     valid = false
   }
 
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  if (!inquiry.email.trim()) {
+  if (!trimmedEmail) {
     errors.email = 'Please enter your email address.'
     valid = false
-  } else if (!emailPattern.test(inquiry.email.trim())) {
+  } else if (!emailPattern.test(trimmedEmail)) {
     errors.email = 'Please enter a valid email address.'
     valid = false
   }
 
-  if (!inquiry.roomType) {
+  if (!inquiry.roomType || !validRoomNames.includes(inquiry.roomType)) {
     errors.roomType = 'Please select a preferred room type.'
     valid = false
   }
@@ -1514,24 +1607,29 @@ function handleSubmitInquiry() {
   if (!inquiry.checkIn || !inquiry.checkOut) {
     errors.dates = 'Please select both check-in and check-out dates.'
     valid = false
+  } else if (inquiry.checkIn < currentTodayIso) {
+    errors.dates = 'Check-in date cannot be in the past.'
+    valid = false
   } else if (inquiry.checkOut <= inquiry.checkIn) {
     errors.dates = 'Check-out date must be after check-in date.'
     valid = false
   }
 
-  if (!inquiry.guests) {
+  if (!inquiry.guests || !guestOptions.includes(inquiry.guests)) {
     errors.guests = 'Please select the number of guests.'
     valid = false
   }
 
   if (!valid) return
 
-  inquirySubmittedSummary.fullName = inquiry.fullName.trim()
-  inquirySubmittedSummary.email = inquiry.email.trim()
+  isSubmittingInquiry.value = true
+  inquirySubmittedSummary.fullName = trimmedName
+  inquirySubmittedSummary.email = trimmedEmail
   inquirySubmittedSummary.roomType = inquiry.roomType
   inquirySubmittedSummary.checkIn = inquiry.checkIn
   inquirySubmittedSummary.checkOut = inquiry.checkOut
   inquirySubmitted.value = true
+  isSubmittingInquiry.value = false
 }
 
 function resetInquiryForm() {
@@ -1584,6 +1682,11 @@ function resetInquiryForm() {
 .landing-btn:focus-visible {
   outline: 2px solid #e5b45c;
   outline-offset: 2px;
+}
+
+.landing-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .landing-btn--pill {
@@ -1898,7 +2001,7 @@ function resetInquiryForm() {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 48px 32px 112px;
+  padding: 40px 24px 108px;
   box-sizing: border-box;
 }
 
@@ -1954,15 +2057,14 @@ function resetInquiryForm() {
 /* 3. Minimal Hero Controls & Bottom Indicators */
 .hero-next-btn {
   position: absolute;
-  right: 24px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 20px;
+  bottom: 20px;
   z-index: 20;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.4);
-  background-color: rgba(8, 13, 26, 0.35);
+  background-color: rgba(8, 13, 26, 0.42);
   backdrop-filter: blur(4px);
   color: #ffffff;
   display: inline-flex;
@@ -1985,17 +2087,16 @@ function resetInquiryForm() {
 
 .hero-scroll-indicator {
   position: absolute;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
+  left: 20px;
+  bottom: 18px;
   z-index: 3;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: transparent;
   border: none;
-  padding: 6px;
+  padding: 4px;
   cursor: pointer;
 }
 
@@ -2007,18 +2108,18 @@ function resetInquiryForm() {
 
 .hero-scroll-indicator__line {
   width: 1px;
-  height: 24px;
+  height: 20px;
   background: linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.75));
 }
 
 .hero-scroll-indicator__mouse {
-  width: 22px;
-  height: 36px;
+  width: 20px;
+  height: 32px;
   border: 1.5px solid rgba(255, 255, 255, 0.72);
   border-radius: 9999px;
   display: inline-flex;
   justify-content: center;
-  padding-top: 7px;
+  padding-top: 6px;
   box-sizing: border-box;
   transition: border-color 0.18s ease;
 }
@@ -2036,12 +2137,12 @@ function resetInquiryForm() {
 
 .hero-slide-indicators {
   position: absolute;
-  right: 32px;
-  bottom: 28px;
+  right: 68px;
+  bottom: 29px;
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .hero-slide-btn {
@@ -2062,7 +2163,7 @@ function resetInquiryForm() {
 
 .hero-slide-bar {
   display: block;
-  width: 28px;
+  width: 22px;
   height: 2.5px;
   border-radius: 9999px;
   background-color: rgba(255, 255, 255, 0.4);
@@ -2074,7 +2175,7 @@ function resetInquiryForm() {
 }
 
 .hero-slide-btn.is-active .hero-slide-bar {
-  width: 40px;
+  width: 32px;
   background-color: #e5b45c;
 }
 
@@ -2083,47 +2184,16 @@ function resetInquiryForm() {
   padding: 76px 0;
 }
 
-.landing-section--navy {
-  background-color: #0b1224;
-  border-top: 1px solid rgba(30, 46, 82, 0.55);
-}
-
-.landing-section--deep {
-  background-color: #080d1a;
-  border-top: 1px solid rgba(30, 46, 82, 0.55);
-}
-
-.landing-section--contact {
-  scroll-margin-top: 76px;
-}
-
 #rooms,
 #amenities,
 #about,
+#contact,
 #inquiry {
-  scroll-margin-top: 90px;
+  scroll-margin-top: 86px;
 }
 
 .section-header {
   margin-bottom: 32px;
-}
-
-.section-header--centered {
-  text-align: center;
-  margin-bottom: 42px;
-}
-
-.section-eyebrow-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 10px;
-}
-
-.section-eyebrow-line {
-  width: 56px;
-  height: 1px;
-  background-color: rgba(229, 180, 92, 0.38);
 }
 
 .section-eyebrow {
@@ -2135,10 +2205,6 @@ function resetInquiryForm() {
   text-transform: uppercase;
   color: #e5b45c;
   margin-bottom: 6px;
-}
-
-.section-eyebrow-row .section-eyebrow {
-  margin-bottom: 0;
 }
 
 .section-heading {
@@ -2809,7 +2875,6 @@ function resetInquiryForm() {
 .landing-section--contact-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  scroll-margin-top: 76px;
 }
 
 .contact-half {
@@ -2888,6 +2953,21 @@ function resetInquiryForm() {
   font-size: 0.94rem;
   color: #e2e8f0;
   line-height: 1.45;
+}
+
+.contact-list__link {
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.contact-list__link:hover {
+  color: #e5b45c;
+}
+
+.contact-list__link:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
 .contact-list__text--sub {
@@ -3121,12 +3201,6 @@ function resetInquiryForm() {
   gap: 14px;
 }
 
-.landing-footer__socials-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .landing-footer__socials {
   list-style: none;
   padding: 0;
@@ -3141,7 +3215,7 @@ function resetInquiryForm() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  cursor: default;
   transition: color 0.16s ease;
 }
 
@@ -3178,8 +3252,8 @@ function resetInquiryForm() {
 .lux-dialog__header {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 26px 0;
+  gap: 12px;
+  padding: 18px 18px 0;
   border-bottom: 1px solid rgba(30, 46, 82, 0.8);
   flex-shrink: 0;
 }
@@ -3188,12 +3262,12 @@ function resetInquiryForm() {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .lux-dialog__title {
   font-family: var(--font-display);
-  font-size: 1.85rem;
+  font-size: clamp(1.5rem, 4.5vw, 1.85rem);
   font-weight: 500;
   line-height: 1.15;
   color: #f8fafc;
@@ -3228,9 +3302,15 @@ function resetInquiryForm() {
 .lux-dialog__tabs {
   display: flex;
   align-items: center;
-  gap: 24px;
+  flex-wrap: nowrap;
+  gap: 14px;
   margin-bottom: -1px;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lux-dialog__tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .lux-dialog__tab {
@@ -3238,12 +3318,12 @@ function resetInquiryForm() {
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
-  padding: 8px 0 11px;
+  padding: 8px 0 10px;
   color: #94a3b8;
   font-family: var(--font-sans);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.16s ease, border-color 0.16s ease;
@@ -3265,7 +3345,7 @@ function resetInquiryForm() {
 }
 
 .lux-dialog__body {
-  padding: 18px 26px 20px;
+  padding: 16px 18px 18px;
   overflow-y: auto;
   flex: 1 1 auto;
   min-height: 0;
@@ -3400,8 +3480,8 @@ function resetInquiryForm() {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 12px;
-  padding: 14px 26px 18px;
+  gap: 10px;
+  padding: 12px 18px 16px;
   border-top: 1px solid rgba(30, 46, 82, 0.8);
   flex-shrink: 0;
 }
@@ -3422,11 +3502,77 @@ function resetInquiryForm() {
   .inquiry-dates-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .lux-dialog__header {
+    gap: 14px;
+    padding: 20px 26px 0;
+  }
+
+  .lux-dialog__tabs {
+    gap: 24px;
+  }
+
+  .lux-dialog__tab {
+    padding: 8px 0 11px;
+    font-size: 0.82rem;
+    letter-spacing: 0.02em;
+  }
+
+  .lux-dialog__body {
+    padding: 18px 26px 20px;
+  }
+
+  .lux-dialog__actions {
+    gap: 12px;
+    padding: 14px 26px 18px;
+  }
 }
 
 @media (min-width: 640px) {
   .landing-hero__inner {
-    padding: 56px 64px 112px;
+    padding: 56px 88px 112px 48px;
+  }
+
+  .hero-next-btn {
+    right: 24px;
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    background-color: rgba(8, 13, 26, 0.35);
+  }
+
+  .hero-scroll-indicator {
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    gap: 10px;
+    padding: 6px;
+  }
+
+  .hero-scroll-indicator__line {
+    height: 24px;
+  }
+
+  .hero-scroll-indicator__mouse {
+    width: 22px;
+    height: 36px;
+    padding-top: 7px;
+  }
+
+  .hero-slide-indicators {
+    right: 32px;
+    bottom: 28px;
+    gap: 8px;
+  }
+
+  .hero-slide-bar {
+    width: 28px;
+  }
+
+  .hero-slide-btn.is-active .hero-slide-bar {
+    width: 40px;
   }
 
   .rooms-editorial-header {
@@ -3646,10 +3792,6 @@ function resetInquiryForm() {
     text-align: right;
     min-height: 108px;
     justify-content: center;
-  }
-
-  .landing-footer__socials-wrap {
-    align-items: flex-end;
   }
 }
 

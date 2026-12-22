@@ -491,35 +491,143 @@
         </div>
       </section>
 
-      <!-- 4b. About Resotel (#about) -->
-      <section id="about" class="landing-section landing-section--deep">
-        <div class="landing-container about-grid">
-          <div class="about-media">
-            <img
-              :src="aboutLobbyImg"
-              alt="Grand Resotel lobby lounge with chandelier and floral centerpiece"
-              class="about-media__img"
-              loading="lazy"
-              decoding="async"
-            />
+      <!-- 4b. About Resotel — Inline 2-Slide Horizontal Carousel (#about) -->
+      <section id="about" class="landing-section landing-section--about">
+        <div class="landing-container">
+          <div
+            class="about-carousel"
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="About Resotel"
+          >
+            <div
+              class="about-carousel__track"
+              :style="{ transform: `translateX(-${aboutSlideIndex * 50}%)` }"
+            >
+              <!-- Slide 1: More Than Just a Stay. -->
+              <div class="about-slide" :aria-hidden="aboutSlideIndex !== 0">
+                <div class="about-grid">
+                  <div class="about-media">
+                    <img
+                      :src="aboutLobbyImg"
+                      alt="Sunlit Resotel grand hotel lobby with warm timber columns, marble reception desk, chandelier, and lounge seating"
+                      class="about-media__img"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+
+                  <div class="about-col">
+                    <span class="about-eyebrow">ABOUT RESOTEL</span>
+                    <h2 class="about-col__heading">More Than Just a Stay.</h2>
+                    <span class="about-col__rule" aria-hidden="true" />
+                    <p class="about-col__text">
+                      At Resotel, we believe in creating memorable experiences. From luxurious
+                      accommodations to world-class service, every moment here is designed for your
+                      comfort.
+                    </p>
+                    <button
+                      type="button"
+                      class="about-story-cta"
+                      :tabindex="aboutSlideIndex === 0 ? 0 : -1"
+                      @click="aboutSlideIndex = 1"
+                    >
+                      <span>Discover Our Story</span>
+                      <v-icon icon="mdi-arrow-right" size="16" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Slide 2: Our Story -->
+              <div class="about-slide" :aria-hidden="aboutSlideIndex !== 1">
+                <div class="about-grid about-grid--story">
+                  <div class="about-col about-col--story">
+                    <span class="about-eyebrow">OUR STORY</span>
+                    <h2 class="about-col__heading about-col__heading--story">
+                      Crafted for Comfort &amp; Quiet Elegance.
+                    </h2>
+
+                    <ul class="about-story-pillars">
+                      <li
+                        v-for="pillar in storyPillars"
+                        :key="pillar.title"
+                        class="about-story-pillar"
+                      >
+                        <v-icon
+                          :icon="pillar.icon"
+                          size="20"
+                          class="about-story-pillar__icon"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <h3 class="about-story-pillar__title">{{ pillar.title }}</h3>
+                          <p class="about-story-pillar__text">{{ pillar.text }}</p>
+                        </div>
+                      </li>
+                    </ul>
+
+                    <div class="about-story-actions">
+                      <button
+                        type="button"
+                        class="about-back-cta"
+                        :tabindex="aboutSlideIndex === 1 ? 0 : -1"
+                        @click="aboutSlideIndex = 0"
+                      >
+                        <v-icon icon="mdi-arrow-left" size="16" />
+                        <span>Back</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="landing-btn landing-btn--gold landing-btn--pill"
+                        :tabindex="aboutSlideIndex === 1 ? 0 : -1"
+                        @click="scrollToSection('rooms')"
+                      >
+                        <span>Explore Our Rooms</span>
+                        <v-icon icon="mdi-arrow-right" size="16" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="about-media about-media--detail">
+                    <img
+                      :src="aboutLobbyImg"
+                      alt="Architectural view of the Resotel marble reception desk and warm brass chandelier"
+                      class="about-media__img about-media__img--detail"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="about-col">
-            <span class="section-eyebrow">OUR PHILOSOPHY</span>
-            <h2 class="section-heading about-col__heading">More Than Just a Stay.</h2>
-            <p class="about-col__text">
-              At Resotel, we believe in creating memorable experiences. From luxurious
-              accommodations to world-class service, every moment here is designed for your
-              comfort.
-            </p>
+          <!-- Subtle Centered Slide Indicators -->
+          <div
+            class="about-carousel__indicators"
+            role="group"
+            aria-label="About Resotel slides"
+          >
             <button
               type="button"
-              class="text-gold-link"
-              aria-haspopup="dialog"
-              @click="storyDialogOpen = true"
+              class="about-indicator-btn"
+              :class="{ 'is-active': aboutSlideIndex === 0 }"
+              aria-label="Show About Resotel overview"
+              :aria-pressed="aboutSlideIndex === 0"
+              @click="aboutSlideIndex = 0"
             >
-              <span>Discover Our Story</span>
-              <v-icon icon="mdi-arrow-right" size="16" />
+              <span class="about-indicator-bar" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="about-indicator-btn"
+              :class="{ 'is-active': aboutSlideIndex === 1 }"
+              aria-label="Show Our Story highlights"
+              :aria-pressed="aboutSlideIndex === 1"
+              @click="aboutSlideIndex = 1"
+            >
+              <span class="about-indicator-bar" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -778,68 +886,6 @@
       </div>
     </footer>
 
-    <!-- Our Story Dialog -->
-    <v-dialog
-      v-model="storyDialogOpen"
-      max-width="720"
-      scrollable
-      aria-labelledby="story-dialog-title"
-    >
-      <div class="lux-dialog" role="document">
-        <div class="lux-dialog__media">
-          <img
-            :src="aboutLobbyImg"
-            alt=""
-            aria-hidden="true"
-            class="lux-dialog__media-img"
-            loading="lazy"
-          />
-        </div>
-        <div class="lux-dialog__header">
-          <div>
-            <span class="section-eyebrow">OUR STORY</span>
-            <h2 id="story-dialog-title" class="lux-dialog__title">More Than Just a Stay.</h2>
-          </div>
-          <button
-            type="button"
-            class="lux-dialog__close"
-            aria-label="Close Our Story dialog"
-            @click="storyDialogOpen = false"
-          >
-            <v-icon icon="mdi-close" size="20" />
-          </button>
-        </div>
-        <div class="lux-dialog__body">
-          <p class="lux-dialog__lead">
-            At Resotel, we believe in creating memorable experiences. From luxurious
-            accommodations to world-class service, every moment here is designed for your comfort.
-          </p>
-          <ul class="story-pillars">
-            <li v-for="pillar in storyPillars" :key="pillar.title" class="story-pillar">
-              <v-icon :icon="pillar.icon" size="22" class="story-pillar__icon" aria-hidden="true" />
-              <div>
-                <h3 class="story-pillar__title">{{ pillar.title }}</h3>
-                <p class="story-pillar__text">{{ pillar.text }}</p>
-              </div>
-            </li>
-          </ul>
-          <p class="lux-dialog__pending">
-            <v-icon icon="mdi-information-outline" size="15" aria-hidden="true" />
-            Our full brand history will be shared here soon.
-          </p>
-        </div>
-        <div class="lux-dialog__actions">
-          <button type="button" class="landing-btn landing-btn--outline" @click="closeStoryAndGo('rooms')">
-            Explore Rooms
-          </button>
-          <button type="button" class="landing-btn landing-btn--gold" @click="closeStoryAndGo('inquiry')">
-            <span>Make an Inquiry</span>
-            <v-icon icon="mdi-arrow-right" size="16" />
-          </button>
-        </div>
-      </div>
-    </v-dialog>
-
     <!-- Guest Information Dialog (FAQs / Policies / Terms) -->
     <v-dialog
       v-model="infoDialogOpen"
@@ -901,7 +947,7 @@ import presidentialSuiteImg from '@/assets/rooms/presidential-suite.webp'
 import swimmingPoolImg from '@/assets/amenities/swimming-pool.webp'
 import fineDiningImg from '@/assets/amenities/fine-dining.webp'
 import spaWellnessImg from '@/assets/amenities/spa-wellness.webp'
-import aboutLobbyImg from '@/assets/about-lobby.webp'
+import aboutLobbyImg from '@/assets/about/about-resotel.webp'
 
 const heroSlides = [
   {
@@ -1143,7 +1189,7 @@ const activeSlide = ref(0)
 const isSlideHovered = ref(false)
 const isAutoplayPausedByUser = ref(false)
 let slideTimerId = null
-const storyDialogOpen = ref(false)
+const aboutSlideIndex = ref(0)
 const infoDialogOpen = ref(false)
 const activeInfoKey = ref('')
 const activeInfo = computed(() => infoContent[activeInfoKey.value] || null)
@@ -1166,12 +1212,6 @@ function getManilaIsoDate(date = new Date()) {
 function openInfoDialog(key) {
   activeInfoKey.value = key
   infoDialogOpen.value = true
-}
-
-async function closeStoryAndGo(target) {
-  storyDialogOpen.value = false
-  await nextTick()
-  scrollToSection(target)
 }
 
 async function closeInfoAndGo(target) {
@@ -2382,8 +2422,35 @@ function resetInquiryForm() {
   margin: 0;
 }
 
-/* 4b. About Section */
+/* 4b. About Section (Inline 2-Slide Horizontal Carousel) */
+.landing-section--about {
+  background-color: #142247;
+  color: #f7f3eb;
+  padding: 96px 0 80px;
+}
+
+.about-carousel {
+  width: 100%;
+  overflow: hidden;
+}
+
+.about-carousel__track {
+  display: flex;
+  width: 200%;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.about-slide {
+  width: 50%;
+  flex: 0 0 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+}
+
 .about-grid {
+  width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 36px;
@@ -2391,30 +2458,208 @@ function resetInquiryForm() {
 }
 
 .about-media {
-  border-radius: 14px;
   overflow: hidden;
-  border: 1px solid #1e2e52;
+  border: 1px solid rgba(239, 191, 4, 0.22);
+  background-color: #0d1630;
   aspect-ratio: 16 / 9;
+}
+
+.about-media--detail {
+  border-radius: 12px;
+  border-color: #1e2e52;
 }
 
 .about-media__img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  object-position: center 48%;
   display: block;
 }
 
+.about-media__img--detail {
+  object-position: 78% 45%;
+}
+
+.about-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.about-eyebrow {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e5b45c;
+  margin-bottom: 12px;
+}
+
 .about-col__heading {
-  margin-bottom: 14px;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 3.6vw, 3.1rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: #f7f3eb;
+  margin: 0;
+}
+
+.about-col__heading--story {
+  font-size: clamp(1.95rem, 3vw, 2.55rem);
+  margin-bottom: 22px;
+}
+
+.about-col__rule {
+  display: block;
+  width: 56px;
+  height: 1.5px;
+  background-color: #efbf04;
+  margin: 22px 0;
 }
 
 .about-col__text {
-  font-size: 0.94rem;
-  line-height: 1.7;
-  color: #a0aec0;
-  max-width: 500px;
-  margin: 0 0 20px;
+  font-size: 0.98rem;
+  line-height: 1.78;
+  color: #e2dfd7;
+  max-width: 480px;
+  margin: 0 0 28px;
+}
+
+.about-story-cta,
+.about-back-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 24px;
+  border-radius: 9999px;
+  background-color: transparent;
+  border: 1px solid rgba(239, 191, 4, 0.6);
+  color: #f7f3eb;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, gap 0.18s ease;
+}
+
+.about-back-cta {
+  border-color: rgba(247, 243, 235, 0.38);
+  padding: 11px 22px;
+}
+
+.about-story-cta:hover {
+  background-color: #efbf04;
+  border-color: #efbf04;
+  color: #142247;
+  gap: 14px;
+}
+
+.about-back-cta:hover {
+  border-color: #e5b45c;
+  color: #e5b45c;
+  background-color: rgba(229, 180, 92, 0.08);
+}
+
+.about-story-cta:focus-visible,
+.about-back-cta:focus-visible {
+  outline: 2px solid #efbf04;
+  outline-offset: 3px;
+}
+
+.about-story-pillars {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.about-story-pillar {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background-color: rgba(11, 18, 36, 0.58);
+  border: 1px solid #1e2e52;
+}
+
+.about-story-pillar__icon {
+  color: #e5b45c;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.about-story-pillar__title {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f7f3eb;
+  margin: 0 0 3px;
+}
+
+.about-story-pillar__text {
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: #cbd5e1;
+  margin: 0;
+}
+
+.about-story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-carousel__indicators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 40px;
+}
+
+.about-indicator-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+
+.about-indicator-btn:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.about-indicator-bar {
+  display: block;
+  width: 28px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background-color: rgba(148, 163, 184, 0.4);
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.about-indicator-btn:hover .about-indicator-bar {
+  background-color: rgba(248, 250, 252, 0.72);
+}
+
+.about-indicator-btn.is-active .about-indicator-bar {
+  width: 42px;
+  background-color: #e5b45c;
 }
 
 /* 5. Contact & Reservation Inquiry */
@@ -2731,7 +2976,7 @@ function resetInquiryForm() {
   border: 0;
 }
 
-/* Luxury Info & Story Dialogs */
+/* Luxury Guest Information Dialogs */
 .lux-dialog {
   background-color: #0b1224;
   border: 1px solid #1e2e52;
@@ -2740,20 +2985,6 @@ function resetInquiryForm() {
   color: #f8fafc;
   font-family: var(--font-sans);
   box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
-}
-
-.lux-dialog__media {
-  height: 180px;
-  overflow: hidden;
-  border-bottom: 1px solid #1e2e52;
-}
-
-.lux-dialog__media-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
 }
 
 .lux-dialog__header {
@@ -3070,9 +3301,26 @@ function resetInquiryForm() {
     padding-top: 56px;
   }
 
+  .landing-section--about {
+    padding: 112px 0 88px;
+  }
+
   .about-grid {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 56px;
+  }
+
+  .about-grid--story {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 56px;
+  }
+
+  .about-media {
+    aspect-ratio: 16 / 10;
+  }
+
+  .about-media--detail {
+    aspect-ratio: 4 / 3;
   }
 
   .contact-grid {
@@ -3223,7 +3471,12 @@ function resetInquiryForm() {
     transform: none;
   }
 
-  .hero-slide-bar {
+  .about-carousel__track {
+    transition: none;
+  }
+
+  .hero-slide-bar,
+  .about-indicator-bar {
     transition: none;
   }
 }

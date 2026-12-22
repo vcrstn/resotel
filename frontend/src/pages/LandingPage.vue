@@ -823,16 +823,78 @@
     <footer class="landing-footer">
       <div class="landing-container landing-footer__grid">
         <div class="landing-footer__brand">
-          <div class="landing-brand">
-            <ResotelLogo
-              :compact="true"
-              :stacked="false"
-              :show-tagline="false"
-              icon-color="#E5B45C"
-              :icon-size="38"
-            />
+          <a
+            href="#top"
+            class="landing-brand"
+            aria-label="Resotel Home"
+            @click.prevent="scrollToSection('top')"
+          >
+            <!-- Arched Gold Resotel Emblem -->
+            <svg
+              width="34"
+              height="34"
+              viewBox="0 0 64 64"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              class="landing-brand__crest"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="resotelArchGoldFooter" x1="12%" y1="6%" x2="88%" y2="94%">
+                  <stop offset="0%" stop-color="#F6D58B" />
+                  <stop offset="50%" stop-color="#E5B45C" />
+                  <stop offset="100%" stop-color="#C89340" />
+                </linearGradient>
+              </defs>
+              <!-- Outer pointed arch -->
+              <path
+                d="M12 56 V32 C12 18 22 10 32 6 C42 10 52 18 52 32 V56"
+                stroke="url(#resotelArchGoldFooter)"
+                stroke-width="2.4"
+                stroke-linejoin="round"
+              />
+              <!-- Middle pointed arch -->
+              <path
+                d="M18 56 V34 C18 23 25 17 32 14 C39 17 46 23 46 34 V56"
+                stroke="url(#resotelArchGoldFooter)"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+              <!-- Inner doorway pointed arch -->
+              <path
+                d="M24.5 56 V37 C24.5 29 28 25.5 32 23 C36 25.5 39.5 29 39.5 37 V56"
+                stroke="url(#resotelArchGoldFooter)"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+              <!-- Horizontal side transoms -->
+              <path
+                d="M12 31 H21 M43 31 H52"
+                stroke="url(#resotelArchGoldFooter)"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <!-- Central pillar with diamond star finial -->
+              <path
+                d="M32 38 V56"
+                stroke="url(#resotelArchGoldFooter)"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M32 32.5 L34.6 36.2 L32 39.9 L29.4 36.2 Z"
+                fill="url(#resotelArchGoldFooter)"
+              />
+              <!-- Flared base accents -->
+              <path
+                d="M8.5 56 H24.5 M39.5 56 H55.5"
+                stroke="url(#resotelArchGoldFooter)"
+                stroke-width="2.4"
+                stroke-linecap="round"
+              />
+            </svg>
             <span class="landing-brand__wordmark">RESOTEL</span>
-          </div>
+          </a>
           <p class="landing-footer__tagline">Stay. Relax. Reconnect.</p>
         </div>
 
@@ -877,20 +939,17 @@
         </div>
 
         <div class="landing-footer__social-col">
-          <div class="landing-footer__socials-wrap">
-            <ul class="landing-footer__socials" aria-label="Resotel social channels (coming soon)">
-              <li
-                v-for="social in socialChannels"
-                :key="social.label"
-                class="landing-social-link is-inactive"
-                :title="`${social.label} — official account coming soon`"
-              >
-                <v-icon :icon="social.icon" size="18" aria-hidden="true" />
-                <span class="visually-hidden">{{ social.label }} (official account coming soon)</span>
-              </li>
-            </ul>
-            <span class="landing-footer__socials-note">Social channels coming soon</span>
-          </div>
+          <ul class="landing-footer__socials" aria-label="Resotel social channels">
+            <li
+              v-for="social in socialChannels"
+              :key="social.label"
+              class="landing-social-link"
+              :title="social.label"
+            >
+              <v-icon :icon="social.icon" size="18" aria-hidden="true" />
+              <span class="visually-hidden">{{ social.label }}</span>
+            </li>
+          </ul>
           <p class="landing-footer__copy">© 2026 RESOTEL. All rights reserved.</p>
         </div>
       </div>
@@ -900,42 +959,99 @@
     <v-dialog
       v-model="infoDialogOpen"
       max-width="640"
-      scrollable
       aria-labelledby="info-dialog-title"
     >
       <div v-if="activeInfo" class="lux-dialog" role="document">
         <div class="lux-dialog__header">
-          <div>
-            <span class="section-eyebrow">GUEST SERVICES</span>
-            <h2 id="info-dialog-title" class="lux-dialog__title">{{ activeInfo.title }}</h2>
+          <div class="lux-dialog__header-top">
+            <div>
+              <span class="section-eyebrow">GUEST SERVICES</span>
+              <h2 id="info-dialog-title" class="lux-dialog__title">{{ activeInfo.title }}</h2>
+            </div>
+            <button
+              type="button"
+              class="lux-dialog__close"
+              :aria-label="`Close ${activeInfo.title} dialog`"
+              @click="infoDialogOpen = false"
+            >
+              <v-icon icon="mdi-close" size="20" />
+            </button>
           </div>
-          <button
-            type="button"
-            class="lux-dialog__close"
-            :aria-label="`Close ${activeInfo.title} dialog`"
-            @click="infoDialogOpen = false"
-          >
-            <v-icon icon="mdi-close" size="20" />
-          </button>
+
+          <div class="lux-dialog__tabs" role="tablist" aria-label="Guest Services sections">
+            <button
+              v-for="tab in infoTabs"
+              :key="tab.key"
+              type="button"
+              role="tab"
+              class="lux-dialog__tab"
+              :class="{ 'is-active': activeInfoKey === tab.key }"
+              :aria-selected="activeInfoKey === tab.key"
+              @click="selectInfoTab(tab.key)"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
         </div>
-        <div class="lux-dialog__body">
+
+        <div class="lux-dialog__body" role="tabpanel">
           <p v-if="activeInfo.intro" class="lux-dialog__lead">{{ activeInfo.intro }}</p>
-          <dl class="info-list">
+
+          <!-- FAQs: Interactive Editorial Accordion -->
+          <div v-if="activeInfoKey === 'faqs'" class="faq-accordion">
+            <div
+              v-for="(item, index) in activeInfo.items"
+              :key="item.heading"
+              class="faq-accordion__item"
+              :class="{ 'is-open': expandedFaqIndex === index }"
+            >
+              <button
+                type="button"
+                class="faq-accordion__trigger"
+                :aria-expanded="expandedFaqIndex === index"
+                :aria-controls="`faq-panel-${index}`"
+                @click="toggleFaqItem(index)"
+              >
+                <span class="faq-accordion__question">{{ item.heading }}</span>
+                <v-icon
+                  icon="mdi-chevron-down"
+                  size="18"
+                  class="faq-accordion__chevron"
+                  aria-hidden="true"
+                />
+              </button>
+              <div
+                v-show="expandedFaqIndex === index"
+                :id="`faq-panel-${index}`"
+                class="faq-accordion__panel"
+              >
+                <p class="faq-accordion__answer">{{ item.text }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Policies & Terms: Borderless Editorial Text Blocks -->
+          <dl v-else class="info-list">
             <div v-for="item in activeInfo.items" :key="item.heading" class="info-list__item">
               <dt class="info-list__heading">{{ item.heading }}</dt>
               <dd class="info-list__text">{{ item.text }}</dd>
             </div>
           </dl>
-          <p class="lux-dialog__pending">
-            <v-icon icon="mdi-information-outline" size="15" aria-hidden="true" />
-            {{ activeInfo.pendingNote }}
-          </p>
         </div>
+
         <div class="lux-dialog__actions">
-          <button type="button" class="landing-btn landing-btn--outline" @click="infoDialogOpen = false">
+          <button
+            type="button"
+            class="landing-btn landing-btn--outline landing-btn--pill lux-dialog__btn"
+            @click="infoDialogOpen = false"
+          >
             Close
           </button>
-          <button type="button" class="landing-btn landing-btn--gold" @click="closeInfoAndGo('contact')">
+          <button
+            type="button"
+            class="landing-btn landing-btn--gold landing-btn--pill lux-dialog__btn"
+            @click="closeInfoAndGo('contact')"
+          >
             <span>Contact Us</span>
             <v-icon icon="mdi-arrow-right" size="16" />
           </button>
@@ -947,7 +1063,6 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import heroBg from '@/assets/hero-lobby.webp'
 import heroTwilightSuiteImg from '@/assets/hero-twilight-suite.webp'
 import heroTwilightPoolImg from '@/assets/hero-twilight-pool.webp'
@@ -986,8 +1101,8 @@ const navLinks = [
 ]
 
 const footerQuickLinks = [
-  { label: 'Rooms', target: 'rooms' },
-  { label: 'Amenities', target: 'amenities' },
+  { label: 'Rooms & Suites', target: 'rooms' },
+  { label: 'Experiences', target: 'amenities' },
   { label: 'About', target: 'about' },
   { label: 'Contact', target: 'contact' },
 ]
@@ -1122,12 +1237,11 @@ const infoContent = {
         text: 'Our front desk is available 24/7. You may also use the contact details listed in the Get in Touch section.',
       },
     ],
-    pendingNote: 'Additional answers will be added once confirmed by Resotel management.',
   },
   policies: {
     linkLabel: 'Policies',
     title: 'Hotel Policies',
-    intro: 'Our complete hotel policies are being finalized and will be published here.',
+    intro: 'Key guidance regarding reservations, payments, and guest stays at Resotel.',
     items: [
       {
         heading: 'Reservations & Cancellations',
@@ -1142,7 +1256,6 @@ const infoContent = {
         text: 'House rules, including guidance on smoking, pets, and visitors, will be shared upon confirmation.',
       },
     ],
-    pendingNote: 'Policy details are pending confirmation by Resotel management.',
   },
   terms: {
     linkLabel: 'Terms & Conditions',
@@ -1162,9 +1275,14 @@ const infoContent = {
         text: 'Details you share in the inquiry form are used only to respond to your request.',
       },
     ],
-    pendingNote: 'Full terms and conditions are pending review by Resotel management.',
   },
 }
+
+const infoTabs = [
+  { key: 'faqs', label: 'FAQs' },
+  { key: 'policies', label: 'Policies' },
+  { key: 'terms', label: 'Terms & Conditions' },
+]
 
 const contactItems = [
   {
@@ -1202,6 +1320,7 @@ let slideTimerId = null
 const aboutSlideIndex = ref(0)
 const infoDialogOpen = ref(false)
 const activeInfoKey = ref('')
+const expandedFaqIndex = ref(0)
 const activeInfo = computed(() => infoContent[activeInfoKey.value] || null)
 
 /**
@@ -1221,7 +1340,21 @@ function getManilaIsoDate(date = new Date()) {
 
 function openInfoDialog(key) {
   activeInfoKey.value = key
+  if (key === 'faqs') {
+    expandedFaqIndex.value = 0
+  }
   infoDialogOpen.value = true
+}
+
+function selectInfoTab(key) {
+  activeInfoKey.value = key
+  if (key === 'faqs') {
+    expandedFaqIndex.value = 0
+  }
+}
+
+function toggleFaqItem(index) {
+  expandedFaqIndex.value = expandedFaqIndex.value === index ? -1 : index
 }
 
 async function closeInfoAndGo(target) {
@@ -3008,19 +3141,12 @@ function resetInquiryForm() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
   transition: color 0.16s ease;
 }
 
-.landing-social-link.is-inactive {
-  color: #475569;
-  cursor: default;
-  opacity: 0.72;
-}
-
-.landing-footer__socials-note {
-  font-size: 0.7rem;
-  color: #64748b;
-  letter-spacing: 0.02em;
+.landing-social-link:hover {
+  color: #e5b45c;
 }
 
 .visually-hidden {
@@ -3037,6 +3163,9 @@ function resetInquiryForm() {
 
 /* Luxury Guest Information Dialogs */
 .lux-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
   background-color: #0b1224;
   border: 1px solid #1e2e52;
   border-radius: 16px;
@@ -3048,16 +3177,23 @@ function resetInquiryForm() {
 
 .lux-dialog__header {
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 26px 0;
+  border-bottom: 1px solid rgba(30, 46, 82, 0.8);
+  flex-shrink: 0;
+}
+
+.lux-dialog__header-top {
+  display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 24px 28px 16px;
-  border-bottom: 1px solid rgba(30, 46, 82, 0.7);
 }
 
 .lux-dialog__title {
   font-family: var(--font-display);
-  font-size: 1.9rem;
+  font-size: 1.85rem;
   font-weight: 500;
   line-height: 1.15;
   color: #f8fafc;
@@ -3089,98 +3225,175 @@ function resetInquiryForm() {
   outline-offset: 2px;
 }
 
+.lux-dialog__tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: -1px;
+  overflow-x: auto;
+}
+
+.lux-dialog__tab {
+  position: relative;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 0 11px;
+  color: #94a3b8;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.lux-dialog__tab:hover {
+  color: #f8fafc;
+}
+
+.lux-dialog__tab.is-active {
+  color: #e5b45c;
+  border-bottom-color: #e5b45c;
+}
+
+.lux-dialog__tab:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: -2px;
+  border-radius: 3px;
+}
+
 .lux-dialog__body {
-  padding: 20px 28px;
-  max-height: 55vh;
+  padding: 18px 26px 20px;
   overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(229, 180, 92, 0.3) transparent;
+}
+
+.lux-dialog__body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.lux-dialog__body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lux-dialog__body::-webkit-scrollbar-thumb {
+  background-color: rgba(229, 180, 92, 0.3);
+  border-radius: 9999px;
+}
+
+.lux-dialog__body::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(229, 180, 92, 0.52);
 }
 
 .lux-dialog__lead {
-  font-size: 0.92rem;
-  line-height: 1.65;
-  color: #cbd5e1;
-  margin: 0 0 20px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #94a3b8;
+  margin: 0 0 14px;
 }
 
-.story-pillars {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 18px;
+/* Editorial FAQ Accordion */
+.faq-accordion {
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
-.story-pillar {
+.faq-accordion__item {
+  border-bottom: 1px solid rgba(30, 46, 82, 0.8);
+}
+
+.faq-accordion__item:last-child {
+  border-bottom: none;
+}
+
+.faq-accordion__trigger {
+  width: 100%;
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background-color: #0d1630;
-  border: 1px solid #1e2e52;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
 }
 
-.story-pillar__icon {
-  color: #e5b45c;
-  flex-shrink: 0;
-  margin-top: 2px;
+.faq-accordion__trigger:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-.story-pillar__title {
+.faq-accordion__question {
   font-family: var(--font-sans);
   font-size: 0.88rem;
   font-weight: 600;
-  color: #f8fafc;
-  margin: 0 0 4px;
+  color: #e5b45c;
+  line-height: 1.45;
 }
 
-.story-pillar__text {
-  font-size: 0.84rem;
-  line-height: 1.55;
+.faq-accordion__chevron {
   color: #94a3b8;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.16s ease;
+}
+
+.faq-accordion__item.is-open .faq-accordion__chevron {
+  transform: rotate(180deg);
+  color: #e5b45c;
+}
+
+.faq-accordion__panel {
+  padding: 0 0 15px;
+}
+
+.faq-accordion__answer {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: #cbd5e1;
   margin: 0;
 }
 
+/* Editorial Policies & Terms List */
 .info-list {
-  margin: 0 0 18px;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 .info-list__item {
-  padding: 14px 16px;
-  border-radius: 10px;
-  background-color: #0d1630;
-  border: 1px solid #1e2e52;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(30, 46, 82, 0.8);
+}
+
+.info-list__item:first-child {
+  padding-top: 8px;
+}
+
+.info-list__item:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
 }
 
 .info-list__heading {
   font-size: 0.86rem;
   font-weight: 600;
   color: #e5b45c;
-  margin: 0 0 5px;
+  margin: 0 0 6px;
 }
 
 .info-list__text {
-  font-size: 0.84rem;
-  line-height: 1.6;
+  font-size: 0.86rem;
+  line-height: 1.65;
   color: #cbd5e1;
   margin: 0;
-}
-
-.lux-dialog__pending {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  color: #94a3b8;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background-color: rgba(16, 27, 56, 0.55);
-  border: 1px dashed rgba(229, 180, 92, 0.35);
 }
 
 .lux-dialog__actions {
@@ -3188,8 +3401,14 @@ function resetInquiryForm() {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
-  padding: 16px 28px 22px;
-  border-top: 1px solid rgba(30, 46, 82, 0.7);
+  padding: 14px 26px 18px;
+  border-top: 1px solid rgba(30, 46, 82, 0.8);
+  flex-shrink: 0;
+}
+
+.lux-dialog__btn {
+  padding: 9px 22px;
+  font-size: 0.84rem;
 }
 
 .landing-footer__copy {

@@ -263,51 +263,118 @@
         </div>
       </section>
 
-      <!-- 3. Our Rooms & Suites (#rooms) -->
-      <section id="rooms" class="landing-section landing-section--navy">
+      <!-- 3. Editorial Rooms & Suites (#rooms) -->
+      <section id="rooms" class="landing-section landing-section--rooms">
         <div class="landing-container">
-          <div class="section-header section-header--centered">
-            <div class="section-eyebrow-row">
-              <span class="section-eyebrow-line" aria-hidden="true" />
+          <div class="rooms-editorial-header">
+            <div class="rooms-editorial-header__left">
               <span class="section-eyebrow">ACCOMMODATIONS</span>
-              <span class="section-eyebrow-line" aria-hidden="true" />
+              <h2 class="section-heading rooms-editorial-header__title">
+                Our Rooms &amp; <em class="rooms-editorial-header__italic">Suites</em>
+              </h2>
             </div>
-            <h2 class="section-heading">Our Rooms &amp; Suites</h2>
+            <p class="rooms-editorial-header__lead">
+              Thoughtfully appointed spaces where warm daylight, natural marble, and quiet comfort meet.
+            </p>
           </div>
 
-          <div class="rooms-grid">
-            <article v-for="room in rooms" :key="room.name" class="room-card">
-              <div class="room-card__media">
-                <img :src="room.image" :alt="room.name" class="room-card__img" loading="lazy" />
+          <div class="rooms-editorial-stack">
+            <!-- 01 · Deluxe Room (Asymmetrical Wide Left / Copy Right) -->
+            <article class="room-feature room-feature--deluxe">
+              <div class="room-feature__media room-feature__media--wide">
+                <img
+                  :src="rooms[0].image"
+                  :alt="rooms[0].alt"
+                  class="room-feature__img"
+                  loading="lazy"
+                  decoding="async"
+                />
               </div>
-              <div class="room-card__body">
-                <h3 class="room-card__title">{{ room.name }}</h3>
-                <p class="room-card__desc">{{ room.description }}</p>
-
-                <div class="room-card__meta">
-                  <span class="room-card__meta-item">
-                    <v-icon icon="mdi-account-outline" size="15" />
-                    {{ room.guests }}
-                  </span>
-                  <span class="room-card__meta-item">
-                    <v-icon icon="mdi-bed-king-outline" size="15" />
-                    {{ room.bed }}
-                  </span>
+              <div class="room-feature__content">
+                <div class="room-feature__meta-row">
+                  <span class="room-feature__index">{{ rooms[0].index }}</span>
+                  <span class="room-feature__divider" aria-hidden="true" />
+                  <span class="room-feature__kicker">{{ rooms[0].kicker }}</span>
                 </div>
-
-                <div class="room-card__footer">
-                  <div class="room-card__price">
-                    <span class="room-card__amount">{{ room.price }}</span>
-                    <span class="room-card__unit">/ night</span>
-                  </div>
+                <h3 class="room-feature__title">{{ rooms[0].name }}</h3>
+                <p class="room-feature__desc">{{ rooms[0].description }}</p>
+                <div class="room-feature__action">
                   <button
                     type="button"
-                    class="room-card__cta"
-                    @click="inquireForRoom(room.name)"
+                    class="room-editorial-cta"
+                    @click="inquireForRoom(rooms[0].name)"
                   >
-                    <span>Inquire</span>
-                    <v-icon icon="mdi-arrow-right" size="15" />
+                    <span>Inquire Now</span>
+                    <v-icon icon="mdi-arrow-right" size="16" />
                   </button>
+                </div>
+              </div>
+            </article>
+
+            <!-- 02 · Executive Suite (Asymmetrical Copy Left / Tall Portrait Right) -->
+            <article class="room-feature room-feature--executive">
+              <div class="room-feature__content">
+                <div class="room-feature__meta-row">
+                  <span class="room-feature__index">{{ rooms[1].index }}</span>
+                  <span class="room-feature__divider" aria-hidden="true" />
+                  <span class="room-feature__kicker">{{ rooms[1].kicker }}</span>
+                </div>
+                <h3 class="room-feature__title">{{ rooms[1].name }}</h3>
+                <p class="room-feature__desc">{{ rooms[1].description }}</p>
+                <div class="room-feature__action">
+                  <button
+                    type="button"
+                    class="room-editorial-cta"
+                    @click="inquireForRoom(rooms[1].name)"
+                  >
+                    <span>Inquire Now</span>
+                    <v-icon icon="mdi-arrow-right" size="16" />
+                  </button>
+                </div>
+              </div>
+              <div class="room-feature__media room-feature__media--portrait">
+                <img
+                  :src="rooms[1].image"
+                  :alt="rooms[1].alt"
+                  class="room-feature__img"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            </article>
+
+            <!-- 03 · Presidential Suite (Full-Width Panoramic Showcase + Editorial Split Caption) -->
+            <article class="room-feature room-feature--presidential">
+              <div class="room-feature__media room-feature__media--panoramic">
+                <img
+                  :src="rooms[2].image"
+                  :alt="rooms[2].alt"
+                  class="room-feature__img"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div class="room-feature__caption-grid">
+                <div class="room-feature__caption-left">
+                  <div class="room-feature__meta-row">
+                    <span class="room-feature__index">{{ rooms[2].index }}</span>
+                    <span class="room-feature__divider" aria-hidden="true" />
+                    <span class="room-feature__kicker">{{ rooms[2].kicker }}</span>
+                  </div>
+                  <h3 class="room-feature__title room-feature__title--large">{{ rooms[2].name }}</h3>
+                </div>
+                <div class="room-feature__caption-right">
+                  <p class="room-feature__desc">{{ rooms[2].description }}</p>
+                  <div class="room-feature__action">
+                    <button
+                      type="button"
+                      class="room-editorial-cta"
+                      @click="inquireForRoom(rooms[2].name)"
+                    >
+                      <span>Inquire Now</span>
+                      <v-icon icon="mdi-arrow-right" size="16" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
@@ -459,7 +526,7 @@
                     >
                       <option value="">Select a room type</option>
                       <option v-for="room in rooms" :key="room.name" :value="room.name">
-                        {{ room.name }} — {{ room.price }} / night
+                        {{ room.name }}
                       </option>
                     </select>
                     <span v-if="errors.roomType" class="inquiry-error">{{ errors.roomType }}</span>
@@ -733,9 +800,9 @@ import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import heroBg from '@/assets/hero-lobby.webp'
 import heroTwilightSuiteImg from '@/assets/hero-twilight-suite.webp'
 import heroTwilightPoolImg from '@/assets/hero-twilight-pool.webp'
-import deluxeRoomImg from '@/assets/deluxe-room.webp'
-import executiveSuiteImg from '@/assets/executive-suite.webp'
-import presidentialSuiteImg from '@/assets/presidential-suite.webp'
+import deluxeRoomImg from '@/assets/rooms/deluxe-room.webp'
+import executiveSuiteImg from '@/assets/rooms/executive-suite.webp'
+import presidentialSuiteImg from '@/assets/rooms/presidential-suite.webp'
 import aboutLobbyImg from '@/assets/about-lobby.webp'
 
 const heroSlides = [
@@ -775,27 +842,30 @@ const guestOptions = ['1 Guest', '2 Guests', '3 Guests', '4 Guests', '5+ Guests'
 
 const rooms = [
   {
+    index: '01',
+    kicker: 'SIGNATURE SANCTUARY',
     name: 'Deluxe Room',
-    description: 'A cozy and elegant space for your perfect getaway.',
-    guests: '2 Guests',
-    bed: '1 King Bed',
-    price: '₱5,500',
+    description:
+      'Bathed in natural daylight through tall city-view windows, this serene retreat pairs warm walnut paneling and a backlit marble accent wall with an inviting window-side lounge chair.',
+    alt: 'Resotel Deluxe Room featuring warm wood paneling, backlit marble headboard wall, and sunlit city-view windows',
     image: deluxeRoomImg,
   },
   {
+    index: '02',
+    kicker: 'EXPANSIVE LIVING',
     name: 'Executive Suite',
-    description: 'More space. More comfort. More luxury.',
-    guests: '4 Guests',
-    bed: '1 King Bed',
-    price: '₱8,500',
+    description:
+      'Designed for unhurried stays, the suite flows from a sunlit champagne-toned living lounge and marble coffee table into a tranquil recessed sleeping alcove framed by warm timber and city views.',
+    alt: 'Resotel Executive Suite with champagne lounge sofa, marble coffee table, and recessed sleeping area',
     image: executiveSuiteImg,
   },
   {
+    index: '03',
+    kicker: 'THE PINNACLE',
     name: 'Presidential Suite',
-    description: 'An unparalleled stay in our most luxurious suite.',
-    guests: '2 Guests',
-    bed: '1 King Bed',
-    price: '₱15,000',
+    description:
+      'Crowned by a crystal chandelier and panoramic skyline windows, our flagship suite unites an expansive marble-floored lounge, quiet study nook, and serene sleeping quarters in one luminous space.',
+    alt: 'Resotel Presidential Suite with crystal chandelier, panoramic city views, spacious living area, and bedroom',
     image: presidentialSuiteImg,
   },
 ]
@@ -1760,129 +1830,198 @@ function resetInquiryForm() {
   margin: 0;
 }
 
-/* 3. Rooms Grid */
-.rooms-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 24px;
+/* 3. Editorial Rooms & Suites Showcase */
+.landing-section--rooms {
+  background: linear-gradient(180deg, #080d1a 0%, #0b1224 18%, #0b1224 100%);
+  border-top: 1px solid rgba(229, 180, 92, 0.14);
+  padding: 92px 0 104px;
 }
 
-.room-card {
-  background-color: #0d1630;
-  border: 1px solid #1e2e52;
-  border-radius: 12px;
-  overflow: hidden;
+.rooms-editorial-header {
   display: flex;
   flex-direction: column;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  gap: 18px;
+  padding-bottom: 44px;
+  margin-bottom: 56px;
+  border-bottom: 1px solid rgba(229, 180, 92, 0.18);
 }
 
-.room-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(229, 180, 92, 0.55);
+.rooms-editorial-header__title {
+  font-size: clamp(2.35rem, 4.2vw, 3.35rem);
+  color: #f7f3eb;
+  letter-spacing: -0.01em;
 }
 
-.room-card__media {
+.rooms-editorial-header__italic {
+  font-style: italic;
+  font-weight: 500;
+  color: #e5b45c;
+}
+
+.rooms-editorial-header__lead {
+  font-size: 0.96rem;
+  line-height: 1.7;
+  color: #d8cab4;
+  opacity: 0.86;
+  max-width: 440px;
+  margin: 0;
+}
+
+.rooms-editorial-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 72px;
+}
+
+.room-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.room-feature--executive .room-feature__media {
+  order: -1;
+}
+
+.room-feature__media {
   position: relative;
-  aspect-ratio: 16 / 10;
   overflow: hidden;
+  border-radius: 14px;
   background-color: #080d1a;
+  border: 1px solid rgba(229, 180, 92, 0.2);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.36);
 }
 
-.room-card__img {
+.room-feature__media--wide {
+  aspect-ratio: 16 / 10;
+}
+
+.room-feature__media--portrait {
+  aspect-ratio: 4 / 5;
+  max-height: 620px;
+  width: 100%;
+}
+
+.room-feature__media--panoramic {
+  aspect-ratio: 16 / 9;
+}
+
+.room-feature__img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transition: transform 0.35s ease;
+  display: block;
 }
 
-.room-card:hover .room-card__img {
-  transform: scale(1.04);
-}
-
-.room-card__body {
-  padding: 22px;
+.room-feature__content {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
+  align-items: flex-start;
+  min-width: 0;
 }
 
-.room-card__title {
+.room-feature__meta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.room-feature__index {
   font-family: var(--font-display);
-  font-size: 1.65rem;
-  font-weight: 500;
-  color: #f8fafc;
-  line-height: 1.2;
-  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-style: italic;
+  color: #e5b45c;
+  letter-spacing: 0.06em;
 }
 
-.room-card__desc {
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: #a0aec0;
+.room-feature__divider {
+  width: 28px;
+  height: 1px;
+  background-color: rgba(229, 180, 92, 0.45);
+}
+
+.room-feature__kicker {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #d8cab4;
+}
+
+.room-feature__title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.1;
+  color: #f7f3eb;
   margin: 0 0 16px;
 }
 
-.room-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 0.8rem;
+.room-feature__title--large {
+  font-size: clamp(2.15rem, 3.6vw, 3.05rem);
+  margin-bottom: 0;
+}
+
+.room-feature__desc {
+  font-size: 0.95rem;
+  line-height: 1.75;
   color: #cbd5e1;
-  padding-bottom: 18px;
-  margin-bottom: auto;
-  border-bottom: 1px solid rgba(30, 46, 82, 0.7);
+  max-width: 480px;
+  margin: 0;
 }
 
-.room-card__meta-item {
+.room-feature__action {
+  margin-top: 26px;
+}
+
+.room-editorial-cta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-}
-
-.room-card__footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 16px;
-}
-
-.room-card__price {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
-.room-card__amount {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #efbf04;
-}
-
-.room-card__unit {
-  font-size: 0.78rem;
-  color: #94a3b8;
-}
-
-.room-card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: transparent;
-  border: none;
-  padding: 4px 2px;
-  color: #e5b45c;
+  gap: 10px;
+  padding: 11px 24px;
+  border-radius: 9999px;
+  background-color: transparent;
+  border: 1px solid rgba(229, 180, 92, 0.55);
+  color: #f7f3eb;
   font-family: var(--font-sans);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: color 0.16s ease, gap 0.16s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, gap 0.18s ease;
 }
 
-.room-card__cta:hover {
-  color: #efbf04;
-  gap: 8px;
+.room-editorial-cta:hover {
+  background-color: #e5b45c;
+  border-color: #e5b45c;
+  color: #080d1a;
+  gap: 14px;
+}
+
+.room-editorial-cta:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 3px;
+}
+
+.room-feature--presidential {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.room-feature__caption-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.room-feature__caption-right .room-feature__desc {
+  max-width: 560px;
 }
 
 /* 4. Amenities & About */
@@ -2467,15 +2606,30 @@ function resetInquiryForm() {
     padding: 56px 64px 112px;
   }
 
-  .rooms-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .rooms-editorial-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
   }
 
-  .room-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    max-width: calc(50% - 12px);
-    width: 100%;
-    margin: 0 auto;
+  .room-feature--deluxe {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .room-feature--executive {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 40px;
+  }
+
+  .room-feature--executive .room-feature__media {
+    order: 0;
+  }
+
+  .room-feature__caption-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 36px;
   }
 
   .amenities-grid {
@@ -2519,14 +2673,36 @@ function resetInquiryForm() {
     right: 48px;
   }
 
-  .rooms-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .landing-section--rooms {
+    padding: 112px 0 124px;
   }
 
-  .room-card:last-child:nth-child(odd) {
-    grid-column: auto;
-    max-width: none;
-    margin: 0;
+  .rooms-editorial-stack {
+    gap: 104px;
+  }
+
+  .room-feature--deluxe {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+
+  .room-feature--executive {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: 72px;
+  }
+
+  .room-feature--executive .room-feature__content {
+    padding-left: 36px;
+  }
+
+  .room-feature__media--panoramic {
+    aspect-ratio: 21 / 10;
+  }
+
+  .room-feature__caption-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 64px;
+    padding: 4px 12px 0;
   }
 
   .experience-grid {

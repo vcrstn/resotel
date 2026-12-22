@@ -382,35 +382,130 @@
         </div>
       </section>
 
-      <!-- 4. Hotel Amenities & About (#amenities & #about) -->
-      <section class="landing-section landing-section--deep">
-        <div class="landing-container experience-grid">
-          <!-- Left Column: Hotel Amenities -->
-          <div id="amenities" class="amenities-col">
-            <div class="section-header">
-              <span class="section-eyebrow">EXPERIENCE</span>
-              <h2 class="section-heading">Hotel Amenities</h2>
+      <!-- 4. Amenities / Experiences (#amenities) -->
+      <section id="amenities" class="landing-section landing-section--experiences">
+        <div class="landing-container">
+          <div class="experiences-header">
+            <div class="experiences-header__left">
+              <span class="experiences-eyebrow">EXPERIENCES</span>
+              <h2 class="experiences-heading">The Art of a Better Stay.</h2>
             </div>
-
-            <div class="amenities-grid">
-              <article v-for="amenity in amenities" :key="amenity.label" class="amenity-card">
-                <v-icon :icon="amenity.icon" size="28" class="amenity-card__icon" aria-hidden="true" />
-                <h3 class="amenity-card__label">{{ amenity.label }}</h3>
-              </article>
-            </div>
+            <p class="experiences-header__lead">
+              Discover the experiences and thoughtful amenities that make every stay at Resotel memorable.
+            </p>
           </div>
 
-          <!-- Right Column: More Than Just a Stay -->
-          <div id="about" class="about-col">
-            <div class="about-media">
+          <!-- Prominent Photographic Feature 01: Swimming Pool -->
+          <article class="experience-hero-feature">
+            <div class="experience-media experience-media--hero">
               <img
-                :src="aboutLobbyImg"
-                alt="Grand Resotel lobby lounge with chandelier and floral centerpiece"
-                class="about-media__img"
+                :src="featuredAmenities[0].image"
+                :alt="featuredAmenities[0].alt"
+                class="experience-media__img experience-media__img--pool"
                 loading="lazy"
+                decoding="async"
               />
             </div>
+            <div class="experience-hero-feature__caption">
+              <div class="experience-hero-feature__title-col">
+                <div class="experience-meta-row">
+                  <span class="experience-meta-row__index">{{ featuredAmenities[0].index }}</span>
+                  <span class="experience-meta-row__line" aria-hidden="true" />
+                  <span class="experience-meta-row__kicker">{{ featuredAmenities[0].kicker }}</span>
+                </div>
+                <h3 class="experience-feature-title experience-feature-title--large">
+                  {{ featuredAmenities[0].name }}
+                </h3>
+              </div>
+              <p class="experience-feature-desc">
+                {{ featuredAmenities[0].description }}
+              </p>
+            </div>
+          </article>
 
+          <!-- Asymmetric Photographic Pair: 02 Fine Dining & 03 Spa & Wellness -->
+          <div class="experience-pair">
+            <article class="experience-secondary experience-secondary--dining">
+              <div class="experience-media experience-media--dining">
+                <img
+                  :src="featuredAmenities[1].image"
+                  :alt="featuredAmenities[1].alt"
+                  class="experience-media__img experience-media__img--dining"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div class="experience-secondary__body">
+                <div class="experience-meta-row">
+                  <span class="experience-meta-row__index">{{ featuredAmenities[1].index }}</span>
+                  <span class="experience-meta-row__line" aria-hidden="true" />
+                  <span class="experience-meta-row__kicker">{{ featuredAmenities[1].kicker }}</span>
+                </div>
+                <h3 class="experience-feature-title">{{ featuredAmenities[1].name }}</h3>
+                <p class="experience-feature-desc">{{ featuredAmenities[1].description }}</p>
+              </div>
+            </article>
+
+            <article class="experience-secondary experience-secondary--spa">
+              <div class="experience-media experience-media--spa">
+                <img
+                  :src="featuredAmenities[2].image"
+                  :alt="featuredAmenities[2].alt"
+                  class="experience-media__img experience-media__img--spa"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+              <div class="experience-secondary__body">
+                <div class="experience-meta-row">
+                  <span class="experience-meta-row__index">{{ featuredAmenities[2].index }}</span>
+                  <span class="experience-meta-row__line" aria-hidden="true" />
+                  <span class="experience-meta-row__kicker">{{ featuredAmenities[2].kicker }}</span>
+                </div>
+                <h3 class="experience-feature-title">{{ featuredAmenities[2].name }}</h3>
+                <p class="experience-feature-desc">{{ featuredAmenities[2].description }}</p>
+              </div>
+            </article>
+          </div>
+
+          <!-- Editorial Supporting Amenities: Fitness Center, Complimentary Wi-Fi, 24/7 Guest Services -->
+          <div class="experience-essentials" aria-label="Additional hotel amenities">
+            <article
+              v-for="item in supportingAmenities"
+              :key="item.name"
+              class="experience-essential"
+            >
+              <div class="experience-essential__top">
+                <span class="experience-essential__index">{{ item.index }}</span>
+                <v-icon
+                  :icon="item.icon"
+                  size="20"
+                  class="experience-essential__icon"
+                  aria-hidden="true"
+                />
+              </div>
+              <h3 class="experience-essential__title">{{ item.name }}</h3>
+              <p class="experience-essential__desc">{{ item.description }}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4b. About Resotel (#about) -->
+      <section id="about" class="landing-section landing-section--deep">
+        <div class="landing-container about-grid">
+          <div class="about-media">
+            <img
+              :src="aboutLobbyImg"
+              alt="Grand Resotel lobby lounge with chandelier and floral centerpiece"
+              class="about-media__img"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+
+          <div class="about-col">
+            <span class="section-eyebrow">OUR PHILOSOPHY</span>
             <h2 class="section-heading about-col__heading">More Than Just a Stay.</h2>
             <p class="about-col__text">
               At Resotel, we believe in creating memorable experiences. From luxurious
@@ -803,6 +898,9 @@ import heroTwilightPoolImg from '@/assets/hero-twilight-pool.webp'
 import deluxeRoomImg from '@/assets/rooms/deluxe-room.webp'
 import executiveSuiteImg from '@/assets/rooms/executive-suite.webp'
 import presidentialSuiteImg from '@/assets/rooms/presidential-suite.webp'
+import swimmingPoolImg from '@/assets/amenities/swimming-pool.webp'
+import fineDiningImg from '@/assets/amenities/fine-dining.webp'
+import spaWellnessImg from '@/assets/amenities/spa-wellness.webp'
 import aboutLobbyImg from '@/assets/about-lobby.webp'
 
 const heroSlides = [
@@ -870,13 +968,52 @@ const rooms = [
   },
 ]
 
-const amenities = [
-  { label: 'Swimming Pool', icon: 'mdi-pool' },
-  { label: 'Fine Dining', icon: 'mdi-silverware-fork-knife' },
-  { label: 'Spa & Wellness', icon: 'mdi-spa-outline' },
-  { label: 'Fitness Center', icon: 'mdi-dumbbell' },
-  { label: 'Complimentary Wi-Fi', icon: 'mdi-wifi' },
-  { label: '24/7 Guest Services', icon: 'mdi-room-service-outline' },
+const featuredAmenities = [
+  {
+    index: '01',
+    kicker: 'OUTDOOR LEISURE',
+    name: 'Swimming Pool',
+    description: 'Relax and unwind beside our beautifully designed swimming pool.',
+    alt: 'Resotel outdoor swimming pool bordered by sunlit stone architecture, tropical greenery, and poolside loungers at golden hour',
+    image: swimmingPoolImg,
+  },
+  {
+    index: '02',
+    kicker: 'CULINARY',
+    name: 'Fine Dining',
+    description: 'Enjoy memorable dining experiences in an elegant and welcoming atmosphere.',
+    alt: 'Resotel fine dining room with crisp white table linens, fresh hydrangea centerpieces, warm brass chandeliers, and floor-to-ceiling windows',
+    image: fineDiningImg,
+  },
+  {
+    index: '03',
+    kicker: 'RESTORATION',
+    name: 'Spa & Wellness',
+    description: 'Take time to recharge with a peaceful and relaxing wellness experience.',
+    alt: 'Resotel serene spa treatment suite with warm timber walls, natural daylight, orchids, and candlelight',
+    image: spaWellnessImg,
+  },
+]
+
+const supportingAmenities = [
+  {
+    index: '04',
+    name: 'Fitness Center',
+    icon: 'mdi-dumbbell',
+    description: 'Maintain your daily workout routine in a dedicated fitness space on the property.',
+  },
+  {
+    index: '05',
+    name: 'Complimentary Wi-Fi',
+    icon: 'mdi-wifi',
+    description: 'Stay effortlessly connected with complimentary wireless internet throughout the property.',
+  },
+  {
+    index: '06',
+    name: '24/7 Guest Services',
+    icon: 'mdi-room-service-outline',
+    description: 'Receive attentive assistance and responsive guest support whenever you need it.',
+  },
 ]
 
 const socialChannels = [
@@ -2024,55 +2161,233 @@ function resetInquiryForm() {
   max-width: 560px;
 }
 
-/* 4. Amenities & About */
-.experience-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 48px;
-  align-items: start;
+/* 4. Editorial Amenities / Experiences (Warm Ivory Canvas) */
+.landing-section--experiences {
+  background-color: #f7f3eb;
+  color: #142247;
+  padding: 92px 0 100px;
 }
 
-.amenities-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 14px;
-}
-
-.amenity-card {
-  background-color: #0d1630;
-  border: 1px solid #1e2e52;
-  border-radius: 12px;
-  padding: 22px 14px;
-  height: 100%;
-  min-height: 116px;
+.experiences-header {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  gap: 18px;
+  padding-bottom: 40px;
+  margin-bottom: 52px;
+  border-bottom: 1px solid rgba(20, 34, 71, 0.14);
 }
 
-.amenity-card:hover {
-  border-color: rgba(229, 180, 92, 0.5);
-  background-color: #101b38;
+.experiences-eyebrow {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #9e7a16;
+  margin-bottom: 8px;
 }
 
-.amenity-card__icon {
-  color: #e5b45c;
+.experiences-heading {
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 4.2vw, 3.35rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #142247;
+  margin: 0;
+}
+
+.experiences-header__lead {
+  font-size: 0.96rem;
+  line-height: 1.72;
+  color: #46536b;
+  max-width: 440px;
+  margin: 0;
+}
+
+.experience-hero-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-bottom: 64px;
+}
+
+.experience-media {
+  overflow: hidden;
+  background-color: #e9e2d4;
+}
+
+.experience-media--hero {
+  aspect-ratio: 16 / 9;
+}
+
+.experience-media--dining {
+  aspect-ratio: 16 / 10;
+}
+
+.experience-media--spa {
+  aspect-ratio: 16 / 10;
+}
+
+.experience-media__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.experience-media__img--pool {
+  object-position: center 52%;
+}
+
+.experience-media__img--dining {
+  object-position: center 55%;
+}
+
+.experience-media__img--spa {
+  object-position: center 48%;
+}
+
+.experience-hero-feature__caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+}
+
+.experience-meta-row {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
-.amenity-card__label {
+.experience-meta-row__index {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #b48a14;
+  letter-spacing: 0.05em;
+}
+
+.experience-meta-row__line {
+  width: 28px;
+  height: 1.5px;
+  background-color: #efbf04;
+}
+
+.experience-meta-row__kicker {
   font-family: var(--font-sans);
-  font-size: 0.85rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #5b677d;
+}
+
+.experience-feature-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 2.8vw, 2.45rem);
   font-weight: 500;
-  color: #e2e8f0;
+  line-height: 1.12;
+  color: #142247;
+  margin: 0 0 10px;
+}
+
+.experience-feature-title--large {
+  font-size: clamp(2.1rem, 3.4vw, 2.85rem);
+  margin-bottom: 0;
+}
+
+.experience-feature-desc {
+  font-size: 0.95rem;
+  line-height: 1.72;
+  color: #46536b;
+  max-width: 520px;
   margin: 0;
+}
+
+.experience-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 52px;
+  margin-bottom: 68px;
+}
+
+.experience-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.experience-secondary__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.experience-essentials {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  padding-top: 48px;
+  border-top: 1px solid rgba(20, 34, 71, 0.16);
+}
+
+.experience-essential {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.experience-essential__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgba(20, 34, 71, 0.12);
+}
+
+.experience-essential__index {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #b48a14;
+}
+
+.experience-essential__icon {
+  color: #142247;
+  opacity: 0.78;
+}
+
+.experience-essential__title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #142247;
+  margin: 0 0 8px;
+}
+
+.experience-essential__desc {
+  font-size: 0.88rem;
+  line-height: 1.68;
+  color: #4a5770;
+  margin: 0;
+}
+
+/* 4b. About Section */
+.about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+  align-items: center;
 }
 
 .about-media {
@@ -2080,7 +2395,6 @@ function resetInquiryForm() {
   overflow: hidden;
   border: 1px solid #1e2e52;
   aspect-ratio: 16 / 9;
-  margin-bottom: 24px;
 }
 
 .about-media__img {
@@ -2632,8 +2946,31 @@ function resetInquiryForm() {
     gap: 36px;
   }
 
-  .amenities-grid {
+  .experiences-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
+  }
+
+  .experience-hero-feature__caption {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 36px;
+  }
+
+  .experience-pair {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  .experience-media--spa {
+    aspect-ratio: 4 / 3;
+  }
+
+  .experience-essentials {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
   }
 
   .inquiry-form__grid {
@@ -2705,10 +3042,37 @@ function resetInquiryForm() {
     padding: 4px 12px 0;
   }
 
-  .experience-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  .landing-section--experiences {
+    padding: 112px 0 120px;
+  }
+
+  .experience-hero-feature {
+    margin-bottom: 88px;
+  }
+
+  .experience-hero-feature__caption {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 64px;
+  }
+
+  .experience-pair {
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.95fr);
+    gap: 56px;
+    margin-bottom: 84px;
+  }
+
+  .experience-secondary--spa {
+    margin-top: 56px;
+  }
+
+  .experience-essentials {
     gap: 48px;
-    align-items: center;
+    padding-top: 56px;
+  }
+
+  .about-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 56px;
   }
 
   .contact-grid {

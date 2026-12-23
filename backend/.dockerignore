@@ -8,6 +8,9 @@
 !.env.example
 *.local
 
+# Local CA certificates (provide via runtime mount or system CA bundle in containers)
+certs/
+
 # Dependencies and frontend build output
 vendor/
 node_modules/

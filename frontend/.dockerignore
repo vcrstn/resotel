@@ -1,0 +1,42 @@
+# Version control
+.git/
+.git
+
+# Environment files (never bake real credentials into Docker images)
+.env
+.env.*
+!.env.example
+*.local
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+
+# Local database and backup files (defensive exclusion)
+*.sqlite
+*.sqlite3
+*.sqlite*
+*.sql
+*.sql.gz
+*.dump
+
+# Logs and temporary caches
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.cache/
+.temp/
+.tmp/
+*.tsbuildinfo
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

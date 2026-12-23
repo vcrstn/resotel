@@ -151,20 +151,20 @@ class AuthorizationTest extends TestCase
         $cases = [
             [
                 'user' => $admin,
-                'expectedCount' => 44,
-                'mustInclude' => ['dashboard.view', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage'],
+                'expectedCount' => 46,
+                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage'],
                 'mustExclude' => [],
             ],
             [
                 'user' => $manager,
-                'expectedCount' => 38,
-                'mustInclude' => ['dashboard.view', 'reports.view', 'settings.view', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
+                'expectedCount' => 40,
+                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
                 'mustExclude' => ['settings.update', 'users.create', 'roles.manage'],
             ],
             [
                 'user' => $frontDesk,
-                'expectedCount' => 23,
-                'mustInclude' => ['dashboard.view', 'front_desk.check_in', 'front_desk.check_out', 'payments.record', 'housekeeping.confirm_readiness'],
+                'expectedCount' => 25,
+                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'front_desk.check_in', 'front_desk.check_out', 'payments.record', 'housekeeping.confirm_readiness'],
                 'mustExclude' => ['reports.view', 'settings.view', 'settings.update', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
             ],
         ];
@@ -243,6 +243,6 @@ class AuthorizationTest extends TestCase
 
         $updatedMe->assertOk();
         $this->assertNotContains('reports.view', $updatedMe->json('user.permissions'));
-        $this->assertCount(37, $updatedMe->json('user.permissions'));
+        $this->assertCount(39, $updatedMe->json('user.permissions'));
     }
 }

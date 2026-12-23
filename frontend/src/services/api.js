@@ -50,6 +50,7 @@ api.interceptors.response.use(
     const requestUrl = String(error?.config?.url || '')
     const isAuthLoginRequest = requestUrl.includes('/auth/login')
     const isAuthLogoutRequest = requestUrl.includes('/auth/logout')
+    const isPublicRequest = requestUrl.includes('/public/')
     const requestSessionGen = error?.config?._resotelSessionGeneration
     const isFromCurrentSession =
       requestSessionGen === undefined || requestSessionGen === getSessionGeneration()
@@ -58,6 +59,7 @@ api.interceptors.response.use(
       (status === 401 || isDeactivatedAccount) &&
       !isAuthLoginRequest &&
       !isAuthLogoutRequest &&
+      !isPublicRequest &&
       isFromCurrentSession &&
       typeof handleUnauthorized === 'function'
     ) {

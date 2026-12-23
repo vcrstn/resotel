@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FrontDeskController;
 use App\Http\Controllers\Api\GuestController;
 use App\Http\Controllers\Api\HousekeepingController;
+use App\Http\Controllers\Api\InquiryController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PublicInquiryController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\RoomController;
@@ -35,6 +37,12 @@ Route::get('/health', function (): JsonResponse {
         ], Response::HTTP_SERVICE_UNAVAILABLE);
     }
 })->middleware('throttle:health');
+
+Route::prefix('public')->name('api.public.')->group(function (): void {
+    Route::post('/inquiries', [PublicInquiryController::class, 'store'])
+        ->middleware('throttle:public-inquiries')
+        ->name('inquiries.store');
+});
 
 Route::prefix('auth')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])
@@ -164,6 +172,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('/{reservation}/payments', [PaymentController::class, 'store'])
             ->middleware('permission:payments.record')
             ->name('payments.store');
+    });
+
+    Route::prefix('inquiries')->name('api.inquiries.')->group(function (): void {
+        Route::get('/', [InquiryController::class, 'index'])
+            ->middleware('permission:inquiries.view')
+            ->name('index');
+        Route::get('/{inquiry}', [InquiryController::class, 'show'])
+            ->middleware('permission:inquiries.view')
+            ->name('show');
+        Route::match(['put', 'patch'], '/{inquiry}', [InquiryController::class, 'update'])
+            ->middleware('permission:inquiries.update')
+            ->name('update');
     });
 
     Route::prefix('front-desk')->name('api.front-desk.')->group(function (): void {

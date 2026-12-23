@@ -66,6 +66,9 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'reservations.update', 'module' => 'reservations', 'action' => 'update', 'label' => 'Update Reservations', 'description' => 'Modify existing reservations.'],
             ['name' => 'reservations.cancel', 'module' => 'reservations', 'action' => 'cancel', 'label' => 'Cancel Reservations', 'description' => 'Cancel reservations with reason tracking.'],
 
+            ['name' => 'inquiries.view', 'module' => 'inquiries', 'action' => 'view', 'label' => 'View Reservation Inquiries', 'description' => 'View public guest reservation inquiries and follow-up statuses.'],
+            ['name' => 'inquiries.update', 'module' => 'inquiries', 'action' => 'update', 'label' => 'Update Reservation Inquiries', 'description' => 'Update inquiry follow-up statuses and record internal staff notes.'],
+
             ['name' => 'guests.view', 'module' => 'guests', 'action' => 'view', 'label' => 'View Guests', 'description' => 'View guest directory and stay history.'],
             ['name' => 'guests.create', 'module' => 'guests', 'action' => 'create', 'label' => 'Create Guests', 'description' => 'Register new guest profiles.'],
             ['name' => 'guests.update', 'module' => 'guests', 'action' => 'update', 'label' => 'Update Guests', 'description' => 'Update guest profile information.'],
@@ -133,6 +136,8 @@ class RolePermissionSeeder extends Seeder
             'reservations.create',
             'reservations.update',
             'reservations.cancel',
+            'inquiries.view',
+            'inquiries.update',
             'guests.view',
             'guests.create',
             'guests.update',
@@ -170,6 +175,8 @@ class RolePermissionSeeder extends Seeder
             'reservations.create',
             'reservations.update',
             'reservations.cancel',
+            'inquiries.view',
+            'inquiries.update',
             'guests.view',
             'guests.create',
             'guests.update',

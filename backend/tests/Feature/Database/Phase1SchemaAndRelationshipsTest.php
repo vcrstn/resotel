@@ -350,15 +350,19 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
 
         $this->assertDatabaseCount('roles', 3);
-        $this->assertDatabaseCount('permissions', 44);
+        $this->assertDatabaseCount('permissions', 46);
 
         $admin = Role::query()->where('slug', UserRole::ADMIN->value)->firstOrFail();
         $manager = Role::query()->where('slug', UserRole::MANAGER->value)->firstOrFail();
         $frontDesk = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
 
-        $this->assertCount(44, $admin->permissions);
-        $this->assertCount(38, $manager->permissions);
-        $this->assertCount(23, $frontDesk->permissions);
+        $this->assertCount(46, $admin->permissions);
+        $this->assertCount(40, $manager->permissions);
+        $this->assertCount(25, $frontDesk->permissions);
+
+        // Confirm Inquiries permissions are present across all three operational roles
+        $this->assertTrue($frontDesk->permissions->contains('name', 'inquiries.view'));
+        $this->assertTrue($frontDesk->permissions->contains('name', 'inquiries.update'));
 
         // Confirm finalized D9: Front Desk has housekeeping.confirm_readiness by default
         $this->assertTrue($frontDesk->permissions->contains('name', 'housekeeping.confirm_readiness'));

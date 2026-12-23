@@ -9,6 +9,7 @@ const AdminLayout = () => import('@/layouts/AdminLayout.vue')
 const DashboardPage = () => import('@/pages/DashboardPage.vue')
 const RoomsPage = () => import('@/pages/RoomsPage.vue')
 const ReservationsPage = () => import('@/pages/ReservationsPage.vue')
+const InquiriesPage = () => import('@/pages/InquiriesPage.vue')
 const GuestsPage = () => import('@/pages/GuestsPage.vue')
 const PaymentsPage = () => import('@/pages/PaymentsPage.vue')
 const CheckInPage = () => import('@/pages/CheckInPage.vue')
@@ -100,6 +101,17 @@ const routes = [
           subtitle: 'Manage guest bookings and reservation records.',
           searchPlaceholder: 'Search reservations...',
           permission: 'reservations.view',
+        },
+      },
+      {
+        path: '/inquiries',
+        name: 'Inquiries',
+        component: InquiriesPage,
+        meta: {
+          title: 'Inquiries',
+          subtitle: 'Review public reservation inquiries and track staff follow-ups.',
+          searchPlaceholder: 'Search inquiries...',
+          permission: 'inquiries.view',
         },
       },
       {

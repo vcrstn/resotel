@@ -688,6 +688,12 @@
               </p>
 
               <dl class="inquiry-success__summary">
+                <div v-if="inquirySubmittedSummary.reference" class="inquiry-success__row">
+                  <dt class="inquiry-success__label">Reference</dt>
+                  <dd class="inquiry-success__value inquiry-success__value--ref">
+                    {{ inquirySubmittedSummary.reference }}
+                  </dd>
+                </div>
                 <div class="inquiry-success__row">
                   <dt class="inquiry-success__label">Room</dt>
                   <dd class="inquiry-success__value">{{ inquirySubmittedSummary.roomType }}</dd>
@@ -716,6 +722,19 @@
             </div>
 
             <form v-else class="inquiry-form" novalidate @submit.prevent="handleSubmitInquiry">
+              <!-- Honeypot field for basic automated spam filtering -->
+              <div class="inquiry-honeypot" aria-hidden="true">
+                <label for="inq-website">Website</label>
+                <input
+                  id="inq-website"
+                  v-model="inquiry.website"
+                  type="text"
+                  name="website"
+                  tabindex="-1"
+                  autocomplete="off"
+                />
+              </div>
+
               <div class="inquiry-form__grid">
                 <div class="inquiry-field">
                   <label for="inq-name" class="inquiry-label">
@@ -857,8 +876,20 @@
                     maxlength="1000"
                     placeholder="Any special requests?"
                     class="inquiry-input inquiry-textarea"
+                    :class="{ 'is-invalid': errors.message }"
+                    :aria-invalid="Boolean(errors.message)"
+                    :aria-describedby="errors.message ? 'inq-message-error' : undefined"
+                    @input="errors.message = ''"
                   />
+                  <span v-if="errors.message" id="inq-message-error" class="inquiry-error" role="alert">
+                    {{ errors.message }}
+                  </span>
                 </div>
+              </div>
+
+              <div v-if="inquirySubmitError" class="inquiry-submit-error" role="alert">
+                <v-icon icon="mdi-alert-circle-outline" size="16" class="flex-shrink-0" aria-hidden="true" />
+                <span>{{ inquirySubmitError }}</span>
               </div>
 
               <button
@@ -1102,6 +1133,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useLandingAnimations } from '@/composables/useLandingAnimations'
+import { submitPublicInquiry } from '@/services/inquiriesService'
 import heroBg from '@/assets/hero-lobby.webp'
 import heroTwilightSuiteImg from '@/assets/hero-twilight-suite.webp'
 import heroTwilightPoolImg from '@/assets/hero-twilight-pool.webp'
@@ -1430,6 +1462,7 @@ const inquiry = reactive({
   checkOut: '',
   guests: '',
   message: '',
+  website: '',
 })
 
 const errors = reactive({
@@ -1438,10 +1471,12 @@ const errors = reactive({
   roomType: '',
   dates: '',
   guests: '',
+  message: '',
 })
 
 const inquirySubmitted = ref(false)
 const isSubmittingInquiry = ref(false)
+const inquirySubmitError = ref('')
 const inquiryCardRef = ref(null)
 const inquiryCardLockedHeight = ref(0)
 const inquiryCardStyle = computed(() =>
@@ -1450,6 +1485,7 @@ const inquiryCardStyle = computed(() =>
     : undefined
 )
 const inquirySubmittedSummary = reactive({
+  reference: '',
   fullName: '',
   email: '',
   roomType: '',
@@ -1633,9 +1669,16 @@ function clearErrors() {
   errors.roomType = ''
   errors.dates = ''
   errors.guests = ''
+  errors.message = ''
+  inquirySubmitError.value = ''
 }
 
-function handleSubmitInquiry() {
+function parseGuestCount(label) {
+  const match = String(label || '').match(/^\s*(\d+)/)
+  return match ? Number(match[1]) : null
+}
+
+async function handleSubmitInquiry() {
   if (isSubmittingInquiry.value) return
   clearErrors()
   let valid = true
@@ -1675,7 +1718,8 @@ function handleSubmitInquiry() {
     valid = false
   }
 
-  if (!inquiry.guests || !guestOptions.includes(inquiry.guests)) {
+  const parsedGuestsCount = parseGuestCount(inquiry.guests)
+  if (!inquiry.guests || !guestOptions.includes(inquiry.guests) || !parsedGuestsCount) {
     errors.guests = 'Please select the number of guests.'
     valid = false
   }
@@ -1683,16 +1727,66 @@ function handleSubmitInquiry() {
   if (!valid) return
 
   isSubmittingInquiry.value = true
-  if (inquiryCardRef.value) {
-    inquiryCardLockedHeight.value = inquiryCardRef.value.offsetHeight
+  try {
+    const response = await submitPublicInquiry({
+      full_name: trimmedName,
+      email: trimmedEmail,
+      preferred_room_type: inquiry.roomType,
+      check_in_date: inquiry.checkIn,
+      check_out_date: inquiry.checkOut,
+      guests_count: parsedGuestsCount,
+      guests_label: inquiry.guests,
+      special_requests: inquiry.message.trim() || null,
+      website: inquiry.website,
+    })
+
+    const saved = response?.data || {}
+    if (inquiryCardRef.value) {
+      inquiryCardLockedHeight.value = inquiryCardRef.value.offsetHeight
+    }
+    inquirySubmittedSummary.reference = saved.reference || ''
+    inquirySubmittedSummary.fullName = saved.full_name || trimmedName
+    inquirySubmittedSummary.email = saved.email || trimmedEmail
+    inquirySubmittedSummary.roomType = saved.preferred_room_type || inquiry.roomType
+    inquirySubmittedSummary.checkIn = saved.check_in_date || inquiry.checkIn
+    inquirySubmittedSummary.checkOut = saved.check_out_date || inquiry.checkOut
+    inquirySubmitted.value = true
+  } catch (err) {
+    const status = err?.response?.status
+    const fieldErrors = err?.response?.data?.errors
+
+    if (status === 422 && fieldErrors && typeof fieldErrors === 'object') {
+      const firstOf = (key) => (Array.isArray(fieldErrors[key]) ? fieldErrors[key][0] : '')
+      errors.fullName = firstOf('full_name')
+      errors.email = firstOf('email')
+      errors.roomType = firstOf('preferred_room_type')
+      errors.dates = firstOf('check_in_date') || firstOf('check_out_date')
+      errors.guests = firstOf('guests_count')
+      errors.message = firstOf('special_requests')
+
+      const hasMappedFieldError = Boolean(
+        errors.fullName ||
+          errors.email ||
+          errors.roomType ||
+          errors.dates ||
+          errors.guests ||
+          errors.message
+      )
+      if (!hasMappedFieldError) {
+        inquirySubmitError.value =
+          err?.response?.data?.message || 'Please review your inquiry details and try again.'
+      }
+    } else if (status === 429) {
+      inquirySubmitError.value =
+        'Too many inquiry attempts. Please wait a minute before trying again.'
+    } else {
+      inquirySubmitError.value =
+        err?.response?.data?.message ||
+        'We could not submit your inquiry right now. Please try again or contact our front desk directly.'
+    }
+  } finally {
+    isSubmittingInquiry.value = false
   }
-  inquirySubmittedSummary.fullName = trimmedName
-  inquirySubmittedSummary.email = trimmedEmail
-  inquirySubmittedSummary.roomType = inquiry.roomType
-  inquirySubmittedSummary.checkIn = inquiry.checkIn
-  inquirySubmittedSummary.checkOut = inquiry.checkOut
-  inquirySubmitted.value = true
-  isSubmittingInquiry.value = false
 }
 
 function resetInquiryForm() {
@@ -1703,6 +1797,8 @@ function resetInquiryForm() {
   inquiry.checkOut = ''
   inquiry.guests = ''
   inquiry.message = ''
+  inquiry.website = ''
+  inquirySubmittedSummary.reference = ''
   clearErrors()
   inquirySubmitted.value = false
   inquiryCardLockedHeight.value = 0
@@ -3267,6 +3363,36 @@ function resetInquiryForm() {
 .inquiry-error {
   font-size: 0.72rem;
   color: #fca5a5;
+}
+
+.inquiry-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inquiry-submit-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background-color: rgba(248, 113, 113, 0.1);
+  color: #fecaca;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.inquiry-success__value--ref {
+  color: #e5b45c;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
 }
 
 .inquiry-submit {

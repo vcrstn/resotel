@@ -35,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('public-inquiries', function (Request $request): Limit {
+            return Limit::perMinute(5)->by((string) $request->ip());
+        });
+
         RateLimiter::for('health', function (Request $request): Limit {
             return Limit::perMinute(60)->by('health:'.(string) $request->ip());
         });

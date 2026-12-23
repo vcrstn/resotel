@@ -9,70 +9,13 @@
           aria-label="Resotel Home"
           @click.prevent="handleNavClick('top')"
         >
-          <!-- Arched Gold Resotel Emblem -->
-          <svg
-            width="32"
-            height="32"
-            viewBox="0 0 64 64"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
+          <ResotelLogo
+            :compact="true"
+            :stacked="false"
+            :show-tagline="false"
+            :icon-size="32"
             class="landing-brand__crest"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="resotelArchGold" x1="12%" y1="6%" x2="88%" y2="94%">
-                <stop offset="0%" stop-color="#F6D58B" />
-                <stop offset="50%" stop-color="#E5B45C" />
-                <stop offset="100%" stop-color="#C89340" />
-              </linearGradient>
-            </defs>
-            <!-- Outer pointed arch -->
-            <path
-              d="M12 56 V32 C12 18 22 10 32 6 C42 10 52 18 52 32 V56"
-              stroke="url(#resotelArchGold)"
-              stroke-width="2.4"
-              stroke-linejoin="round"
-            />
-            <!-- Middle pointed arch -->
-            <path
-              d="M18 56 V34 C18 23 25 17 32 14 C39 17 46 23 46 34 V56"
-              stroke="url(#resotelArchGold)"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <!-- Inner doorway pointed arch -->
-            <path
-              d="M24.5 56 V37 C24.5 29 28 25.5 32 23 C36 25.5 39.5 29 39.5 37 V56"
-              stroke="url(#resotelArchGold)"
-              stroke-width="2"
-              stroke-linejoin="round"
-            />
-            <!-- Horizontal side transoms -->
-            <path
-              d="M12 31 H21 M43 31 H52"
-              stroke="url(#resotelArchGold)"
-              stroke-width="2"
-              stroke-linecap="round"
-            />
-            <!-- Central pillar with diamond star finial -->
-            <path
-              d="M32 38 V56"
-              stroke="url(#resotelArchGold)"
-              stroke-width="2"
-              stroke-linecap="round"
-            />
-            <path
-              d="M32 32.5 L34.6 36.2 L32 39.9 L29.4 36.2 Z"
-              fill="url(#resotelArchGold)"
-            />
-            <!-- Flared base accents -->
-            <path
-              d="M8.5 56 H24.5 M39.5 56 H55.5"
-              stroke="url(#resotelArchGold)"
-              stroke-width="2.4"
-              stroke-linecap="round"
-            />
-          </svg>
+          />
           <span class="landing-brand__wordmark">RESOTEL</span>
           <span class="landing-brand__tagline">Stay. Relax. Reconnect.</span>
         </a>
@@ -942,70 +885,13 @@
             aria-label="Resotel Home"
             @click.prevent="scrollToSection('top')"
           >
-            <!-- Arched Gold Resotel Emblem -->
-            <svg
-              width="34"
-              height="34"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
+            <ResotelLogo
+              :compact="true"
+              :stacked="false"
+              :show-tagline="false"
+              :icon-size="34"
               class="landing-brand__crest"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="resotelArchGoldFooter" x1="12%" y1="6%" x2="88%" y2="94%">
-                  <stop offset="0%" stop-color="#F6D58B" />
-                  <stop offset="50%" stop-color="#E5B45C" />
-                  <stop offset="100%" stop-color="#C89340" />
-                </linearGradient>
-              </defs>
-              <!-- Outer pointed arch -->
-              <path
-                d="M12 56 V32 C12 18 22 10 32 6 C42 10 52 18 52 32 V56"
-                stroke="url(#resotelArchGoldFooter)"
-                stroke-width="2.4"
-                stroke-linejoin="round"
-              />
-              <!-- Middle pointed arch -->
-              <path
-                d="M18 56 V34 C18 23 25 17 32 14 C39 17 46 23 46 34 V56"
-                stroke="url(#resotelArchGoldFooter)"
-                stroke-width="2"
-                stroke-linejoin="round"
-              />
-              <!-- Inner doorway pointed arch -->
-              <path
-                d="M24.5 56 V37 C24.5 29 28 25.5 32 23 C36 25.5 39.5 29 39.5 37 V56"
-                stroke="url(#resotelArchGoldFooter)"
-                stroke-width="2"
-                stroke-linejoin="round"
-              />
-              <!-- Horizontal side transoms -->
-              <path
-                d="M12 31 H21 M43 31 H52"
-                stroke="url(#resotelArchGoldFooter)"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-              <!-- Central pillar with diamond star finial -->
-              <path
-                d="M32 38 V56"
-                stroke="url(#resotelArchGoldFooter)"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-              <path
-                d="M32 32.5 L34.6 36.2 L32 39.9 L29.4 36.2 Z"
-                fill="url(#resotelArchGoldFooter)"
-              />
-              <!-- Flared base accents -->
-              <path
-                d="M8.5 56 H24.5 M39.5 56 H55.5"
-                stroke="url(#resotelArchGoldFooter)"
-                stroke-width="2.4"
-                stroke-linecap="round"
-              />
-            </svg>
+            />
             <span class="landing-brand__wordmark">RESOTEL</span>
           </a>
           <p class="landing-footer__tagline">Stay. Relax. Reconnect.</p>
@@ -1214,6 +1100,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useLandingAnimations } from '@/composables/useLandingAnimations'
 import heroBg from '@/assets/hero-lobby.webp'
 import heroTwilightSuiteImg from '@/assets/hero-twilight-suite.webp'
@@ -1656,7 +1543,7 @@ function startHeroSlideshow() {
     if (!isSlideHovered.value && !isAutoplayPausedByUser.value) {
       activeSlide.value = (activeSlide.value + 1) % heroSlides.length
     }
-  }, 6500)
+  }, 4500)
 }
 
 function stopHeroSlideshow() {

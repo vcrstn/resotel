@@ -1,27 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F8DA5B" />
-      <stop offset="50%" stop-color="#EFBF04" />
-      <stop offset="100%" stop-color="#C29B03" />
+    <linearGradient id="resotelArchGoldFavicon" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#F6D58B" />
+      <stop offset="50%" stop-color="#E5B45C" />
+      <stop offset="100%" stop-color="#C89340" />
     </linearGradient>
   </defs>
-  <rect width="120" height="120" rx="26" fill="#142247" stroke="url(#goldGrad)" stroke-width="4" />
-  <!-- Left wing -->
-  <path d="M24 85 V55 L38 45 V85 Z" fill="url(#goldGrad)" />
-  <path d="M30 85 V60 L34 57 V85 Z" fill="#142247" />
-  <!-- Center tower -->
-  <path d="M44 85 V34 L60 22 L76 34 V85 Z" fill="url(#goldGrad)" />
-  <path d="M51 74 V38 L60 31 V74 Z" fill="#142247" />
-  <!-- Right wing -->
-  <path d="M68 85 V40 L94 56 V88 Z" fill="url(#goldGrad)" />
-  <path d="M75 86 V52 L87 60 V87 Z" fill="#142247" />
-  <!-- Center arch & window -->
-  <path d="M48 85 A12 12 0 0 1 72 85 Z" fill="#142247" stroke="url(#goldGrad)" stroke-width="3" />
-  <rect x="55" y="75" width="4" height="4" fill="url(#goldGrad)" />
-  <rect x="61" y="75" width="4" height="4" fill="url(#goldGrad)" />
-  <rect x="55" y="80" width="4" height="4" fill="url(#goldGrad)" />
-  <rect x="61" y="80" width="4" height="4" fill="url(#goldGrad)" />
-  <!-- Horizon curve -->
-  <path d="M16 94 Q55 78 104 94 Q55 85 16 94 Z" fill="url(#goldGrad)" />
+  <rect width="64" height="64" rx="14" fill="#142247" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="url(#resotelArchGoldFavicon)" stroke-opacity="0.45" stroke-width="1.5" />
+  <g transform="translate(5.76 5.76) scale(0.82)">
+    <!-- Outer pointed arch -->
+    <path
+      d="M12 56 V32 C12 18 22 10 32 6 C42 10 52 18 52 32 V56"
+      stroke="url(#resotelArchGoldFavicon)"
+      stroke-width="2.8"
+      stroke-linejoin="round"
+    />
+    <!-- Middle pointed arch -->
+    <path
+      d="M18 56 V34 C18 23 25 17 32 14 C39 17 46 23 46 34 V56"
+      stroke="url(#resotelArchGoldFavicon)"
+      stroke-width="2.3"
+      stroke-linejoin="round"
+    />
+    <!-- Inner doorway pointed arch -->
+    <path
+      d="M24.5 56 V37 C24.5 29 28 25.5 32 23 C36 25.5 39.5 29 39.5 37 V56"
+      stroke="url(#resotelArchGoldFavicon)"
+      stroke-width="2.3"
+      stroke-linejoin="round"
+    />
+    <!-- Horizontal side transoms -->
+    <path
+      d="M12 31 H21 M43 31 H52"
+      stroke="url(#resotelArchGoldFavicon)"
+      stroke-width="2.3"
+      stroke-linecap="round"
+    />
+    <!-- Central pillar with diamond star finial -->
+    <path
+      d="M32 38 V56"
+      stroke="url(#resotelArchGoldFavicon)"
+      stroke-width="2.3"
+      stroke-linecap="round"
+    />
+    <path
+      d="M32 32.5 L34.6 36.2 L32 39.9 L29.4 36.2 Z"
+      fill="url(#resotelArchGoldFavicon)"
+    />
+    <!-- Flared base accents -->
+    <path
+      d="M8.5 56 H24.5 M39.5 56 H55.5"
+      stroke="url(#resotelArchGoldFavicon)"
+      stroke-width="2.8"
+      stroke-linecap="round"
+    />
+  </g>
 </svg>

@@ -6,61 +6,77 @@
       compact ? 'ga-0' : 'ga-3',
     ]"
   >
-    <!-- Architectural Hotel Crest SVG matching uploaded Resotel brand logo -->
+    <!-- Official Arched Gold Resotel Emblem -->
     <svg
       :width="iconSize"
       :height="iconSize"
-      viewBox="0 0 120 105"
+      viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       class="resotel-logo__svg flex-shrink-0"
+      role="img"
       aria-label="Resotel Logo"
     >
       <defs>
-        <linearGradient id="resotelGold" x1="10%" y1="0%" x2="90%" y2="100%">
-          <stop offset="0%" stop-color="#F8DA5B" />
-          <stop offset="50%" stop-color="#EFBF04" />
-          <stop offset="100%" stop-color="#C29B03" />
+        <linearGradient :id="gradientId" x1="12%" y1="6%" x2="88%" y2="94%">
+          <stop offset="0%" stop-color="#F6D58B" />
+          <stop offset="50%" stop-color="#E5B45C" />
+          <stop offset="100%" stop-color="#C89340" />
         </linearGradient>
       </defs>
-
-      <!-- Left Building Wing -->
-      <path d="M22 78 V48 L40 36 V78 H33 V50 L28 54 V78 Z" :fill="fillValue" />
-
-      <!-- Center Main Tower -->
+      <!-- Outer pointed arch -->
       <path
-        d="M44 74 V24 L60 12 L76 24 V74 H68 V27 L60 21 L53 27 V74 Z"
-        :fill="fillValue"
+        d="M12 56 V32 C12 18 22 10 32 6 C42 10 52 18 52 32 V56"
+        :stroke="strokeValue"
+        stroke-width="2.4"
+        stroke-linejoin="round"
       />
-
-      <!-- Right Building Wing -->
-      <path d="M68 78 V32 L98 50 V82 H89 V53 L76 44 V78 Z" :fill="fillValue" />
-
-      <!-- Central Archway & 4-Pane Window -->
+      <!-- Middle pointed arch -->
       <path
-        d="M47 78 C47 67 73 67 73 78"
-        :stroke="fillValue"
-        stroke-width="4.5"
+        d="M18 56 V34 C18 23 25 17 32 14 C39 17 46 23 46 34 V56"
+        :stroke="strokeValue"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+      <!-- Inner doorway pointed arch -->
+      <path
+        d="M24.5 56 V37 C24.5 29 28 25.5 32 23 C36 25.5 39.5 29 39.5 37 V56"
+        :stroke="strokeValue"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+      <!-- Horizontal side transoms -->
+      <path
+        d="M12 31 H21 M43 31 H52"
+        :stroke="strokeValue"
+        stroke-width="2"
         stroke-linecap="round"
-        fill="none"
       />
-      <rect x="55" y="70" width="4" height="4" rx="0.6" :fill="fillValue" />
-      <rect x="61" y="70" width="4" height="4" rx="0.6" :fill="fillValue" />
-      <rect x="55" y="75.5" width="4" height="4" rx="0.6" :fill="fillValue" />
-      <rect x="61" y="75.5" width="4" height="4" rx="0.6" :fill="fillValue" />
-
-      <!-- Sweeping Golden Horizon Wave -->
+      <!-- Central pillar with diamond star finial -->
       <path
-        d="M10 89 Q54 71 110 89 Q56 79 10 89 Z"
-        :fill="fillValue"
+        d="M32 38 V56"
+        :stroke="strokeValue"
+        stroke-width="2"
+        stroke-linecap="round"
+      />
+      <path
+        d="M32 32.5 L34.6 36.2 L32 39.9 L29.4 36.2 Z"
+        :fill="strokeValue"
+      />
+      <!-- Flared base accents -->
+      <path
+        d="M8.5 56 H24.5 M39.5 56 H55.5"
+        :stroke="strokeValue"
+        stroke-width="2.4"
+        stroke-linecap="round"
       />
     </svg>
 
     <div v-if="!compact" class="resotel-logo__text">
       <div
-        class="resotel-logo__title font-weight-bold"
+        class="resotel-logo__title"
         :style="{
-          color: lightText ? '#FFFFFF' : 'rgb(var(--v-theme-on-surface))',
+          color: lightText ? '#E8CFA0' : 'rgb(var(--v-theme-on-surface))',
           fontSize: titleSize,
         }"
       >
@@ -69,7 +85,10 @@
       <div
         v-if="showTagline"
         class="resotel-logo__tagline"
-        :style="{ fontSize: taglineSize }"
+        :style="{
+          color: lightText ? '#CBD5E1' : '#9E7A16',
+          fontSize: taglineSize,
+        }"
       >
         Stay. Relax. Reconnect.
       </div>
@@ -78,7 +97,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 const props = defineProps({
   stacked: {
@@ -115,22 +134,28 @@ const props = defineProps({
   },
 })
 
-const fillValue = computed(() => props.iconColor || 'url(#resotelGold)')
+const gradientId = `resotelArchGold-${useId()}`
+const strokeValue = computed(() => props.iconColor || `url(#${gradientId})`)
 </script>
 
 <style scoped>
+.resotel-logo__svg {
+  display: block;
+}
+
 .resotel-logo__title {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  line-height: 1.1;
 }
 
 .resotel-logo__tagline {
-  font-family: var(--font-sans);
-  color: #EFBF04;
-  letter-spacing: 0.08em;
-  font-weight: 500;
+  font-family: var(--font-display);
+  font-style: italic;
+  letter-spacing: 0.06em;
+  font-weight: 400;
+  opacity: 0.88;
   margin-top: 2px;
 }
 </style>

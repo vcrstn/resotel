@@ -26,7 +26,7 @@ const routes = [
     name: 'Landing',
     component: LandingPage,
     meta: {
-      title: 'Resotel — Stay. Relax. Reconnect.',
+      title: 'Resotel',
       public: true,
     },
   },

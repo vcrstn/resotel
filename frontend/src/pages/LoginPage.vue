@@ -18,7 +18,6 @@
               :compact="true"
               :stacked="false"
               :show-tagline="false"
-              icon-color="#E5B45C"
               :icon-size="52"
             />
             <span class="login-brand-row__wordmark">RESOTEL</span>

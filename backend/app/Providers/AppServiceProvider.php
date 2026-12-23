@@ -24,10 +24,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        RateLimiter::for('login', function (Request $request): Limit {
-            $email = strtolower(trim((string) $request->input('email', '')));
+        RateLimiter::for('login', function (Request $request): array {
+            $rawEmail = $request->input('email');
+            $email = is_string($rawEmail) ? strtolower(trim($rawEmail)) : '';
+            $ip = (string) $request->ip();
 
-            return Limit::perMinute(5)->by($email.'|'.$request->ip());
+            return [
+                Limit::perMinute(5)->by('login-account:'.hash('sha256', $email.'|'.$ip)),
+                Limit::perMinute(20)->by('login-ip:'.$ip),
+            ];
+        });
+
+        RateLimiter::for('health', function (Request $request): Limit {
+            return Limit::perMinute(60)->by('health:'.(string) $request->ip());
+        });
+
+        RateLimiter::for('report-exports', function (Request $request): Limit {
+            $actorKey = $request->user()?->getAuthIdentifier() ?? $request->ip();
+
+            return Limit::perMinute(10)->by('report-export:'.(string) $actorKey);
         });
 
         Gate::before(function (User $user, string $ability, array $arguments = []): ?bool {

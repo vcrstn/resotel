@@ -16,9 +16,12 @@ class StaffProfileResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $canViewUsers = $request->user()?->can('users.view') ?? false;
+        $canManageStaff = $request->user()?->can('staff_profiles.manage') ?? false;
+
         return [
             'id' => $this->id,
-            'user_id' => $this->user_id,
+            'user_id' => $this->when($canViewUsers || $canManageStaff, $this->user_id),
             'employee_number' => $this->employee_number,
             'first_name' => $this->first_name,
             'middle_name' => $this->middle_name,
@@ -30,10 +33,10 @@ class StaffProfileResource extends JsonResource
             'contact_number' => $this->contact_number,
             'employment_status' => $this->employment_status?->value,
             'employment_status_label' => $this->employment_status?->label(),
-            'hire_date' => $this->hire_date?->toDateString(),
-            'notes' => $this->notes,
+            'hire_date' => $this->when($canManageStaff, $this->hire_date?->toDateString()),
+            'notes' => $this->when($canManageStaff, $this->notes),
             'has_user_account' => $this->user_id !== null,
-            'user' => $this->whenLoaded('user', fn () => $this->user ? [
+            'user' => $this->when($canViewUsers && $this->relationLoaded('user'), fn () => $this->user ? [
                 'id' => $this->user->id,
                 'name' => $this->user->name,
                 'email' => $this->user->email,

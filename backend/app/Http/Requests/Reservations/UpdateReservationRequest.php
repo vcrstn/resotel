@@ -108,10 +108,40 @@ class UpdateReservationRequest extends FormRequest
                     return;
                 }
 
+                $seenExistingIds = [];
+
                 foreach ($rooms as $index => $line) {
+                    if (! is_array($line)) {
+                        continue;
+                    }
+
+                    $hasExistingId = array_key_exists('id', $line)
+                        && $line['id'] !== null
+                        && $line['id'] !== '';
+
+                    if ($hasExistingId) {
+                        if (is_numeric($line['id'])) {
+                            $existingId = (int) $line['id'];
+                            if (isset($seenExistingIds[$existingId])) {
+                                $validator->errors()->add(
+                                    "rooms.{$index}.id",
+                                    'Each existing reservation room ID may only appear once in the rooms list.'
+                                );
+                            } else {
+                                $seenExistingIds[$existingId] = true;
+                            }
+                        }
+
+                        if (isset($line['quantity']) && (int) $line['quantity'] > 1) {
+                            $validator->errors()->add(
+                                "rooms.{$index}.quantity",
+                                'Quantity must be 1 when referencing an existing reservation room.'
+                            );
+                        }
+                    }
+
                     if (
-                        is_array($line)
-                        && ! empty($line['room_id'])
+                        ! empty($line['room_id'])
                         && isset($line['quantity'])
                         && (int) $line['quantity'] > 1
                     ) {

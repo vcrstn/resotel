@@ -13,12 +13,15 @@ use App\Http\Resources\GuestResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\ReservationResource;
 use App\Http\Resources\RoomResource;
+use App\Models\ActivityLog;
 use App\Models\Guest;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\ReservationRoom;
 use App\Models\Room;
+use App\Models\User;
 use App\Services\PaymentService;
+use App\Support\SqlLike;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +31,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ReportController extends Controller
 {
@@ -241,6 +245,30 @@ class ReportController extends Controller
 
         $exportedCount = count($data);
 
+        if ($request->user()) {
+            try {
+                ActivityLog::query()->create([
+                    'subject_type' => User::class,
+                    'subject_id' => $request->user()->id,
+                    'event' => 'report.exported',
+                    'description' => "Report '{$normalizedCategory}' exported ({$exportedCount} row(s)).",
+                    'properties' => [
+                        'category' => $normalizedCategory,
+                        'date_from' => $period['date_from'],
+                        'date_to' => $period['date_to'],
+                        'total_matching' => (int) $totalMatching,
+                        'exported_count' => $exportedCount,
+                        'truncated' => $totalMatching > $exportedCount,
+                        'has_search_filter' => $search !== null,
+                        'ip_address' => $request->ip(),
+                    ],
+                    'causer_id' => $request->user()->id,
+                ]);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
         return response()->json([
             'category' => $normalizedCategory,
             'meta_period' => $period['meta'],
@@ -422,17 +450,16 @@ class ReportController extends Controller
             ->whereDate('check_in_date', '<=', $period['date_to']);
 
         if ($search !== null) {
-            $like = '%'.$search.'%';
-            $query->where(static function (Builder $q) use ($like): void {
-                $q->where('reservation_code', 'like', $like)
-                    ->orWhereHas('primaryGuest', static function (Builder $gq) use ($like): void {
-                        $gq->where('first_name', 'like', $like)
-                            ->orWhere('last_name', 'like', $like)
-                            ->orWhere('email', 'like', $like)
-                            ->orWhere('phone', 'like', $like);
-                    })
-                    ->orWhereHas('reservationRooms.roomType', static function (Builder $rtq) use ($like): void {
-                        $rtq->where('name', 'like', $like);
+            $query->where(static function (Builder $q) use ($search): void {
+                SqlLike::whereContains($q, 'reservation_code', $search);
+                $q->orWhereHas('primaryGuest', static function (Builder $gq) use ($search): void {
+                    SqlLike::whereContains($gq, 'first_name', $search);
+                    SqlLike::orWhereContains($gq, 'last_name', $search);
+                    SqlLike::orWhereContains($gq, 'email', $search);
+                    SqlLike::orWhereContains($gq, 'phone', $search);
+                })
+                    ->orWhereHas('reservationRooms.roomType', static function (Builder $rtq) use ($search): void {
+                        SqlLike::whereContains($rtq, 'name', $search);
                     });
             });
         }
@@ -528,16 +555,15 @@ class ReportController extends Controller
             ->whereBetween('paid_at', [$period['start_app'], $period['end_app']]);
 
         if ($search !== null) {
-            $like = '%'.$search.'%';
-            $query->where(static function (Builder $q) use ($like): void {
-                $q->where('payment_code', 'like', $like)
-                    ->orWhere('reference_number', 'like', $like)
-                    ->orWhereHas('reservation', static function (Builder $rq) use ($like): void {
-                        $rq->where('reservation_code', 'like', $like);
-                    })
-                    ->orWhereHas('guest', static function (Builder $gq) use ($like): void {
-                        $gq->where('first_name', 'like', $like)
-                            ->orWhere('last_name', 'like', $like);
+            $query->where(static function (Builder $q) use ($search): void {
+                SqlLike::whereContains($q, 'payment_code', $search);
+                SqlLike::orWhereContains($q, 'reference_number', $search);
+                $q->orWhereHas('reservation', static function (Builder $rq) use ($search): void {
+                    SqlLike::whereContains($rq, 'reservation_code', $search);
+                })
+                    ->orWhereHas('guest', static function (Builder $gq) use ($search): void {
+                        SqlLike::whereContains($gq, 'first_name', $search);
+                        SqlLike::orWhereContains($gq, 'last_name', $search);
                     });
             });
         }
@@ -762,13 +788,12 @@ class ReportController extends Controller
         $query = Room::query();
 
         if ($search !== null) {
-            $like = '%'.$search.'%';
-            $query->where(static function (Builder $q) use ($like): void {
-                $q->where('room_number', 'like', $like)
-                    ->orWhere('status', 'like', $like)
-                    ->orWhereHas('roomType', static function (Builder $rtq) use ($like): void {
-                        $rtq->where('name', 'like', $like);
-                    });
+            $query->where(static function (Builder $q) use ($search): void {
+                SqlLike::whereContains($q, 'room_number', $search);
+                SqlLike::orWhereContains($q, 'status', $search);
+                $q->orWhereHas('roomType', static function (Builder $rtq) use ($search): void {
+                    SqlLike::whereContains($rtq, 'name', $search);
+                });
             });
         }
 
@@ -948,14 +973,13 @@ class ReportController extends Controller
         });
 
         if ($search !== null) {
-            $like = '%'.$search.'%';
-            $query->where(static function (Builder $q) use ($like): void {
-                $q->where('guests.first_name', 'like', $like)
-                    ->orWhere('guests.middle_name', 'like', $like)
-                    ->orWhere('guests.last_name', 'like', $like)
-                    ->orWhere('guests.email', 'like', $like)
-                    ->orWhere('guests.phone', 'like', $like)
-                    ->orWhere('guests.id_number', 'like', $like);
+            $query->where(static function (Builder $q) use ($search): void {
+                SqlLike::whereContains($q, 'guests.first_name', $search);
+                SqlLike::orWhereContains($q, 'guests.middle_name', $search);
+                SqlLike::orWhereContains($q, 'guests.last_name', $search);
+                SqlLike::orWhereContains($q, 'guests.email', $search);
+                SqlLike::orWhereContains($q, 'guests.phone', $search);
+                SqlLike::orWhereContains($q, 'guests.id_number', $search);
             });
         }
 

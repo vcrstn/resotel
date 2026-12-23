@@ -9,14 +9,18 @@ use App\Enums\HousekeepingTaskType;
 use App\Enums\RoomStatus;
 use App\Enums\RoomTypeStatus;
 use App\Enums\StaffDepartment;
+use App\Http\Controllers\Api\StaffProfileController;
+use App\Http\Requests\StaffProfiles\StoreStaffProfileRequest;
 use App\Models\HousekeepingTask;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\StaffProfile;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 use Tests\TestCase;
 
 class StaffProfileApiTest extends TestCase
@@ -343,5 +347,155 @@ class StaffProfileApiTest extends TestCase
                     'maintenance' => 1,
                 ],
             ]);
+    }
+
+    public function test_staff_profile_resource_restricts_account_and_hr_fields_by_permission_across_roles(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $manager = User::factory()->manager()->create([
+            'name' => 'Paolo Cruz',
+            'email' => 'paolo.manager@resotel.hotel',
+        ]);
+        $frontDesk = User::factory()->create();
+
+        $profile = StaffProfile::query()->create([
+            'user_id' => $manager->id,
+            'employee_number' => 'EMP-SEC-01',
+            'first_name' => 'Paolo',
+            'last_name' => 'Cruz',
+            'department' => StaffDepartment::MANAGEMENT,
+            'position' => 'Operations Manager',
+            'contact_number' => '+63 917 888 1111',
+            'employment_status' => EmploymentStatus::ACTIVE,
+            'hire_date' => '2024-05-01',
+            'notes' => 'Confidential HR review note',
+        ]);
+
+        // 1) Front Desk (staff_profiles.view only — lacks users.view and staff_profiles.manage)
+        // MUST NOT receive user account details, user_id, hire_date, or HR notes
+        Sanctum::actingAs($frontDesk);
+
+        $fdShow = $this->getJson("/api/staff-profiles/{$profile->id}")->assertOk();
+        $fdShow->assertJsonPath('data.employee_number', 'EMP-SEC-01')
+            ->assertJsonPath('data.full_name', 'Paolo Cruz')
+            ->assertJsonPath('data.has_user_account', true)
+            ->assertJsonMissingPath('data.user')
+            ->assertJsonMissingPath('data.user_id')
+            ->assertJsonMissingPath('data.hire_date')
+            ->assertJsonMissingPath('data.notes');
+
+        $fdIndex = $this->getJson('/api/staff-profiles')->assertOk();
+        $fdIndex->assertJsonMissingPath('data.0.user')
+            ->assertJsonMissingPath('data.0.user_id')
+            ->assertJsonMissingPath('data.0.hire_date')
+            ->assertJsonMissingPath('data.0.notes');
+
+        // Malformed query params return 422 instead of 500
+        $this->getJson('/api/staff-profiles?search[]=bad&department[]=management')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['search', 'department']);
+
+        // 2) Manager (holds users.view and staff_profiles.manage) receives account & HR details
+        Sanctum::actingAs($manager);
+        $this->getJson("/api/staff-profiles/{$profile->id}")
+            ->assertOk()
+            ->assertJsonPath('data.user_id', $manager->id)
+            ->assertJsonPath('data.user.email', 'paolo.manager@resotel.hotel')
+            ->assertJsonPath('data.user.role', 'manager')
+            ->assertJsonPath('data.user.is_active', true)
+            ->assertJsonPath('data.hire_date', '2024-05-01')
+            ->assertJsonPath('data.notes', 'Confidential HR review note');
+
+        // 3) Administrator receives account & HR details
+        Sanctum::actingAs($admin);
+        $this->getJson("/api/staff-profiles/{$profile->id}")
+            ->assertOk()
+            ->assertJsonPath('data.user.email', 'paolo.manager@resotel.hotel')
+            ->assertJsonPath('data.hire_date', '2024-05-01')
+            ->assertJsonPath('data.notes', 'Confidential HR review note');
+    }
+
+    public function test_employee_number_generator_retries_on_collision_handles_exhaustion_and_preserves_format(): void
+    {
+        $manager = User::factory()->manager()->create();
+
+        StaffProfile::query()->create([
+            'employee_number' => 'EMP-0001',
+            'first_name' => 'Seed',
+            'last_name' => 'One',
+            'department' => StaffDepartment::HOUSEKEEPING,
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+        StaffProfile::query()->create([
+            'employee_number' => 'EMP-CUSTOM-99',
+            'first_name' => 'Seed',
+            'last_name' => 'Custom',
+            'department' => StaffDepartment::HOUSEKEEPING,
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+
+        $buildStoreRequest = static function (array $payload) use ($manager): StoreStaffProfileRequest {
+            $req = StoreStaffProfileRequest::create('/api/staff-profiles', 'POST', $payload);
+            $req->setUserResolver(static fn () => $manager);
+            $req->setContainer(app());
+            $req->setRedirector(app('redirect'));
+            $req->validateResolved();
+
+            return $req;
+        };
+
+        // 1) First attempt collides on EMP-0001 -> retries cleanly and generates EMP-0002
+        $retryingController = new class extends StaffProfileController
+        {
+            public int $attempts = 0;
+
+            protected function generateNextEmployeeNumber(int $minSequence = 0): string
+            {
+                $this->attempts++;
+                if ($this->attempts === 1) {
+                    return 'EMP-0001';
+                }
+
+                return parent::generateNextEmployeeNumber($minSequence);
+            }
+        };
+
+        $resp = $retryingController->store($buildStoreRequest([
+            'first_name' => 'Retry',
+            'last_name' => 'Success',
+            'department' => StaffDepartment::HOUSEKEEPING->value,
+        ]));
+
+        $this->assertSame(201, $resp->getStatusCode());
+        $this->assertSame(2, $retryingController->attempts);
+        $this->assertSame('EMP-0002', $resp->getData(true)['data']['employee_number']);
+
+        // 2) Persistent collision exhausts retries cleanly
+        $exhaustingController = new class extends StaffProfileController
+        {
+            public int $attempts = 0;
+
+            protected function generateNextEmployeeNumber(int $minSequence = 0): string
+            {
+                $this->attempts++;
+
+                return 'EMP-0001';
+            }
+        };
+
+        $profilesBefore = StaffProfile::query()->count();
+        try {
+            $exhaustingController->store($buildStoreRequest([
+                'first_name' => 'Retry',
+                'last_name' => 'Exhausted',
+                'department' => StaffDepartment::MAINTENANCE->value,
+            ]));
+            $this->fail('Expected RuntimeException on employee_number retry exhaustion.');
+        } catch (RuntimeException $e) {
+            $this->assertSame(10, $exhaustingController->attempts);
+            $this->assertInstanceOf(QueryException::class, $e->getPrevious());
+        }
+
+        $this->assertSame($profilesBefore, StaffProfile::query()->count());
     }
 }

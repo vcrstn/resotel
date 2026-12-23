@@ -19,10 +19,24 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_values(array_filter(array_map(
-        static fn (string $origin): string => trim($origin),
-        explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,https://resotel-beta.vercel.app'))
-    ))),
+    'allowed_origins' => (static function (): array {
+        $configured = env('CORS_ALLOWED_ORIGINS');
+        if ($configured !== null && trim((string) $configured) !== '') {
+            $raw = (string) $configured;
+        } else {
+            // Permit localhost dev origins by default only in local/testing environments.
+            // Production deployments must explicitly configure CORS_ALLOWED_ORIGINS.
+            $appEnv = (string) env('APP_ENV', 'production');
+            $raw = in_array($appEnv, ['local', 'testing'], true)
+                ? 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173'
+                : '';
+        }
+
+        return array_values(array_filter(array_map(
+            static fn (string $origin): string => trim($origin),
+            explode(',', $raw)
+        )));
+    })(),
 
     'allowed_origins_patterns' => [],
 

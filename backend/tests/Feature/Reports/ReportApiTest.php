@@ -11,6 +11,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
 use App\Enums\RoomTypeStatus;
 use App\Enums\UserRole;
+use App\Models\ActivityLog;
 use App\Models\Guest;
 use App\Models\Payment;
 use App\Models\Permission;
@@ -625,5 +626,47 @@ class ReportApiTest extends TestCase
         $this->assertEquals(5000.00, $exportAlicia->json('summary.total_billed'));
         $this->assertEquals(2000.00, $exportAlicia->json('summary.outstanding_balance'));
         $exportAlicia->assertJsonPath('export_meta.total_matching', 2);
+    }
+
+    public function test_report_export_is_rate_limited_and_records_audit_log(): void
+    {
+        $manager = $this->createUserWithRole(UserRole::MANAGER);
+        Sanctum::actingAs($manager);
+
+        $firstExport = $this->getJson('/api/reports/reservations/export?date_from=2026-12-01&date_to=2026-12-20')
+            ->assertOk();
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => User::class,
+            'subject_id' => $manager->id,
+            'event' => 'report.exported',
+            'causer_id' => $manager->id,
+        ]);
+
+        $exportLog = ActivityLog::query()
+            ->where('event', 'report.exported')
+            ->where('causer_id', $manager->id)
+            ->firstOrFail();
+
+        $this->assertSame('reservations', $exportLog->properties['category']);
+        $this->assertSame('2026-12-01', $exportLog->properties['date_from']);
+        $this->assertSame('2026-12-20', $exportLog->properties['date_to']);
+        $this->assertSame($firstExport->json('export_meta.exported_count'), $exportLog->properties['exported_count']);
+
+        // Remaining 9 exports within the 10/min per-user quota succeed; 11th returns 429
+        for ($i = 2; $i <= 10; $i++) {
+            $this->getJson('/api/reports/reservations/export?date_from=2026-12-01&date_to=2026-12-20')
+                ->assertOk();
+        }
+
+        $this->getJson('/api/reports/reservations/export?date_from=2026-12-01&date_to=2026-12-20')
+            ->assertTooManyRequests();
+
+        // Another authorized user has an independent export bucket
+        $admin = $this->createUserWithRole(UserRole::ADMIN);
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/reports/reservations/export?date_from=2026-12-01&date_to=2026-12-20')
+            ->assertOk();
     }
 }

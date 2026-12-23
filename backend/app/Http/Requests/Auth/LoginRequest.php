@@ -13,9 +13,9 @@ class LoginRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if ($this->has('email')) {
+        if ($this->has('email') && is_string($this->input('email'))) {
             $this->merge([
-                'email' => strtolower(trim((string) $this->input('email'))),
+                'email' => strtolower(trim($this->input('email'))),
             ]);
         }
     }

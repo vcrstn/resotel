@@ -9,16 +9,26 @@ use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
 use App\Enums\RoomTypeStatus;
 use App\Enums\UserRole;
+use App\Http\Controllers\Api\ReservationController;
+use App\Http\Requests\Reservations\StoreReservationRequest;
+use App\Http\Requests\Reservations\UpdateReservationRequest;
+use App\Models\ActivityLog;
 use App\Models\Guest;
 use App\Models\Permission;
 use App\Models\Reservation;
+use App\Models\ReservationRoom;
 use App\Models\Role;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\User;
+use App\Services\PaymentService;
+use App\Services\RoomAvailabilityService;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
+use RuntimeException;
 use Tests\TestCase;
 
 class ReservationApiTest extends TestCase
@@ -542,5 +552,325 @@ class ReservationApiTest extends TestCase
             ->assertJsonCount(0, 'data')
             ->assertJsonPath('meta.total', 0)
             ->assertJsonPath('summary', $expectedSummary);
+    }
+
+    public function test_reservation_update_prevents_grandfathered_rate_cloning_and_applies_current_price_to_new_rooms(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $inv = $this->seedInventory();
+
+        // Add a third Deluxe room so up to 3 Deluxe rooms are available for testing
+        Room::query()->create([
+            'room_type_id' => $inv['deluxe']->id,
+            'room_number' => '303',
+            'floor' => 3,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+
+        $guest = $this->createGuest('Mateo', 'Reyes', 'mateo.rate@email.com');
+
+        Sanctum::actingAs($manager);
+
+        // Book 1 Deluxe room for 2 nights at original base_price = 3,500 -> total 7,000
+        $created = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])->assertCreated();
+
+        $reservationId = (int) $created->json('data.id');
+        $existingRoomLineId = (int) $created->json('data.reservation_rooms.0.id');
+
+        // Increase Deluxe Room base_price from 3,500 to 5,000
+        $inv['deluxe']->update(['base_price' => 5000.00]);
+
+        $reservationRoomsBefore = ReservationRoom::query()->where('reservation_id', $reservationId)->count();
+        $logsBefore = ActivityLog::query()->count();
+
+        // 1) Submitting existing reservation-room id with quantity > 1 MUST be rejected (422) with zero mutations
+        $this->patchJson("/api/reservations/{$reservationId}", [
+            'rooms' => [
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id, 'quantity' => 2],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms.0.quantity']);
+
+        $this->assertSame($reservationRoomsBefore, ReservationRoom::query()->where('reservation_id', $reservationId)->count());
+        $this->assertSame($logsBefore, ActivityLog::query()->count());
+        $this->assertEquals(7000.00, (float) Reservation::query()->findOrFail($reservationId)->total_amount);
+
+        // 2) Reusing the same existing reservation-room id across repeated room lines MUST be rejected (422) with zero mutations
+        $this->patchJson("/api/reservations/{$reservationId}", [
+            'rooms' => [
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id],
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rooms.1.id']);
+
+        $this->assertSame($reservationRoomsBefore, ReservationRoom::query()->where('reservation_id', $reservationId)->count());
+        $this->assertSame($logsBefore, ActivityLog::query()->count());
+        $this->assertEquals(7000.00, (float) Reservation::query()->findOrFail($reservationId)->total_amount);
+
+        // 3) Controller-level defense-in-depth (if validated payload somehow contains duplicate id or id + quantity > 1)
+        $reservationModel = Reservation::query()->findOrFail($reservationId);
+        $controller = app(ReservationController::class);
+
+        $bypassRequest = new class extends UpdateReservationRequest
+        {
+            /** @var array<string, mixed> */
+            public array $forcedPayload = [];
+
+            public function validated($key = null, $default = null): array
+            {
+                return $this->forcedPayload;
+            }
+        };
+        $bypassRequest->setUserResolver(static fn () => $manager);
+        $bypassRequest->forcedPayload = [
+            'rooms' => [
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id, 'quantity' => 2],
+            ],
+        ];
+
+        try {
+            $controller->update($bypassRequest, $reservationModel);
+            $this->fail('Expected controller defense-in-depth to reject existing room id with quantity > 1.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('rooms.0.quantity', $e->errors());
+        }
+
+        $bypassRequest->forcedPayload = [
+            'rooms' => [
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id],
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id],
+            ],
+        ];
+
+        try {
+            $controller->update($bypassRequest, $reservationModel);
+            $this->fail('Expected controller defense-in-depth to reject duplicate existing room id.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('rooms.1.id', $e->errors());
+        }
+
+        $this->assertSame($reservationRoomsBefore, ReservationRoom::query()->where('reservation_id', $reservationId)->count());
+        $this->assertSame($logsBefore, ActivityLog::query()->count());
+
+        // 4) Legitimate update: retain existing room (keeps 3,500) + add 2 new rooms (both receive current 5,000)
+        // Total for 2 nights = (3,500 + 5,000 + 5,000) * 2 = 27,000
+        $legitUpdate = $this->patchJson("/api/reservations/{$reservationId}", [
+            'rooms' => [
+                ['id' => $existingRoomLineId, 'room_type_id' => $inv['deluxe']->id, 'quantity' => 1],
+                ['id' => null, 'room_type_id' => $inv['deluxe']->id],
+                ['id' => null, 'room_type_id' => $inv['deluxe']->id],
+            ],
+        ]);
+
+        $legitUpdate->assertOk()
+            ->assertJsonPath('data.rooms_count', 3)
+            ->assertJsonPath('data.reservation_rooms.0.rate_per_night', 3500)
+            ->assertJsonPath('data.reservation_rooms.1.rate_per_night', 5000)
+            ->assertJsonPath('data.reservation_rooms.2.rate_per_night', 5000)
+            ->assertJsonPath('data.total_amount', 27000);
+    }
+
+    public function test_malformed_reservation_and_front_desk_date_and_query_filters_return_422_instead_of_500(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        $this->getJson('/api/reservations?search[]=bad&check_in_from=not-a-date&check_in_to=2026-13-45')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['search', 'check_in_from', 'check_in_to']);
+
+        $this->getJson('/api/front-desk/arrivals?date=not-a-date&search[]=bad')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['date', 'search']);
+
+        $this->getJson('/api/front-desk/departures?date=2026-99-99&status[]=checked_in')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['date', 'status']);
+    }
+
+    public function test_reservation_code_generator_retries_on_collision_handles_exhaustion_and_preserves_format(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Lucas', 'Torres', 'lucas.code@email.com');
+
+        // Seed RSV-2026-0001 and a non-numeric legacy code RSV-2026-CUSTOM
+        Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-0001',
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-10-01',
+            'check_out_date' => '2026-10-02',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CANCELLED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_amount' => 3500,
+        ]);
+        Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-CUSTOM',
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-10-03',
+            'check_out_date' => '2026-10-04',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CANCELLED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_amount' => 3500,
+        ]);
+
+        $buildStoreRequest = static function (array $payload) use ($manager): StoreReservationRequest {
+            $req = StoreReservationRequest::create('/api/reservations', 'POST', $payload);
+            $req->setUserResolver(static fn () => $manager);
+            $req->setContainer(app());
+            $req->setRedirector(app('redirect'));
+            $req->validateResolved();
+
+            return $req;
+        };
+
+        // 1) Colliding on attempt 1 recovers via savepoint retry to RSV-2026-0002
+        $retryingController = new class(app(RoomAvailabilityService::class), app(PaymentService::class)) extends ReservationController
+        {
+            public int $attempts = 0;
+
+            protected function generateNextReservationCode(int $year, int $minSequence = 0): string
+            {
+                $this->attempts++;
+                if ($this->attempts === 1) {
+                    return "RSV-{$year}-0001";
+                }
+
+                return parent::generateNextReservationCode($year, $minSequence);
+            }
+        };
+
+        $resp = $retryingController->store($buildStoreRequest([
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 1,
+            'rooms' => [['room_type_id' => $inv['deluxe']->id]],
+        ]));
+
+        $this->assertSame(201, $resp->getStatusCode());
+        $this->assertSame(2, $retryingController->attempts);
+        $this->assertSame('RSV-2026-0002', $resp->getData(true)['data']['reservation_code']);
+
+        // 2) Persistent collision exhausts retries and rolls back atomically
+        $exhaustingController = new class(app(RoomAvailabilityService::class), app(PaymentService::class)) extends ReservationController
+        {
+            public int $attempts = 0;
+
+            protected function generateNextReservationCode(int $year, int $minSequence = 0): string
+            {
+                $this->attempts++;
+
+                return "RSV-{$year}-0001";
+            }
+        };
+
+        $reservationsBefore = Reservation::query()->count();
+        try {
+            $exhaustingController->store($buildStoreRequest([
+                'primary_guest_id' => $guest->id,
+                'check_in_date' => '2026-12-23',
+                'check_out_date' => '2026-12-25',
+                'guests_count' => 1,
+                'rooms' => [['room_type_id' => $inv['deluxe']->id]],
+            ]));
+            $this->fail('Expected RuntimeException on reservation_code retry exhaustion.');
+        } catch (RuntimeException $e) {
+            $this->assertSame(10, $exhaustingController->attempts);
+            $this->assertInstanceOf(QueryException::class, $e->getPrevious());
+        }
+
+        $this->assertSame($reservationsBefore, Reservation::query()->count());
+    }
+
+    public function test_reservation_update_locks_and_verifies_reassigned_guests_and_blocks_archived_guests_or_subsequent_deletion(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $inv = $this->seedInventory();
+        $originalPrimary = $this->createGuest('Original', 'Primary', 'orig.primary@email.com');
+        $newPrimary = $this->createGuest('New', 'Primary', 'new.primary@email.com');
+        $newCompanion = $this->createGuest('New', 'Companion', 'new.companion@email.com');
+        $archivedGuest = $this->createGuest('Archived', 'Guest', 'archived.guest@email.com');
+
+        Sanctum::actingAs($manager);
+
+        $created = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $originalPrimary->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 2,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id],
+            ],
+        ])->assertCreated();
+
+        $reservationId = (int) $created->json('data.id');
+
+        // 1) Legitimate guest reassignment succeeds and prevents subsequent guest deletion
+        $this->patchJson("/api/reservations/{$reservationId}", [
+            'primary_guest_id' => $newPrimary->id,
+            'guest_ids' => [$newCompanion->id],
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.primary_guest_id', $newPrimary->id);
+
+        $this->deleteJson("/api/guests/{$newPrimary->id}")->assertUnprocessable();
+        $this->deleteJson("/api/guests/{$newCompanion->id}")->assertUnprocessable();
+
+        // 2) Simulating a guest soft-deleted concurrently after FormRequest validation (direct controller call)
+        // MUST fail inside the locked transaction with zero mutation to reservation or ActivityLog
+        $archivedGuest->delete();
+        $reservationModel = Reservation::query()->findOrFail($reservationId);
+        $logsBefore = ActivityLog::query()->count();
+
+        $bypassRequest = new class extends UpdateReservationRequest
+        {
+            /** @var array<string, mixed> */
+            public array $forcedPayload = [];
+
+            public function validated($key = null, $default = null): array
+            {
+                return $this->forcedPayload;
+            }
+        };
+        $bypassRequest->setUserResolver(static fn () => $manager);
+        $bypassRequest->forcedPayload = [
+            'primary_guest_id' => $archivedGuest->id,
+        ];
+
+        try {
+            app(ReservationController::class)->update($bypassRequest, $reservationModel);
+            $this->fail('Expected ValidationException when reassigning to a soft-deleted primary guest.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('primary_guest_id', $e->errors());
+        }
+
+        // Same check when companion guest_ids contains a concurrently soft-deleted guest
+        $bypassRequest->forcedPayload = [
+            'guest_ids' => [$newPrimary->id, $archivedGuest->id],
+        ];
+
+        try {
+            app(ReservationController::class)->update($bypassRequest, $reservationModel);
+            $this->fail('Expected ValidationException when reassigning to a soft-deleted companion guest.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('guest_ids', $e->errors());
+        }
+
+        $this->assertSame($newPrimary->id, $reservationModel->fresh()->primary_guest_id);
+        $this->assertSame($logsBefore, ActivityLog::query()->count());
     }
 }

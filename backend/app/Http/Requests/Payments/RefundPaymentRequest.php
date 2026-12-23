@@ -4,8 +4,10 @@ namespace App\Http\Requests\Payments;
 
 use App\Enums\PaymentMethod;
 use App\Models\Payment;
+use App\Services\PaymentService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 class RefundPaymentRequest extends FormRequest
@@ -24,11 +26,13 @@ class RefundPaymentRequest extends FormRequest
             $normalized['method'] = $trimmed === '' ? null : $trimmed;
         }
 
-        foreach (['reference_number', 'reason'] as $field) {
-            if ($this->has($field) && is_string($this->input($field))) {
-                $trimmed = trim($this->input($field));
-                $normalized[$field] = $trimmed === '' ? null : $trimmed;
-            }
+        if ($this->has('reference_number') && is_string($this->input('reference_number'))) {
+            $normalized['reference_number'] = PaymentService::normalizeReferenceNumber($this->input('reference_number'));
+        }
+
+        if ($this->has('reason') && is_string($this->input('reason'))) {
+            $trimmed = trim($this->input('reason'));
+            $normalized['reason'] = $trimmed === '' ? null : $trimmed;
         }
 
         if ($normalized !== []) {
@@ -67,6 +71,7 @@ class RefundPaymentRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
+                $paymentService = app(PaymentService::class);
                 /** @var Payment|null $payment */
                 $payment = $this->route('payment');
                 $effectiveMethod = $this->input('method') ?? $payment?->method?->value;
@@ -79,6 +84,27 @@ class RefundPaymentRequest extends FormRequest
                         'reference_number',
                         'Reference number is required for Card and Online refunds.'
                     );
+                } elseif (! $validator->errors()->has('reference_number')) {
+                    $referenceNumber = PaymentService::normalizeReferenceNumber($this->input('reference_number'));
+                    if ($referenceNumber !== null && $paymentService->hasActiveReferenceNumber($referenceNumber)) {
+                        $validator->errors()->add(
+                            'reference_number',
+                            'This payment reference number has already been used by an active payment or refund.'
+                        );
+                    }
+                }
+
+                if (! $validator->errors()->has('paid_at') && $this->filled('paid_at')) {
+                    try {
+                        $paymentService->resolveValidatedPaidAt(
+                            rawPaidAt: $this->input('paid_at'),
+                            notBefore: $payment instanceof Payment ? $payment->paid_at : null,
+                        );
+                    } catch (ValidationException $e) {
+                        foreach ($e->errors()['paid_at'] ?? ['The paid_at field is invalid.'] as $message) {
+                            $validator->errors()->add('paid_at', $message);
+                        }
+                    }
                 }
             },
         ];

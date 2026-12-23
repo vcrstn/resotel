@@ -13,6 +13,7 @@ use App\Models\ActivityLog;
 use App\Models\Room;
 use App\Models\RoomStatusLog;
 use App\Services\RoomStatusService;
+use App\Support\SqlLike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -27,6 +28,15 @@ class RoomController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'room_type_id' => ['sometimes', 'nullable', 'integer'],
+            'floor' => ['sometimes', 'nullable', 'integer'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $query = Room::query()->with('roomType');
 
         if ($request->filled('status')) {
@@ -42,13 +52,13 @@ class RoomController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('room_number', 'like', $search)
-                    ->orWhere('description', 'like', $search)
-                    ->orWhereHas('roomType', static function ($rtQuery) use ($search): void {
-                        $rtQuery->where('name', 'like', $search);
-                    });
+                SqlLike::whereContains($q, 'room_number', $search);
+                SqlLike::orWhereContains($q, 'description', $search);
+                $q->orWhereHas('roomType', static function ($rtQuery) use ($search): void {
+                    SqlLike::whereContains($rtQuery, 'name', $search);
+                });
             });
         }
 

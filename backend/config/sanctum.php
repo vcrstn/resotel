@@ -50,7 +50,7 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => (int) env('SANCTUM_TOKEN_EXPIRATION', (int) env('RESOTEL_AUTH_REMEMBER_TTL_MINUTES', 43200)),
 
     /*
     |--------------------------------------------------------------------------

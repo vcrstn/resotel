@@ -12,17 +12,32 @@ use App\Http\Requests\StaffProfiles\UpdateStaffProfileRequest;
 use App\Http\Resources\StaffProfileResource;
 use App\Models\ActivityLog;
 use App\Models\StaffProfile;
+use App\Support\SqlLike;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 class StaffProfileController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = StaffProfile::query()->with('user');
+        $request->validate([
+            'department' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'employment_status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'has_account' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
+        $query = StaffProfile::query();
+        if ($request->user()?->can('users.view')) {
+            $query->with('user');
+        }
 
         if ($request->filled('department')) {
             $query->where('department', strtolower(trim((string) $request->query('department'))));
@@ -42,14 +57,14 @@ class StaffProfileController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('employee_number', 'like', $search)
-                    ->orWhere('first_name', 'like', $search)
-                    ->orWhere('middle_name', 'like', $search)
-                    ->orWhere('last_name', 'like', $search)
-                    ->orWhere('position', 'like', $search)
-                    ->orWhere('contact_number', 'like', $search);
+                SqlLike::whereContains($q, 'employee_number', $search);
+                SqlLike::orWhereContains($q, 'first_name', $search);
+                SqlLike::orWhereContains($q, 'middle_name', $search);
+                SqlLike::orWhereContains($q, 'last_name', $search);
+                SqlLike::orWhereContains($q, 'position', $search);
+                SqlLike::orWhereContains($q, 'contact_number', $search);
             });
         }
 
@@ -104,13 +119,16 @@ class StaffProfileController extends Controller
         $validated = $request->validated();
 
         $staffProfile = DB::transaction(function () use ($validated, $request): StaffProfile {
-            $attributes = [
+            $baseAttributes = [
                 ...$validated,
-                'employee_number' => $validated['employee_number'] ?? $this->generateNextEmployeeNumber(),
                 'employment_status' => $validated['employment_status'] ?? EmploymentStatus::ACTIVE->value,
             ];
 
-            $profile = StaffProfile::query()->create($attributes);
+            if (! empty($validated['employee_number'])) {
+                $profile = StaffProfile::query()->create($baseAttributes);
+            } else {
+                $profile = $this->createStaffProfileWithUniqueEmployeeNumber($baseAttributes);
+            }
 
             ActivityLog::query()->create([
                 'subject_type' => StaffProfile::class,
@@ -137,9 +155,11 @@ class StaffProfileController extends Controller
         ], Response::HTTP_CREATED);
     }
 
-    public function show(StaffProfile $staffProfile): JsonResponse
+    public function show(Request $request, StaffProfile $staffProfile): JsonResponse
     {
-        $staffProfile->load('user');
+        if ($request->user()?->can('users.view')) {
+            $staffProfile->load('user');
+        }
 
         return response()->json([
             'data' => new StaffProfileResource($staffProfile),
@@ -234,16 +254,68 @@ class StaffProfileController extends Controller
         ]);
     }
 
-    private function generateNextEmployeeNumber(): string
+    /**
+     * Insert a staff profile with bounded savepoint collision retry on unique employee_number.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createStaffProfileWithUniqueEmployeeNumber(array $attributes, int $maxAttempts = 10): StaffProfile
     {
-        $existingNumbers = StaffProfile::withTrashed()
-            ->where('employee_number', 'like', 'EMP-%')
-            ->pluck('employee_number');
+        $minSequence = 0;
 
-        $max = 0;
-        foreach ($existingNumbers as $number) {
-            if (preg_match('/^EMP-(\d+)$/', (string) $number, $matches) === 1) {
-                $max = max($max, (int) $matches[1]);
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $employeeNumber = $this->generateNextEmployeeNumber($minSequence);
+
+            try {
+                return DB::transaction(static fn (): StaffProfile => StaffProfile::query()->create([
+                    ...$attributes,
+                    'employee_number' => $employeeNumber,
+                ]));
+            } catch (QueryException $exception) {
+                if (! $this->isEmployeeNumberUniqueViolation($exception)) {
+                    throw $exception;
+                }
+
+                if ($attempt === $maxAttempts) {
+                    throw new RuntimeException(
+                        "Unable to generate a unique employee number after {$maxAttempts} attempts.",
+                        0,
+                        $exception
+                    );
+                }
+
+                $attemptedSequence = $this->extractEmployeeNumberSequence($employeeNumber);
+                $minSequence = max($minSequence + 1, $attemptedSequence ?? 0);
+            }
+        }
+
+        throw new RuntimeException('Unable to generate a unique employee number.');
+    }
+
+    protected function generateNextEmployeeNumber(int $minSequence = 0): string
+    {
+        $query = StaffProfile::withTrashed()->where('employee_number', 'like', 'EMP-%');
+
+        if (DB::getDriverName() === 'sqlite') {
+            $query->whereRaw('employee_number GLOB ? AND employee_number NOT GLOB ?', [
+                'EMP-[0-9]*',
+                'EMP-*[^0-9]*',
+            ]);
+        } else {
+            $query->whereRaw('employee_number REGEXP ?', ['^EMP-[0-9]+$']);
+        }
+
+        $latestNumber = $query
+            ->orderByRaw('LENGTH(employee_number) DESC')
+            ->orderByDesc('employee_number')
+            ->limit(1)
+            ->value('employee_number');
+
+        $max = $minSequence;
+        if (is_string($latestNumber)) {
+            $sequence = $this->extractEmployeeNumberSequence($latestNumber);
+            if ($sequence !== null) {
+                $max = max($max, $sequence);
             }
         }
 
@@ -253,5 +325,37 @@ class StaffProfileController extends Controller
         } while (StaffProfile::withTrashed()->where('employee_number', $candidate)->exists());
 
         return $candidate;
+    }
+
+    private function extractEmployeeNumberSequence(string $number): ?int
+    {
+        if (preg_match('/^EMP-(\d+)$/', $number, $matches) === 1) {
+            return (int) $matches[1];
+        }
+
+        return null;
+    }
+
+    private function isEmployeeNumberUniqueViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+        if ($sqlState !== '23000') {
+            return false;
+        }
+
+        $driverCode = isset($exception->errorInfo[1]) ? (int) $exception->errorInfo[1] : null;
+        $message = strtolower($exception->getMessage());
+
+        if ($driverCode === 1062) {
+            return str_contains($message, 'staff_profiles_employee_number_unique')
+                || str_contains($message, 'employee_number');
+        }
+
+        if ($driverCode === 19) {
+            return str_contains($message, 'unique constraint failed')
+                && str_contains($message, 'employee_number');
+        }
+
+        return false;
     }
 }

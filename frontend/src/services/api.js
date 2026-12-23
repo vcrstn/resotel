@@ -45,6 +45,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error?.response?.status
+    const errorCode = error?.response?.data?.code
+    const isDeactivatedAccount = status === 403 && errorCode === 'account_inactive'
     const requestUrl = String(error?.config?.url || '')
     const isAuthLoginRequest = requestUrl.includes('/auth/login')
     const isAuthLogoutRequest = requestUrl.includes('/auth/logout')
@@ -53,7 +55,7 @@ api.interceptors.response.use(
       requestSessionGen === undefined || requestSessionGen === getSessionGeneration()
 
     if (
-      status === 401 &&
+      (status === 401 || isDeactivatedAccount) &&
       !isAuthLoginRequest &&
       !isAuthLogoutRequest &&
       isFromCurrentSession &&

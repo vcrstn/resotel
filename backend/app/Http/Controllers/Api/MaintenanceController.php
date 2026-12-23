@@ -15,6 +15,7 @@ use App\Http\Resources\HousekeepingTaskResource;
 use App\Http\Resources\MaintenanceRequestResource;
 use App\Models\MaintenanceRequest;
 use App\Services\MaintenanceService;
+use App\Support\SqlLike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -28,6 +29,21 @@ class MaintenanceController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'priority' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'category' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'location_type' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'room_id' => ['sometimes', 'nullable', 'integer'],
+            'assigned_staff_id' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'room_out_of_service' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'reported_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'reported_to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $query = MaintenanceRequest::query()->with([
             'room.roomType',
             'assignedStaff',
@@ -82,18 +98,18 @@ class MaintenanceController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('request_code', 'like', $search)
-                    ->orWhere('description', 'like', $search)
-                    ->orWhere('common_location', 'like', $search)
-                    ->orWhereHas('room', static function ($rq) use ($search): void {
-                        $rq->where('room_number', 'like', $search);
-                    })
+                SqlLike::whereContains($q, 'request_code', $search);
+                SqlLike::orWhereContains($q, 'description', $search);
+                SqlLike::orWhereContains($q, 'common_location', $search);
+                $q->orWhereHas('room', static function ($rq) use ($search): void {
+                    SqlLike::whereContains($rq, 'room_number', $search);
+                })
                     ->orWhereHas('assignedStaff', static function ($sq) use ($search): void {
-                        $sq->where('first_name', 'like', $search)
-                            ->orWhere('last_name', 'like', $search)
-                            ->orWhere('employee_number', 'like', $search);
+                        SqlLike::whereContains($sq, 'first_name', $search);
+                        SqlLike::orWhereContains($sq, 'last_name', $search);
+                        SqlLike::orWhereContains($sq, 'employee_number', $search);
                     });
             });
         }

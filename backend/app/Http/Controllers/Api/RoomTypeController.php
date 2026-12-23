@@ -10,6 +10,7 @@ use App\Http\Requests\RoomTypes\UpdateRoomTypeRequest;
 use App\Http\Resources\RoomTypeResource;
 use App\Models\ActivityLog;
 use App\Models\RoomType;
+use App\Support\SqlLike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -20,6 +21,15 @@ class RoomTypeController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'min_occupancy' => ['sometimes', 'nullable', 'integer'],
+            'max_price' => ['sometimes', 'nullable', 'numeric'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $query = RoomType::query()->withCount('rooms');
 
         if ($request->filled('status')) {
@@ -35,11 +45,11 @@ class RoomTypeController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('name', 'like', $search)
-                    ->orWhere('bed_type', 'like', $search)
-                    ->orWhere('description', 'like', $search);
+                SqlLike::whereContains($q, 'name', $search);
+                SqlLike::orWhereContains($q, 'bed_type', $search);
+                SqlLike::orWhereContains($q, 'description', $search);
             });
         }
 

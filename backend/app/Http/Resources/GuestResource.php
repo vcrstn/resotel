@@ -16,6 +16,8 @@ class GuestResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $canViewSensitiveGuestDetails = $request->user()?->can('guests.view') ?? false;
+
         return [
             'id' => $this->id,
             'first_name' => $this->first_name,
@@ -24,11 +26,11 @@ class GuestResource extends JsonResource
             'full_name' => $this->full_name,
             'email' => $this->email,
             'phone' => $this->phone,
-            'address' => $this->address,
-            'id_type' => $this->id_type,
-            'id_number' => $this->id_number,
+            'address' => $this->when($canViewSensitiveGuestDetails, $this->address),
+            'id_type' => $this->when($canViewSensitiveGuestDetails, $this->id_type),
+            'id_number' => $this->when($canViewSensitiveGuestDetails, $this->id_number),
             'nationality' => $this->nationality,
-            'notes' => $this->notes,
+            'notes' => $this->when($canViewSensitiveGuestDetails, $this->notes),
             'created_by' => $this->created_by,
             'primary_reservations_count' => $this->whenCounted('primaryReservations'),
             'is_currently_staying' => $this->when(

@@ -13,8 +13,10 @@ use App\Enums\RoomTypeStatus;
 use App\Enums\UserRole;
 use App\Models\Guest;
 use App\Models\Payment;
+use App\Models\Permission;
 use App\Models\Reservation;
 use App\Models\ReservationRoom;
+use App\Models\Role;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\User;
@@ -305,5 +307,67 @@ class DashboardApiTest extends TestCase
         $yearRes->assertJsonPath('reservation_overview.previous.11', 1);
         $yearRes->assertJsonPath('reservation_overview.current_total', 6);
         $yearRes->assertJsonPath('reservation_overview.previous_total', 1);
+    }
+
+    public function test_dashboard_recent_reservations_and_nested_guest_resources_enforce_least_privilege_pii_exposure(): void
+    {
+        $guest = Guest::query()->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Reyes',
+            'email' => 'elena.pii@example.com',
+            'phone' => '+63 917 555 0001',
+            'address' => '123 Ayala Ave, Makati City',
+            'id_type' => 'Passport',
+            'id_number' => 'P9988776A',
+            'notes' => 'VIP sensitive internal note',
+        ]);
+
+        $reservation = Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-PII1',
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CONFIRMED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_amount' => 5000.00,
+        ]);
+
+        // 1) Dashboard recent_reservations omits sensitive guest PII across Admin, Manager, and Front Desk
+        foreach ([UserRole::ADMIN, UserRole::MANAGER, UserRole::FRONT_DESK] as $roleEnum) {
+            Sanctum::actingAs($this->createUserWithRole($roleEnum));
+
+            $dash = $this->getJson('/api/dashboard')->assertOk();
+            $dash->assertJsonPath('recent_reservations.0.primary_guest.full_name', 'Elena Reyes')
+                ->assertJsonMissingPath('recent_reservations.0.primary_guest.id_type')
+                ->assertJsonMissingPath('recent_reservations.0.primary_guest.id_number')
+                ->assertJsonMissingPath('recent_reservations.0.primary_guest.address')
+                ->assertJsonMissingPath('recent_reservations.0.primary_guest.notes')
+                ->assertJsonMissingPath('recent_reservations.0.guests');
+        }
+
+        // 2) On /api/reservations/{id}, user WITH guests.view receives full guest details
+        $frontDesk = $this->createUserWithRole(UserRole::FRONT_DESK);
+        Sanctum::actingAs($frontDesk);
+
+        $this->getJson("/api/reservations/{$reservation->id}")
+            ->assertOk()
+            ->assertJsonPath('data.primary_guest.id_number', 'P9988776A')
+            ->assertJsonPath('data.primary_guest.address', '123 Ayala Ave, Makati City')
+            ->assertJsonPath('data.primary_guest.notes', 'VIP sensitive internal note');
+
+        // 3) Revoking guests.view hides sensitive guest PII in nested ReservationResource while preserving name/contact
+        $fdRole = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
+        $guestsView = Permission::query()->where('name', 'guests.view')->firstOrFail();
+        $fdRole->permissions()->detach($guestsView->id);
+        $frontDesk->flushPermissionCache();
+
+        $this->getJson("/api/reservations/{$reservation->id}")
+            ->assertOk()
+            ->assertJsonPath('data.primary_guest.full_name', 'Elena Reyes')
+            ->assertJsonMissingPath('data.primary_guest.id_type')
+            ->assertJsonMissingPath('data.primary_guest.id_number')
+            ->assertJsonMissingPath('data.primary_guest.address')
+            ->assertJsonMissingPath('data.primary_guest.notes');
     }
 }

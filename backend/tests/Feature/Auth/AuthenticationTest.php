@@ -3,8 +3,10 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
@@ -269,5 +271,287 @@ class AuthenticationTest extends TestCase
         $this->assertSame(UserRole::ADMIN, $admin->role);
         $this->assertTrue($admin->isActive());
         $this->assertTrue(Hash::check('StrongSeedPass!2026', $admin->password));
+    }
+
+    public function test_malformed_non_scalar_login_inputs_return_422_instead_of_500(): void
+    {
+        $response = $this->postJson('/api/auth/login', [
+            'email' => ['admin@resotel.hotel'],
+            'password' => ['secret'],
+        ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['email', 'password']);
+    }
+
+    public function test_login_aggregate_per_ip_rate_limiter_blocks_password_spraying_with_independent_ip_buckets(): void
+    {
+        $attackerIp = '203.0.113.50';
+        $legitIp = '198.51.100.10';
+
+        // 20 attempts across 20 distinct emails from one IP hit the aggregate per-IP limit on attempt 21
+        for ($i = 1; $i <= 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $attackerIp])
+                ->postJson('/api/auth/login', [
+                    'email' => "spray{$i}@resotel.hotel",
+                    'password' => 'WrongPass!1',
+                ])
+                ->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => $attackerIp])
+            ->postJson('/api/auth/login', [
+                'email' => 'spray21@resotel.hotel',
+                'password' => 'WrongPass!1',
+            ])
+            ->assertTooManyRequests();
+
+        // A different IP remains unaffected
+        $validUser = User::factory()->create([
+            'email' => 'legit.staff@resotel.hotel',
+            'password' => 'ResotelPass!2026',
+        ]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => $legitIp])
+            ->postJson('/api/auth/login', [
+                'email' => $validUser->email,
+                'password' => 'ResotelPass!2026',
+            ])
+            ->assertOk();
+    }
+
+    public function test_health_endpoint_enforces_per_ip_rate_limiting(): void
+    {
+        $ip = '203.0.113.77';
+
+        for ($i = 1; $i <= 60; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->getJson('/api/health')
+                ->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->getJson('/api/health')
+            ->assertTooManyRequests();
+
+        // Independent IP still succeeds
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])
+            ->getJson('/api/health')
+            ->assertOk();
+    }
+
+    public function test_authentication_security_events_are_audited_without_storing_passwords_or_tokens(): void
+    {
+        $secretPassword = 'UltraSecretPassword!2026';
+
+        $activeUser = User::factory()->create([
+            'email' => 'audit.active@resotel.hotel',
+            'password' => $secretPassword,
+            'is_active' => true,
+        ]);
+
+        $inactiveUser = User::factory()->inactive()->create([
+            'email' => 'audit.inactive@resotel.hotel',
+            'password' => $secretPassword,
+        ]);
+
+        // 1) Failed login (wrong password) & nonexistent user produce identical 401 and audit logs with hashed email
+        $this->postJson('/api/auth/login', [
+            'email' => $activeUser->email,
+            'password' => 'WrongSecret!999',
+        ])->assertUnauthorized();
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'nobody@resotel.hotel',
+            'password' => 'WrongSecret!999',
+        ])->assertUnauthorized();
+
+        $this->assertSame(2, ActivityLog::query()->where('event', 'auth.login_failed')->count());
+
+        // 2) Inactive-account login rejection logged
+        $this->postJson('/api/auth/login', [
+            'email' => $inactiveUser->email,
+            'password' => $secretPassword,
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => User::class,
+            'subject_id' => $inactiveUser->id,
+            'event' => 'auth.login_rejected_inactive',
+            'causer_id' => $inactiveUser->id,
+        ]);
+
+        // 3) Successful login logged
+        $loginResponse = $this->postJson('/api/auth/login', [
+            'email' => $activeUser->email,
+            'password' => $secretPassword,
+        ])->assertOk();
+
+        $plainTextToken = (string) $loginResponse->json('token');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => User::class,
+            'subject_id' => $activeUser->id,
+            'event' => 'auth.login_succeeded',
+            'causer_id' => $activeUser->id,
+        ]);
+
+        // 4) Logout logged
+        $this->withHeader('Authorization', 'Bearer '.$plainTextToken)
+            ->postJson('/api/auth/logout')
+            ->assertOk();
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => User::class,
+            'subject_id' => $activeUser->id,
+            'event' => 'auth.logout',
+            'causer_id' => $activeUser->id,
+        ]);
+
+        // 5) Deactivated user token revocation via EnsureUserIsActive logged
+        $secondToken = $activeUser->createToken('second-device')->plainTextToken;
+        $activeUser->forceFill(['is_active' => false])->save();
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', 'Bearer '.$secondToken)
+            ->getJson('/api/auth/me')
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => User::class,
+            'subject_id' => $activeUser->id,
+            'event' => 'auth.token_revoked_inactive',
+            'causer_id' => $activeUser->id,
+        ]);
+
+        // 6) Verify NO password or bearer token value was persisted anywhere in activity_logs
+        $allLogsJson = ActivityLog::query()->get()->toJson();
+        $this->assertStringNotContainsString($secretPassword, $allLogsJson);
+        $this->assertStringNotContainsString('WrongSecret!999', $allLogsJson);
+        $this->assertStringNotContainsString($plainTextToken, $allLogsJson);
+        $this->assertStringNotContainsString($secondToken, $allLogsJson);
+    }
+
+    public function test_security_response_headers_and_environment_aware_cors_configuration(): void
+    {
+        // 1) Baseline security headers on API responses (no HSTS on non-HTTPS local/testing)
+        $response = $this->getJson('/api/health');
+        $response->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+            ->assertHeaderMissing('Strict-Transport-Security');
+
+        // 2) HSTS is emitted on HTTPS production requests only
+        $originalEnv = app()->environment();
+        app()->detectEnvironment(static fn (): string => 'production');
+        try {
+            $httpsProdResponse = $this->get('https://api.resotel.test/api/health', ['Accept' => 'application/json']);
+            $httpsProdResponse->assertOk()
+                ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        } finally {
+            app()->detectEnvironment(static fn (): string => (string) $originalEnv);
+        }
+
+        // 3) Evaluate config/cors.php defaults across local vs production environments
+        $originalAppEnv = getenv('APP_ENV');
+        $originalCors = getenv('CORS_ALLOWED_ORIGINS');
+
+        try {
+            putenv('CORS_ALLOWED_ORIGINS');
+            unset($_ENV['CORS_ALLOWED_ORIGINS'], $_SERVER['CORS_ALLOWED_ORIGINS']);
+
+            putenv('APP_ENV=local');
+            $_ENV['APP_ENV'] = 'local';
+            $_SERVER['APP_ENV'] = 'local';
+            $localCors = require base_path('config/cors.php');
+            $this->assertContains('http://localhost:5173', $localCors['allowed_origins']);
+
+            putenv('APP_ENV=production');
+            $_ENV['APP_ENV'] = 'production';
+            $_SERVER['APP_ENV'] = 'production';
+            $prodDefaultCors = require base_path('config/cors.php');
+            $this->assertSame([], $prodDefaultCors['allowed_origins']);
+
+            putenv('CORS_ALLOWED_ORIGINS=https://app.example.com');
+            $_ENV['CORS_ALLOWED_ORIGINS'] = 'https://app.example.com';
+            $_SERVER['CORS_ALLOWED_ORIGINS'] = 'https://app.example.com';
+            $prodExplicitCors = require base_path('config/cors.php');
+            $this->assertSame(['https://app.example.com'], $prodExplicitCors['allowed_origins']);
+        } finally {
+            if ($originalAppEnv === false) {
+                putenv('APP_ENV');
+                unset($_ENV['APP_ENV'], $_SERVER['APP_ENV']);
+            } else {
+                putenv("APP_ENV={$originalAppEnv}");
+                $_ENV['APP_ENV'] = $originalAppEnv;
+                $_SERVER['APP_ENV'] = $originalAppEnv;
+            }
+
+            if ($originalCors === false) {
+                putenv('CORS_ALLOWED_ORIGINS');
+                unset($_ENV['CORS_ALLOWED_ORIGINS'], $_SERVER['CORS_ALLOWED_ORIGINS']);
+            } else {
+                putenv("CORS_ALLOWED_ORIGINS={$originalCors}");
+                $_ENV['CORS_ALLOWED_ORIGINS'] = $originalCors;
+                $_SERVER['CORS_ALLOWED_ORIGINS'] = $originalCors;
+            }
+        }
+    }
+
+    public function test_sanctum_global_expiration_and_deactivated_account_vs_permission_denied_responses(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+
+        // 1) Global Sanctum expiration is bounded (never unlimited)
+        $globalExpiration = config('sanctum.expiration');
+        $this->assertIsInt($globalExpiration);
+        $this->assertGreaterThan(0, $globalExpiration);
+
+        $user = User::factory()->create([
+            'email' => 'expiry.staff@resotel.hotel',
+            'password' => 'ResotelPass!2026',
+            'is_active' => true,
+        ]);
+
+        // Token created without explicit expires_at still expires once older than sanctum.expiration
+        $unboundedToken = $user->createToken('legacy-token');
+        $unboundedToken->accessToken->forceFill([
+            'created_at' => now()->subMinutes($globalExpiration + 5),
+        ])->save();
+
+        $this->withHeader('Authorization', 'Bearer '.$unboundedToken->plainTextToken)
+            ->getJson('/api/auth/me')
+            ->assertUnauthorized();
+
+        // 2) Ordinary permission-denied 403 does NOT return account_inactive code and keeps token valid
+        $this->app['auth']->forgetGuards();
+        $freshToken = $user->createToken('active-device')->plainTextToken;
+
+        $forbiddenPermResponse = $this->withHeader('Authorization', 'Bearer '.$freshToken)
+            ->getJson('/api/settings');
+
+        $forbiddenPermResponse->assertForbidden()
+            ->assertJsonMissingPath('code');
+
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'tokenable_id' => $user->id,
+            'name' => 'active-device',
+        ]);
+
+        // 3) Deactivated user receives 403 with code='account_inactive' and token is revoked
+        $user->forceFill(['is_active' => false])->save();
+        $this->app['auth']->forgetGuards();
+
+        $this->withHeader('Authorization', 'Bearer '.$freshToken)
+            ->getJson('/api/auth/me')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'account_inactive');
+
+        $this->assertDatabaseMissing('personal_access_tokens', [
+            'tokenable_id' => $user->id,
+            'name' => 'active-device',
+        ]);
     }
 }

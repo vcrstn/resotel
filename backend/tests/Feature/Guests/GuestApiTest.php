@@ -8,6 +8,8 @@ use App\Enums\PaymentStatus;
 use App\Enums\PaymentTransactionType;
 use App\Enums\ReservationStatus;
 use App\Enums\UserRole;
+use App\Http\Controllers\Api\GuestController;
+use App\Models\ActivityLog;
 use App\Models\Guest;
 use App\Models\Payment;
 use App\Models\Permission;
@@ -17,6 +19,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -483,5 +486,43 @@ class GuestApiTest extends TestCase
             Carbon::setTestNow();
             config(['app.timezone' => $originalTimezone]);
         }
+    }
+
+    public function test_guest_deletion_rechecks_associations_atomically_inside_locked_transaction(): void
+    {
+        $manager = User::factory()->manager()->create();
+        Sanctum::actingAs($manager);
+
+        $guest = Guest::query()->create([
+            'first_name' => 'Race',
+            'last_name' => 'Target',
+            'email' => 'race.target@example.com',
+            'phone' => '+63 917 555 8899',
+        ]);
+
+        // Capture a stale Guest instance before a concurrent reservation commits
+        $staleGuestSnapshot = Guest::query()->findOrFail($guest->id);
+
+        Reservation::query()->create([
+            'reservation_code' => 'RSV-2026-RACE',
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-20',
+            'check_out_date' => '2026-12-22',
+            'guests_count' => 1,
+            'status' => ReservationStatus::CONFIRMED,
+            'payment_status' => PaymentStatus::UNPAID,
+            'total_amount' => 4000,
+        ]);
+
+        $logsBefore = ActivityLog::query()->count();
+
+        $req = Request::create("/api/guests/{$guest->id}", 'DELETE');
+        $req->setUserResolver(static fn () => $manager);
+
+        $response = app(GuestController::class)->destroy($req, $staleGuestSnapshot);
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertNotSoftDeleted('guests', ['id' => $guest->id]);
+        $this->assertSame($logsBefore, ActivityLog::query()->count());
     }
 }

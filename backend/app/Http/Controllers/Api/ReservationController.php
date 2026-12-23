@@ -12,16 +12,20 @@ use App\Http\Requests\Reservations\StoreReservationRequest;
 use App\Http\Requests\Reservations\UpdateReservationRequest;
 use App\Http\Resources\ReservationResource;
 use App\Models\ActivityLog;
+use App\Models\Guest;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\ReservationRoom;
 use App\Services\PaymentService;
 use App\Services\RoomAvailabilityService;
+use App\Support\SqlLike;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 class ReservationController extends Controller
@@ -51,6 +55,18 @@ class ReservationController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'payment_status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'primary_guest_id' => ['sometimes', 'nullable', 'integer'],
+            'room_type_id' => ['sometimes', 'nullable', 'integer'],
+            'check_in_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'check_in_to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $query = Reservation::query()->with([
             'primaryGuest',
             'guests',
@@ -86,15 +102,15 @@ class ReservationController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('reservation_code', 'like', $search)
-                    ->orWhereHas('primaryGuest', static function ($gq) use ($search): void {
-                        $gq->where('first_name', 'like', $search)
-                            ->orWhere('last_name', 'like', $search)
-                            ->orWhere('email', 'like', $search)
-                            ->orWhere('phone', 'like', $search);
-                    });
+                SqlLike::whereContains($q, 'reservation_code', $search);
+                $q->orWhereHas('primaryGuest', static function ($gq) use ($search): void {
+                    SqlLike::whereContains($gq, 'first_name', $search);
+                    SqlLike::orWhereContains($gq, 'last_name', $search);
+                    SqlLike::orWhereContains($gq, 'email', $search);
+                    SqlLike::orWhereContains($gq, 'phone', $search);
+                });
             });
         }
 
@@ -151,10 +167,12 @@ class ReservationController extends Controller
             $nights = $locked['nights'];
             $roomTypes = $locked['room_types'];
 
-            $reservationCode = $this->generateNextReservationCode((int) substr($checkInDate, 0, 4));
+            $this->lockAndVerifyReferencedGuests(
+                (int) $validated['primary_guest_id'],
+                $validated['guest_ids'] ?? []
+            );
 
-            $created = Reservation::query()->create([
-                'reservation_code' => $reservationCode,
+            $created = $this->createReservationWithUniqueCode((int) substr($checkInDate, 0, 4), [
                 'primary_guest_id' => (int) $validated['primary_guest_id'],
                 'check_in_date' => $checkInDate,
                 'check_out_date' => $checkOutDate,
@@ -352,6 +370,8 @@ class ReservationController extends Controller
                         && $existingSnapshotsById[$existingId]['room_type_id'] === $roomTypeId
                     ) {
                         $ratePerNight = round($existingSnapshotsById[$existingId]['rate_per_night'], 2);
+                        // Consume snapshot immediately so an existing room rate can be retained at most once
+                        unset($existingSnapshotsById[$existingId]);
                     } else {
                         $ratePerNight = round((float) $roomType->base_price, 2);
                     }
@@ -406,6 +426,18 @@ class ReservationController extends Controller
                 }
             }
 
+            $updatingGuests = array_key_exists('guest_ids', $validated) || array_key_exists('primary_guest_id', $validated);
+            $targetGuestIds = [];
+
+            if ($updatingGuests) {
+                $existingGuestIds = $lockedReservation->guests()->pluck('guests.id')->all();
+                $targetGuestIds = array_key_exists('guest_ids', $validated)
+                    ? $validated['guest_ids']
+                    : $existingGuestIds;
+
+                $this->lockAndVerifyReferencedGuests($primaryGuestId, $targetGuestIds);
+            }
+
             $lockedReservation->fill([
                 'primary_guest_id' => $primaryGuestId,
                 'check_in_date' => $checkInDate,
@@ -432,12 +464,7 @@ class ReservationController extends Controller
 
             $this->paymentService->syncReservationPaymentStatus($lockedReservation, $lockedPayments);
 
-            if (array_key_exists('guest_ids', $validated) || array_key_exists('primary_guest_id', $validated)) {
-                $existingGuestIds = $lockedReservation->guests()->pluck('guests.id')->all();
-                $targetGuestIds = array_key_exists('guest_ids', $validated)
-                    ? $validated['guest_ids']
-                    : $existingGuestIds;
-
+            if ($updatingGuests) {
                 $this->syncReservationGuests($lockedReservation, $primaryGuestId, $targetGuestIds);
             }
 
@@ -552,19 +579,43 @@ class ReservationController extends Controller
 
     /**
      * Expand room lines that use the optional `quantity` shorthand into individual unit rows.
+     * Enforces single-use existing reservation_room IDs so historical rates cannot be cloned.
      *
      * @param  array<int, array<string, mixed>>  $roomLines
      * @return list<array{id?: int|null, room_type_id: int, room_id: int|null}>
+     *
+     * @throws ValidationException
      */
     private function expandRoomLines(array $roomLines): array
     {
         $expanded = [];
+        $seenExistingIds = [];
 
-        foreach ($roomLines as $line) {
+        foreach ($roomLines as $index => $line) {
             $quantity = isset($line['quantity']) ? max(1, (int) $line['quantity']) : 1;
+            $existingId = isset($line['id']) && $line['id'] !== null && $line['id'] !== ''
+                ? (int) $line['id']
+                : null;
+
+            if ($existingId !== null) {
+                if (isset($seenExistingIds[$existingId])) {
+                    throw ValidationException::withMessages([
+                        "rooms.{$index}.id" => ['Each existing reservation room ID may only appear once in the rooms list.'],
+                    ]);
+                }
+
+                if ($quantity > 1) {
+                    throw ValidationException::withMessages([
+                        "rooms.{$index}.quantity" => ['Quantity must be 1 when referencing an existing reservation room.'],
+                    ]);
+                }
+
+                $seenExistingIds[$existingId] = true;
+            }
+
             for ($i = 0; $i < $quantity; $i++) {
                 $expanded[] = [
-                    'id' => isset($line['id']) ? (int) $line['id'] : null,
+                    'id' => $i === 0 ? $existingId : null,
                     'room_type_id' => (int) $line['room_type_id'],
                     'room_id' => isset($line['room_id']) && $line['room_id'] !== null ? (int) $line['room_id'] : null,
                 ];
@@ -572,6 +623,43 @@ class ReservationController extends Controller
         }
 
         return $expanded;
+    }
+
+    /**
+     * Acquire shared locks on all referenced active guests in deterministic ascending ID order
+     * inside the active transaction to prevent concurrent soft-deletion during booking or reassignment.
+     *
+     * @param  array<int, int|string>  $guestIds
+     *
+     * @throws ValidationException
+     */
+    private function lockAndVerifyReferencedGuests(int $primaryGuestId, array $guestIds): void
+    {
+        $referencedGuestIds = collect($guestIds)
+            ->map(static fn ($id): int => (int) $id)
+            ->push($primaryGuestId)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $lockedGuestIds = Guest::query()
+            ->whereIn('id', $referencedGuestIds)
+            ->orderBy('id')
+            ->sharedLock()
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        if (count($lockedGuestIds) !== count($referencedGuestIds)) {
+            $errorKey = in_array($primaryGuestId, $lockedGuestIds, true)
+                ? 'guest_ids'
+                : 'primary_guest_id';
+
+            throw ValidationException::withMessages([
+                $errorKey => ['One or more selected guests no longer exist or have been archived.'],
+            ]);
+        }
     }
 
     /**
@@ -596,17 +684,69 @@ class ReservationController extends Controller
         $reservation->guests()->sync($syncPayload);
     }
 
-    private function generateNextReservationCode(int $year): string
+    /**
+     * Insert a reservation row with bounded savepoint collision retry on unique reservation_code.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createReservationWithUniqueCode(int $year, array $attributes, int $maxAttempts = 10): Reservation
+    {
+        $minSequence = 0;
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $code = $this->generateNextReservationCode($year, $minSequence);
+
+            try {
+                return DB::transaction(static fn (): Reservation => Reservation::query()->create([
+                    ...$attributes,
+                    'reservation_code' => $code,
+                ]));
+            } catch (QueryException $exception) {
+                if (! $this->isReservationCodeUniqueViolation($exception)) {
+                    throw $exception;
+                }
+
+                if ($attempt === $maxAttempts) {
+                    throw new RuntimeException(
+                        "Unable to generate a unique reservation code for year {$year} after {$maxAttempts} attempts.",
+                        0,
+                        $exception
+                    );
+                }
+
+                $attemptedSequence = $this->extractReservationCodeSequence($year, $code);
+                $minSequence = max($minSequence + 1, $attemptedSequence ?? 0);
+            }
+        }
+
+        throw new RuntimeException("Unable to generate a unique reservation code for year {$year}.");
+    }
+
+    protected function generateNextReservationCode(int $year, int $minSequence = 0): string
     {
         $prefix = "RSV-{$year}-";
-        $existingCodes = Reservation::query()
-            ->where('reservation_code', 'like', "{$prefix}%")
-            ->pluck('reservation_code');
+        $query = Reservation::query()->where('reservation_code', 'like', "{$prefix}%");
 
-        $max = 0;
-        foreach ($existingCodes as $code) {
-            if (preg_match('/^RSV-\d{4}-(\d+)$/', (string) $code, $matches) === 1) {
-                $max = max($max, (int) $matches[1]);
+        if (DB::getDriverName() === 'sqlite') {
+            $query->whereRaw('reservation_code GLOB ? AND reservation_code NOT GLOB ?', [
+                "{$prefix}[0-9]*",
+                "{$prefix}*[^0-9]*",
+            ]);
+        } else {
+            $query->whereRaw('reservation_code REGEXP ?', ["^RSV-{$year}-[0-9]+$"]);
+        }
+
+        $latestCode = $query
+            ->orderByRaw('LENGTH(reservation_code) DESC')
+            ->orderByDesc('reservation_code')
+            ->limit(1)
+            ->value('reservation_code');
+
+        $max = $minSequence;
+        if (is_string($latestCode)) {
+            $sequence = $this->extractReservationCodeSequence($year, $latestCode);
+            if ($sequence !== null) {
+                $max = max($max, $sequence);
             }
         }
 
@@ -616,5 +756,37 @@ class ReservationController extends Controller
         } while (Reservation::query()->where('reservation_code', $candidate)->exists());
 
         return $candidate;
+    }
+
+    private function extractReservationCodeSequence(int $year, string $code): ?int
+    {
+        if (preg_match('/^RSV-'.preg_quote((string) $year, '/').'-(\d+)$/', $code, $matches) === 1) {
+            return (int) $matches[1];
+        }
+
+        return null;
+    }
+
+    private function isReservationCodeUniqueViolation(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+        if ($sqlState !== '23000') {
+            return false;
+        }
+
+        $driverCode = isset($exception->errorInfo[1]) ? (int) $exception->errorInfo[1] : null;
+        $message = strtolower($exception->getMessage());
+
+        if ($driverCode === 1062) {
+            return str_contains($message, 'reservations_reservation_code_unique')
+                || str_contains($message, 'reservation_code');
+        }
+
+        if ($driverCode === 19) {
+            return str_contains($message, 'unique constraint failed')
+                && str_contains($message, 'reservation_code');
+        }
+
+        return false;
     }
 }

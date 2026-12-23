@@ -34,7 +34,7 @@ Route::get('/health', function (): JsonResponse {
             'database' => 'disconnected',
         ], Response::HTTP_SERVICE_UNAVAILABLE);
     }
-});
+})->middleware('throttle:health');
 
 Route::prefix('auth')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])
@@ -271,7 +271,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->middleware('permission:reports.view')
             ->name('guests');
         Route::get('/{category}/export', [ReportController::class, 'export'])
-            ->middleware('permission:reports.export')
+            ->middleware(['permission:reports.export', 'throttle:report-exports'])
             ->name('export');
     });
 

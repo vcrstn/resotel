@@ -14,6 +14,7 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Services\PaymentService;
+use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,19 @@ class PaymentController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'reservation_id' => ['sometimes', 'nullable', 'integer'],
+            'guest_id' => ['sometimes', 'nullable', 'integer'],
+            'transaction_type' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'method' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'paid_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'paid_to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $filteredQuery = Payment::query();
         $hasPaymentLevelFilters = false;
 
@@ -67,16 +81,16 @@ class PaymentController extends Controller
 
         if ($request->filled('search')) {
             $hasPaymentLevelFilters = true;
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $filteredQuery->where(static function ($q) use ($search): void {
-                $q->where('payment_code', 'like', $search)
-                    ->orWhere('reference_number', 'like', $search)
-                    ->orWhereHas('reservation', static function ($rq) use ($search): void {
-                        $rq->where('reservation_code', 'like', $search);
-                    })
+                SqlLike::whereContains($q, 'payment_code', $search);
+                SqlLike::orWhereContains($q, 'reference_number', $search);
+                $q->orWhereHas('reservation', static function ($rq) use ($search): void {
+                    SqlLike::whereContains($rq, 'reservation_code', $search);
+                })
                     ->orWhereHas('guest', static function ($gq) use ($search): void {
-                        $gq->where('first_name', 'like', $search)
-                            ->orWhere('last_name', 'like', $search);
+                        SqlLike::whereContains($gq, 'first_name', $search);
+                        SqlLike::orWhereContains($gq, 'last_name', $search);
                     });
             });
         }

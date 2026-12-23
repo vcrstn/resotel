@@ -10,6 +10,7 @@ use App\Http\Resources\GuestResource;
 use App\Models\ActivityLog;
 use App\Models\Guest;
 use App\Models\Reservation;
+use App\Support\SqlLike;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,15 @@ class GuestController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'category' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'nationality' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'has_email' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $nowManila = CarbonImmutable::now(self::TIMEZONE);
         $appTimezone = (string) config('app.timezone', 'UTC');
         $monthStart = $nowManila->startOfMonth()->setTimezone($appTimezone);
@@ -60,14 +70,14 @@ class GuestController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('first_name', 'like', $search)
-                    ->orWhere('middle_name', 'like', $search)
-                    ->orWhere('last_name', 'like', $search)
-                    ->orWhere('email', 'like', $search)
-                    ->orWhere('phone', 'like', $search)
-                    ->orWhere('id_number', 'like', $search);
+                SqlLike::whereContains($q, 'first_name', $search);
+                SqlLike::orWhereContains($q, 'middle_name', $search);
+                SqlLike::orWhereContains($q, 'last_name', $search);
+                SqlLike::orWhereContains($q, 'email', $search);
+                SqlLike::orWhereContains($q, 'phone', $search);
+                SqlLike::orWhereContains($q, 'id_number', $search);
             });
         }
 
@@ -199,36 +209,50 @@ class GuestController extends Controller
 
     public function destroy(Request $request, Guest $guest): JsonResponse
     {
-        $hasReservations = $guest->primaryReservations()->exists()
-            || $guest->reservations()->exists();
+        $errorMessage = DB::transaction(function () use ($guest, $request): ?string {
+            /** @var Guest|null $lockedGuest */
+            $lockedGuest = Guest::query()
+                ->whereKey($guest->id)
+                ->lockForUpdate()
+                ->first();
 
-        if ($hasReservations) {
-            return response()->json([
-                'message' => 'Cannot delete a guest who is linked to existing reservations.',
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
+            if (! $lockedGuest) {
+                return null;
+            }
 
-        if ($guest->payments()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete a guest who has existing payment records.',
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
+            $hasReservations = $lockedGuest->primaryReservations()->exists()
+                || $lockedGuest->reservations()->exists();
 
-        DB::transaction(function () use ($guest, $request): void {
+            if ($hasReservations) {
+                return 'Cannot delete a guest who is linked to existing reservations.';
+            }
+
+            if ($lockedGuest->payments()->exists()) {
+                return 'Cannot delete a guest who has existing payment records.';
+            }
+
             ActivityLog::query()->create([
                 'subject_type' => Guest::class,
-                'subject_id' => $guest->id,
+                'subject_id' => $lockedGuest->id,
                 'event' => 'deleted',
-                'description' => "Guest '{$guest->full_name}' archived.",
+                'description' => "Guest '{$lockedGuest->full_name}' archived.",
                 'properties' => [
-                    'email' => $guest->email,
-                    'phone' => $guest->phone,
+                    'email' => $lockedGuest->email,
+                    'phone' => $lockedGuest->phone,
                 ],
                 'causer_id' => $request->user()?->id,
             ]);
 
-            $guest->delete();
+            $lockedGuest->delete();
+
+            return null;
         });
+
+        if ($errorMessage !== null) {
+            return response()->json([
+                'message' => $errorMessage,
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
 
         return response()->json([
             'message' => 'Guest deleted successfully.',

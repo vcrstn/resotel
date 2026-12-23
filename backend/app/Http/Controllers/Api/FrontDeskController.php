@@ -16,6 +16,7 @@ use App\Models\Payment;
 use App\Models\Reservation;
 use App\Services\FrontDeskService;
 use App\Services\PaymentService;
+use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as BaseQueryBuilder;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,14 @@ class FrontDeskController extends Controller
 
     public function arrivals(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $date = $request->filled('date')
             ? trim((string) $request->query('date'))
             : now('Asia/Manila')->toDateString();
@@ -90,6 +99,12 @@ class FrontDeskController extends Controller
 
     public function inHouse(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $todayManila = now('Asia/Manila')->toDateString();
 
         $filteredQuery = $this->filteredQueueQuery($request)
@@ -141,6 +156,14 @@ class FrontDeskController extends Controller
 
     public function departures(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'per_page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ]);
+
         $date = $request->filled('date')
             ? trim((string) $request->query('date'))
             : now('Asia/Manila')->toDateString();
@@ -279,17 +302,17 @@ class FrontDeskController extends Controller
         $query = Reservation::query();
 
         if ($request->filled('search')) {
-            $search = '%'.trim((string) $request->query('search')).'%';
+            $search = trim((string) $request->query('search'));
             $query->where(static function ($q) use ($search): void {
-                $q->where('reservations.reservation_code', 'like', $search)
-                    ->orWhereHas('primaryGuest', static function ($gq) use ($search): void {
-                        $gq->where('first_name', 'like', $search)
-                            ->orWhere('last_name', 'like', $search)
-                            ->orWhere('email', 'like', $search)
-                            ->orWhere('phone', 'like', $search);
-                    })
+                SqlLike::whereContains($q, 'reservations.reservation_code', $search);
+                $q->orWhereHas('primaryGuest', static function ($gq) use ($search): void {
+                    SqlLike::whereContains($gq, 'first_name', $search);
+                    SqlLike::orWhereContains($gq, 'last_name', $search);
+                    SqlLike::orWhereContains($gq, 'email', $search);
+                    SqlLike::orWhereContains($gq, 'phone', $search);
+                })
                     ->orWhereHas('reservationRooms.room', static function ($rq) use ($search): void {
-                        $rq->where('room_number', 'like', $search);
+                        SqlLike::whereContains($rq, 'room_number', $search);
                     });
             });
         }

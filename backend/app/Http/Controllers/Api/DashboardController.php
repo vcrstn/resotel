@@ -45,7 +45,7 @@ class DashboardController extends Controller
             'kpis' => $kpis,
             'reservation_overview' => $reservationOverview,
             'room_availability' => $roomAvailability,
-            'recent_reservations' => ReservationResource::collection($recentReservations)->resolve(),
+            'recent_reservations' => $this->formatRecentReservations($recentReservations, $request),
         ]);
     }
 
@@ -291,8 +291,7 @@ class DashboardController extends Controller
     {
         return Reservation::query()
             ->with([
-                'primaryGuest',
-                'guests',
+                'primaryGuest:id,first_name,middle_name,last_name',
                 'reservationRooms.roomType',
                 'reservationRooms.room',
             ])
@@ -300,6 +299,32 @@ class DashboardController extends Controller
             ->orderByDesc('id')
             ->limit(5)
             ->get();
+    }
+
+    /**
+     * Serialize recent reservations for dashboard overview using minimal guest identity fields,
+     * omitting government ID numbers, residential addresses, and internal guest notes.
+     *
+     * @param  Collection<int, Reservation>  $reservations
+     * @return list<array<string, mixed>>
+     */
+    private function formatRecentReservations(Collection $reservations, Request $request): array
+    {
+        return $reservations->map(static function (Reservation $reservation) use ($request): array {
+            $payload = (new ReservationResource($reservation))->resolve($request);
+
+            $payload['primary_guest'] = $reservation->primaryGuest ? [
+                'id' => $reservation->primaryGuest->id,
+                'first_name' => $reservation->primaryGuest->first_name,
+                'middle_name' => $reservation->primaryGuest->middle_name,
+                'last_name' => $reservation->primaryGuest->last_name,
+                'full_name' => $reservation->primaryGuest->full_name,
+            ] : null;
+
+            unset($payload['guests']);
+
+            return $payload;
+        })->values()->all();
     }
 
     private function computeDeltaPercent(int $current, int $previous): ?float

@@ -1,5 +1,5 @@
 <template>
-  <div class="landing-page">
+  <div ref="landingPageRef" class="landing-page">
     <!-- 1. Sticky Navbar -->
     <header class="landing-navbar" :class="{ 'is-scrolled': isScrolled }">
       <div class="landing-navbar__inner">
@@ -171,9 +171,10 @@
         <div class="landing-hero__inner">
           <div class="landing-hero__copy">
             <h1 class="landing-hero__headline hero-reveal hero-reveal--headline">
-              Stay. Relax.
-              <br />
-              <em class="landing-hero__accent">Reconnect.</em>
+              <span class="hero-reveal--line">Stay. Relax.</span>
+              <span class="hero-reveal--line">
+                <em class="landing-hero__accent">Reconnect.</em>
+              </span>
             </h1>
 
             <span class="landing-hero__rule hero-reveal hero-reveal--rule" aria-hidden="true" />
@@ -284,7 +285,15 @@
           <div class="rooms-editorial-stack">
             <!-- 01 · Deluxe Room (Asymmetrical Wide Left / Copy Right) -->
             <article class="room-feature room-feature--deluxe">
-              <div class="room-feature__media room-feature__media--wide">
+              <div
+                class="room-feature__media room-feature__media--wide"
+                role="button"
+                tabindex="0"
+                :aria-label="`View full preview of ${rooms[0].name}`"
+                @click="openRoomLightbox(rooms[0], $event)"
+                @keydown.enter.prevent="openRoomLightbox(rooms[0], $event)"
+                @keydown.space.prevent="openRoomLightbox(rooms[0], $event)"
+              >
                 <img
                   :src="rooms[0].image"
                   :alt="rooms[0].alt"
@@ -292,6 +301,9 @@
                   loading="lazy"
                   decoding="async"
                 />
+                <span class="room-feature__expand-hint" aria-hidden="true">
+                  <v-icon icon="mdi-arrow-expand" size="16" />
+                </span>
               </div>
               <div class="room-feature__content">
                 <div class="room-feature__meta-row">
@@ -335,7 +347,15 @@
                   </button>
                 </div>
               </div>
-              <div class="room-feature__media room-feature__media--portrait">
+              <div
+                class="room-feature__media room-feature__media--portrait"
+                role="button"
+                tabindex="0"
+                :aria-label="`View full preview of ${rooms[1].name}`"
+                @click="openRoomLightbox(rooms[1], $event)"
+                @keydown.enter.prevent="openRoomLightbox(rooms[1], $event)"
+                @keydown.space.prevent="openRoomLightbox(rooms[1], $event)"
+              >
                 <img
                   :src="rooms[1].image"
                   :alt="rooms[1].alt"
@@ -343,12 +363,23 @@
                   loading="lazy"
                   decoding="async"
                 />
+                <span class="room-feature__expand-hint" aria-hidden="true">
+                  <v-icon icon="mdi-arrow-expand" size="16" />
+                </span>
               </div>
             </article>
 
             <!-- 03 · Presidential Suite (Full-Width Panoramic Showcase + Editorial Split Caption) -->
             <article class="room-feature room-feature--presidential">
-              <div class="room-feature__media room-feature__media--panoramic">
+              <div
+                class="room-feature__media room-feature__media--panoramic"
+                role="button"
+                tabindex="0"
+                :aria-label="`View full preview of ${rooms[2].name}`"
+                @click="openRoomLightbox(rooms[2], $event)"
+                @keydown.enter.prevent="openRoomLightbox(rooms[2], $event)"
+                @keydown.space.prevent="openRoomLightbox(rooms[2], $event)"
+              >
                 <img
                   :src="rooms[2].image"
                   :alt="rooms[2].alt"
@@ -356,6 +387,9 @@
                   loading="lazy"
                   decoding="async"
                 />
+                <span class="room-feature__expand-hint" aria-hidden="true">
+                  <v-icon icon="mdi-arrow-expand" size="16" />
+                </span>
               </div>
               <div class="room-feature__caption-grid">
                 <div class="room-feature__caption-left">
@@ -496,6 +530,31 @@
 
       <!-- 4b. About Resotel — Inline 2-Slide Horizontal Carousel (#about) -->
       <section id="about" class="landing-section landing-section--about">
+        <!-- Left-Edge Minimalist Circular Back Button (Slide 2) -->
+        <Transition name="about-prev-fade">
+          <button
+            v-if="aboutSlideIndex === 1"
+            type="button"
+            class="about-prev-btn"
+            aria-label="Back to About Resotel"
+            @click="aboutSlideIndex = 0"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+        </Transition>
+
         <div class="landing-container">
           <div
             class="about-carousel"
@@ -571,15 +630,6 @@
                     </ul>
 
                     <div class="about-story-actions">
-                      <button
-                        type="button"
-                        class="about-back-cta"
-                        :tabindex="aboutSlideIndex === 1 ? 0 : -1"
-                        @click="aboutSlideIndex = 0"
-                      >
-                        <v-icon icon="mdi-arrow-left" size="16" />
-                        <span>Back</span>
-                      </button>
                       <button
                         type="button"
                         class="landing-btn landing-btn--gold landing-btn--pill"
@@ -681,24 +731,40 @@
           />
           <div class="contact-half__scrim" aria-hidden="true" />
 
-          <div class="inquiry-card">
-            <h3 class="inquiry-card__title">Reservation Inquiry</h3>
+          <div ref="inquiryCardRef" class="inquiry-card" :style="inquiryCardStyle">
+            <h3 v-if="!inquirySubmitted" class="inquiry-card__title">Reservation Inquiry</h3>
 
             <div v-if="inquirySubmitted" class="inquiry-success" role="status">
-              <div class="inquiry-success__header">
-                <v-icon icon="mdi-check-circle-outline" size="22" class="inquiry-success__icon" />
-                <h4 class="inquiry-success__title">Inquiry Received</h4>
-              </div>
+              <span class="inquiry-success__badge" aria-hidden="true">
+                <v-icon icon="mdi-check" size="26" />
+              </span>
+              <h4 class="inquiry-success__title">Inquiry Received</h4>
               <p class="inquiry-success__text">
                 Thank you, <strong>{{ inquirySubmittedSummary.fullName }}</strong>. Our reservations
-                team has received your request for
-                <strong>{{ inquirySubmittedSummary.roomType }}</strong>
-                ({{ inquirySubmittedSummary.checkIn }} to {{ inquirySubmittedSummary.checkOut }})
-                and will reach out to <strong>{{ inquirySubmittedSummary.email }}</strong> shortly.
+                team will reach out to you shortly.
               </p>
+
+              <dl class="inquiry-success__summary">
+                <div class="inquiry-success__row">
+                  <dt class="inquiry-success__label">Room</dt>
+                  <dd class="inquiry-success__value">{{ inquirySubmittedSummary.roomType }}</dd>
+                </div>
+                <div class="inquiry-success__row">
+                  <dt class="inquiry-success__label">Dates</dt>
+                  <dd class="inquiry-success__value">
+                    {{ formatInquiryDate(inquirySubmittedSummary.checkIn) }} –
+                    {{ formatInquiryDate(inquirySubmittedSummary.checkOut) }}
+                  </dd>
+                </div>
+                <div class="inquiry-success__row">
+                  <dt class="inquiry-success__label">Email</dt>
+                  <dd class="inquiry-success__value">{{ inquirySubmittedSummary.email }}</dd>
+                </div>
+              </dl>
+
               <button
                 type="button"
-                class="text-gold-link"
+                class="inquiry-success__btn"
                 @click="resetInquiryForm"
               >
                 <span>Send another inquiry</span>
@@ -844,7 +910,7 @@
                   <textarea
                     id="inq-message"
                     v-model="inquiry.message"
-                    rows="3"
+                    rows="2"
                     maxlength="1000"
                     placeholder="Any special requests?"
                     class="inquiry-input inquiry-textarea"
@@ -1105,11 +1171,50 @@
         </div>
       </div>
     </v-dialog>
+
+    <!-- Room Photography Lightbox Preview -->
+    <Teleport to="body">
+      <Transition name="room-lightbox">
+        <div
+          v-if="lightboxRoom"
+          class="room-lightbox"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="`${lightboxRoom.name} image preview`"
+          @click.self="closeRoomLightbox"
+          @wheel.prevent
+          @touchmove.prevent
+        >
+          <button
+            ref="lightboxCloseBtnRef"
+            type="button"
+            class="room-lightbox__close"
+            aria-label="Close room image preview"
+            @click="closeRoomLightbox"
+          >
+            <v-icon icon="mdi-close" size="22" />
+          </button>
+
+          <figure class="room-lightbox__figure">
+            <img
+              :src="lightboxRoom.image"
+              :alt="lightboxRoom.alt"
+              class="room-lightbox__img"
+            />
+            <figcaption class="room-lightbox__caption">
+              <span class="room-lightbox__caption-rule" aria-hidden="true" />
+              <span class="room-lightbox__caption-name">{{ lightboxRoom.name }}</span>
+            </figcaption>
+          </figure>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useLandingAnimations } from '@/composables/useLandingAnimations'
 import heroBg from '@/assets/hero-lobby.webp'
 import heroTwilightSuiteImg from '@/assets/hero-twilight-suite.webp'
 import heroTwilightPoolImg from '@/assets/hero-twilight-pool.webp'
@@ -1357,6 +1462,7 @@ const contactItems = [
   },
 ]
 
+const landingPageRef = ref(null)
 const todayIso = getManilaIsoDate()
 
 const isScrolled = ref(false)
@@ -1367,15 +1473,32 @@ const isSlideHovered = ref(false)
 const isAutoplayPausedByUser = ref(false)
 let slideTimerId = null
 const aboutSlideIndex = ref(0)
+useLandingAnimations(landingPageRef, { aboutSlideIndex })
 const infoDialogOpen = ref(false)
 const activeInfoKey = ref('')
 const expandedFaqIndex = ref(0)
 const activeInfo = computed(() => infoContent[activeInfoKey.value] || null)
+const lightboxRoom = ref(null)
+const lightboxCloseBtnRef = ref(null)
+let lastLightboxTrigger = null
+let previousBodyOverflow = ''
+let previousHtmlOverflow = ''
 
 /**
  * Return today's calendar date (YYYY-MM-DD) in Asia/Manila, independent of the
  * visitor's device timezone, so the minimum selectable date matches the hotel's local day.
  */
+function formatInquiryDate(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return ''
+  const [year, month, day] = isoDate.split('-').map(Number)
+  if (!year || !month || !day) return isoDate
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, day))
+}
+
 function getManilaIsoDate(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila',
@@ -1432,6 +1555,13 @@ const errors = reactive({
 
 const inquirySubmitted = ref(false)
 const isSubmittingInquiry = ref(false)
+const inquiryCardRef = ref(null)
+const inquiryCardLockedHeight = ref(0)
+const inquiryCardStyle = computed(() =>
+  inquirySubmitted.value && inquiryCardLockedHeight.value > 0
+    ? { minHeight: `${inquiryCardLockedHeight.value}px` }
+    : undefined
+)
 const inquirySubmittedSummary = reactive({
   fullName: '',
   email: '',
@@ -1472,7 +1602,45 @@ function handleResize() {
   }
 }
 
+async function openRoomLightbox(room, event) {
+  if (!room) return
+  lastLightboxTrigger = event?.currentTarget || document.activeElement
+  if (!lightboxRoom.value) {
+    previousHtmlOverflow = document.documentElement.style.overflow
+    previousBodyOverflow = document.body.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+  }
+  lightboxRoom.value = room
+  await nextTick()
+  lightboxCloseBtnRef.value?.focus()
+}
+
+function closeRoomLightbox() {
+  if (!lightboxRoom.value) return
+  lightboxRoom.value = null
+  document.documentElement.style.overflow = previousHtmlOverflow
+  document.body.style.overflow = previousBodyOverflow
+  previousHtmlOverflow = ''
+  previousBodyOverflow = ''
+  if (lastLightboxTrigger && typeof lastLightboxTrigger.focus === 'function') {
+    lastLightboxTrigger.focus()
+  }
+  lastLightboxTrigger = null
+}
+
 function handleKeydown(event) {
+  if (lightboxRoom.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeRoomLightbox()
+    } else if (event.key === 'Tab') {
+      event.preventDefault()
+      lightboxCloseBtnRef.value?.focus()
+    }
+    return
+  }
+
   if (event.key === 'Escape' && mobileMenuOpen.value) {
     mobileMenuOpen.value = false
   }
@@ -1537,6 +1705,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('keydown', handleKeydown)
   stopHeroSlideshow()
+  if (lightboxRoom.value) {
+    document.documentElement.style.overflow = previousHtmlOverflow
+    document.body.style.overflow = previousBodyOverflow
+    lightboxRoom.value = null
+  }
 })
 
 function scrollToSection(id) {
@@ -1623,6 +1796,9 @@ function handleSubmitInquiry() {
   if (!valid) return
 
   isSubmittingInquiry.value = true
+  if (inquiryCardRef.value) {
+    inquiryCardLockedHeight.value = inquiryCardRef.value.offsetHeight
+  }
   inquirySubmittedSummary.fullName = trimmedName
   inquirySubmittedSummary.email = trimmedEmail
   inquirySubmittedSummary.roomType = inquiry.roomType
@@ -1642,6 +1818,7 @@ function resetInquiryForm() {
   inquiry.message = ''
   clearErrors()
   inquirySubmitted.value = false
+  inquiryCardLockedHeight.value = 0
 }
 </script>
 
@@ -1711,9 +1888,14 @@ function resetInquiryForm() {
   border: 1px solid #e5b45c;
 }
 
-.landing-btn--gold:hover {
+.landing-btn--gold:hover:not(:disabled) {
   background-color: #d9a64c;
   border-color: #d9a64c;
+  transform: translateY(-1px);
+}
+
+.landing-btn--gold:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .landing-btn--outline {
@@ -1874,7 +2056,7 @@ function resetInquiryForm() {
   color: #e5b45c;
 }
 
-.landing-nav-link.is-active::after {
+.landing-nav-link::after {
   content: '';
   position: absolute;
   left: 0;
@@ -1883,6 +2065,14 @@ function resetInquiryForm() {
   height: 1.5px;
   background-color: #e5b45c;
   border-radius: 9999px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-nav-link:hover::after,
+.landing-nav-link.is-active::after {
+  transform: scaleX(1);
 }
 
 .landing-nav-right {
@@ -2018,6 +2208,10 @@ function resetInquiryForm() {
   color: #f8fafc;
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.65);
   margin: 0;
+}
+
+.hero-reveal--line {
+  display: block;
 }
 
 .landing-hero__accent {
@@ -2277,6 +2471,42 @@ function resetInquiryForm() {
   background-color: #080d1a;
   border: 1px solid rgba(229, 180, 92, 0.2);
   box-shadow: 0 24px 54px rgba(0, 0, 0, 0.36);
+  cursor: pointer;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.room-feature__media:hover {
+  border-color: rgba(229, 180, 92, 0.45);
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.46);
+}
+
+.room-feature__media:focus-visible {
+  outline: 2px solid #efbf04;
+  outline-offset: 4px;
+}
+
+.room-feature__expand-hint {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background-color: rgba(8, 13, 26, 0.65);
+  border: 1px solid rgba(239, 191, 4, 0.45);
+  color: #efbf04;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.24s ease, background-color 0.2s ease;
+  pointer-events: none;
+}
+
+.room-feature__media:hover .room-feature__expand-hint,
+.room-feature__media:focus-visible .room-feature__expand-hint {
+  opacity: 1;
 }
 
 .room-feature__media--wide {
@@ -2299,6 +2529,7 @@ function resetInquiryForm() {
   object-fit: cover;
   object-position: center;
   display: block;
+  will-change: transform;
 }
 
 .room-feature__content {
@@ -2386,6 +2617,11 @@ function resetInquiryForm() {
   border-color: #e5b45c;
   color: #080d1a;
   gap: 14px;
+  transform: translateY(-1px);
+}
+
+.room-editorial-cta:active {
+  transform: translateY(0);
 }
 
 .room-editorial-cta:focus-visible {
@@ -2484,6 +2720,7 @@ function resetInquiryForm() {
   height: 100%;
   object-fit: cover;
   display: block;
+  will-change: transform;
 }
 
 .experience-media__img--pool {
@@ -2633,9 +2870,50 @@ function resetInquiryForm() {
 
 /* 4b. About Section (Inline 2-Slide Horizontal Carousel) */
 .landing-section--about {
+  position: relative;
   background-color: #142247;
   color: #f7f3eb;
   padding: 96px 0 80px;
+}
+
+.about-prev-btn {
+  position: absolute;
+  left: 20px;
+  bottom: 24px;
+  z-index: 20;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background-color: rgba(8, 13, 26, 0.35);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.about-prev-btn:hover {
+  border-color: #e5b45c;
+  color: #e5b45c;
+  background-color: rgba(8, 13, 26, 0.6);
+}
+
+.about-prev-btn:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 3px;
+}
+
+.about-prev-fade-enter-active,
+.about-prev-fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.about-prev-fade-enter-from,
+.about-prev-fade-leave-to {
+  opacity: 0;
 }
 
 .about-carousel {
@@ -2684,6 +2962,7 @@ function resetInquiryForm() {
   object-fit: cover;
   object-position: center 48%;
   display: block;
+  will-change: transform;
 }
 
 .about-media__img--detail {
@@ -2767,6 +3046,11 @@ function resetInquiryForm() {
   border-color: #efbf04;
   color: #142247;
   gap: 14px;
+  transform: translateY(-1px);
+}
+
+.about-story-cta:active {
+  transform: translateY(0);
 }
 
 .about-back-cta:hover {
@@ -2977,6 +3261,8 @@ function resetInquiryForm() {
 .inquiry-card {
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 640px;
   background-color: #0d1630;
@@ -2985,21 +3271,22 @@ function resetInquiryForm() {
   padding: 32px 24px;
   color: #f8fafc;
   box-shadow: 0 25px 50px -12px rgba(8, 13, 26, 0.55);
+  box-sizing: border-box;
 }
 
 .inquiry-card__title {
   font-family: var(--font-display);
-  font-size: 1.85rem;
+  font-size: 1.7rem;
   font-weight: 500;
   color: #f8fafc;
-  margin: 0 0 24px;
+  margin: 0 0 18px;
 }
 
 .inquiry-form__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 12px 16px;
+  margin-bottom: 18px;
 }
 
 .inquiry-field {
@@ -3042,7 +3329,7 @@ function resetInquiryForm() {
   background-color: #101b38;
   border: 1px solid #263552;
   border-radius: 8px;
-  padding: 11px 13px;
+  padding: 9px 12px;
   color: #f8fafc;
   font-family: var(--font-sans);
   font-size: 0.875rem;
@@ -3087,7 +3374,7 @@ function resetInquiryForm() {
 
 .inquiry-textarea {
   resize: vertical;
-  min-height: 82px;
+  min-height: 62px;
 }
 
 .inquiry-error {
@@ -3097,40 +3384,114 @@ function resetInquiryForm() {
 
 .inquiry-submit {
   width: 100%;
-  padding: 13px 24px;
+  padding: 11px 24px;
 }
 
 .inquiry-success {
-  border: 1px solid rgba(229, 180, 92, 0.45);
-  background-color: rgba(229, 180, 92, 0.08);
-  border-radius: 10px;
-  padding: 24px;
-}
-
-.inquiry-success__header {
+  flex: 1;
+  min-height: 420px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 4px;
 }
 
-.inquiry-success__icon {
+.inquiry-success__badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  background-color: rgba(229, 180, 92, 0.15);
+  border: 1px solid rgba(229, 180, 92, 0.4);
   color: #e5b45c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
 }
 
 .inquiry-success__title {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 2rem;
   font-weight: 500;
+  line-height: 1.15;
   color: #f8fafc;
   margin: 0;
 }
 
 .inquiry-success__text {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.65;
   color: #cbd5e1;
-  margin: 0 0 16px;
+  max-width: 420px;
+  margin: 8px 0 0;
+}
+
+.inquiry-success__summary {
+  width: 100%;
+  max-width: 440px;
+  border-top: 1px solid #1e2e52;
+  border-bottom: 1px solid #1e2e52;
+  padding: 16px 0;
+  margin: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inquiry-success__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
+.inquiry-success__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.inquiry-success__value {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #f8fafc;
+  margin: 0;
+  text-align: right;
+  word-break: break-word;
+}
+
+.inquiry-success__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  border: 1px solid rgba(229, 180, 92, 0.6);
+  background-color: transparent;
+  color: #e5b45c;
+  padding: 10px 24px;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.inquiry-success__btn:hover {
+  background-color: #e5b45c;
+  border-color: #e5b45c;
+  color: #080d1a;
+}
+
+.inquiry-success__btn:focus-visible {
+  outline: 2px solid #e5b45c;
+  outline-offset: 3px;
 }
 
 /* 6. Footer */
@@ -3729,6 +4090,20 @@ function resetInquiryForm() {
     padding: 112px 0 88px;
   }
 
+  .about-prev-btn {
+    left: 24px;
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+  }
+
+  .landing-section--about .landing-container {
+    padding-left: 84px;
+    padding-right: 84px;
+  }
+
   .about-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 56px;
@@ -3752,12 +4127,12 @@ function resetInquiryForm() {
   }
 
   .contact-half--navy {
-    padding: 84px 48px 84px 40px;
+    padding: 56px 48px 56px 40px;
     justify-content: flex-end;
   }
 
   .contact-half--photo {
-    padding: 84px 48px;
+    padding: 56px 48px;
     justify-content: center;
   }
 
@@ -3766,7 +4141,7 @@ function resetInquiryForm() {
   }
 
   .inquiry-card {
-    padding: 36px 34px;
+    padding: 28px 32px;
   }
 
   .landing-footer__grid {
@@ -3823,16 +4198,30 @@ function resetInquiryForm() {
     right: 32px;
   }
 
+  .about-prev-btn {
+    left: 32px;
+  }
+}
+
+@media (min-width: 1360px) {
+  .landing-section--about .landing-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 1180px) {
+
   .contact-half--navy {
-    padding: 96px 64px 96px 48px;
+    padding: 60px 64px 60px 48px;
   }
 
   .contact-half--photo {
-    padding: 96px 64px;
+    padding: 60px 64px;
   }
 
   .inquiry-card {
-    padding: 40px 40px;
+    padding: 30px 36px;
   }
 
   .landing-footer__brand {
@@ -3848,18 +4237,7 @@ function resetInquiryForm() {
   }
 }
 
-/* Luxury Staggered Hero Entrance & Subtle Gold Shimmer */
-@keyframes landingFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(var(--rise-distance, 14px));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* Subtle Hero Scroll Indicator Micro-Animation & Reduced Motion Overrides */
 @keyframes heroMouseBounce {
   0%,
   100% {
@@ -3873,30 +4251,11 @@ function resetInquiryForm() {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-reveal--headline {
-    --rise-distance: 18px;
-    animation: landingFadeUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
-  }
-
-  .hero-reveal--rule {
-    --rise-distance: 10px;
-    animation: landingFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both;
-  }
-
-  .hero-reveal--subtext {
-    --rise-distance: 14px;
-    animation: landingFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
-  }
-
-  .hero-reveal--actions {
-    --rise-distance: 12px;
-    animation: landingFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.44s both;
-  }
-
   .hero-scroll-indicator__wheel {
     animation: heroMouseBounce 2.2s ease-in-out infinite;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .landing-hero__bg {
     transition: none;
@@ -3908,8 +4267,153 @@ function resetInquiryForm() {
   }
 
   .hero-slide-bar,
-  .about-indicator-bar {
+  .about-indicator-bar,
+  .landing-nav-link::after,
+  .room-feature__media,
+  .room-feature__expand-hint {
     transition: none;
+  }
+
+  .landing-btn--gold:hover:not(:disabled),
+  .room-editorial-cta:hover,
+  .about-story-cta:hover {
+    transform: none;
+  }
+}
+</style>
+
+<style>
+/* Room Photography Lightbox Overlay (teleported to body) */
+.room-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px 36px;
+  background-color: rgba(6, 10, 20, 0.92);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+}
+
+.room-lightbox__close {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background-color: rgba(13, 22, 48, 0.72);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.room-lightbox__close:hover {
+  border-color: #efbf04;
+  color: #efbf04;
+  background-color: rgba(13, 22, 48, 0.92);
+}
+
+.room-lightbox__close:focus-visible {
+  outline: 2px solid #efbf04;
+  outline-offset: 3px;
+}
+
+.room-lightbox__figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(92vw, 1360px);
+  max-height: 86vh;
+}
+
+.room-lightbox__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(92vw, 1360px);
+  max-height: 76vh;
+  object-fit: contain;
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.65);
+}
+
+.room-lightbox__caption {
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.room-lightbox__caption-rule {
+  width: 28px;
+  height: 1.5px;
+  background-color: #efbf04;
+  flex-shrink: 0;
+}
+
+.room-lightbox__caption-name {
+  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #f7f3eb;
+  line-height: 1.2;
+}
+
+/* Smooth fade-and-scale entrance / exit */
+.room-lightbox-enter-active,
+.room-lightbox-leave-active {
+  transition: opacity 0.28s ease;
+}
+
+.room-lightbox-enter-active .room-lightbox__figure,
+.room-lightbox-leave-active .room-lightbox__figure {
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.room-lightbox-enter-from,
+.room-lightbox-leave-to {
+  opacity: 0;
+}
+
+.room-lightbox-enter-from .room-lightbox__figure,
+.room-lightbox-leave-to .room-lightbox__figure {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+@media (min-width: 640px) {
+  .room-lightbox {
+    padding: 64px 48px 44px;
+  }
+
+  .room-lightbox__close {
+    top: 28px;
+    right: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-lightbox-enter-active,
+  .room-lightbox-leave-active,
+  .room-lightbox-enter-active .room-lightbox__figure,
+  .room-lightbox-leave-active .room-lightbox__figure,
+  .room-lightbox__close {
+    transition: none;
+  }
+
+  .room-lightbox-enter-from .room-lightbox__figure,
+  .room-lightbox-leave-to .room-lightbox__figure {
+    transform: none;
   }
 }
 </style>

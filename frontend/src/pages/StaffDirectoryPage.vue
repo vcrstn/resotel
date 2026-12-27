@@ -1,17 +1,31 @@
 <template>
   <div>
-    <!-- Page Header with Permission-Gated Primary Action -->
+    <!-- Page Header with Permission-Gated Primary Actions -->
     <PageHeader title="Staff Directory">
       <template #actions>
-        <v-btn
-          v-if="canManageStaff"
-          prepend-icon="mdi-plus"
-          class="btn-gold px-4"
-          height="40"
-          @click="openAddDialog"
-        >
-          Add Staff Member
-        </v-btn>
+        <div class="d-flex flex-wrap align-center ga-2">
+          <v-btn
+            v-if="canCreateUsers"
+            prepend-icon="mdi-account-key-outline"
+            variant="tonal"
+            color="primary"
+            class="text-none font-weight-semibold px-4"
+            height="40"
+            @click="openCreateAccountDialog"
+          >
+            Create Login Account
+          </v-btn>
+
+          <v-btn
+            v-if="canManageStaff"
+            prepend-icon="mdi-plus"
+            class="btn-gold px-4"
+            height="40"
+            @click="openAddDialog"
+          >
+            Add Staff Member
+          </v-btn>
+        </div>
       </template>
     </PageHeader>
 
@@ -565,6 +579,176 @@
       </v-card>
     </v-dialog>
 
+    <!-- Admin-Only Create System Login Account Dialog -->
+    <v-dialog v-if="canCreateUsers" v-model="accountDialog" max-width="600" persistent>
+      <v-card class="resotel-card staff-account-dialog-card pa-5">
+        <div class="d-flex align-center justify-space-between mb-3">
+          <div>
+            <h3 class="text-h6 font-weight-bold">Create Login Account</h3>
+            <div class="text-caption text-medium-emphasis">
+              Provision system access for Hotel Manager or Front Desk personnel.
+            </div>
+          </div>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            :disabled="isCreatingAccount"
+            @click="closeCreateAccountDialog"
+          />
+        </div>
+
+        <v-divider class="mb-4" />
+
+        <v-alert
+          v-if="accountFormError"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mb-4 text-body-2"
+          closable
+          @click:close="accountFormError = ''"
+        >
+          {{ accountFormError }}
+        </v-alert>
+
+        <v-form ref="accountFormRef" @submit.prevent="handleCreateAccount">
+          <v-row dense>
+            <v-col cols="12">
+              <label class="text-caption font-weight-semibold d-block mb-1">
+                Full Name *
+              </label>
+              <v-text-field
+                v-model="accountForm.name"
+                placeholder="e.g., Elena Mendoza"
+                maxlength="120"
+                :rules="accountRules.name"
+                :error-messages="accountFieldErrors.name"
+                :disabled="isCreatingAccount"
+                @update:model-value="clearAccountFieldError('name')"
+              />
+            </v-col>
+
+            <v-col cols="12" sm="6">
+              <label class="text-caption font-weight-semibold d-block mb-1">
+                Email Address *
+              </label>
+              <v-text-field
+                v-model="accountForm.email"
+                type="email"
+                placeholder="e.g., elena@resotel.hotel"
+                autocomplete="off"
+                maxlength="160"
+                :rules="accountRules.email"
+                :error-messages="accountFieldErrors.email"
+                :disabled="isCreatingAccount"
+                @update:model-value="clearAccountFieldError('email')"
+              />
+            </v-col>
+
+            <v-col cols="12" sm="6">
+              <label class="text-caption font-weight-semibold d-block mb-1">
+                System Role *
+              </label>
+              <v-select
+                v-model="accountForm.role"
+                :items="PROVISIONABLE_ROLE_OPTIONS"
+                item-title="title"
+                item-value="value"
+                :rules="accountRules.role"
+                :error-messages="accountFieldErrors.role"
+                :disabled="isCreatingAccount"
+                @update:model-value="clearAccountFieldError('role')"
+              />
+            </v-col>
+
+            <v-col cols="12" sm="6">
+              <label class="text-caption font-weight-semibold d-block mb-1">
+                Password *
+              </label>
+              <v-text-field
+                v-model="accountForm.password"
+                :type="showAccountPassword ? 'text' : 'password'"
+                placeholder="Min 8 chars, mixed case & number"
+                autocomplete="new-password"
+                :append-inner-icon="showAccountPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                :rules="accountRules.password"
+                :error-messages="accountFieldErrors.password"
+                :disabled="isCreatingAccount"
+                @click:append-inner="showAccountPassword = !showAccountPassword"
+                @update:model-value="clearAccountFieldError('password')"
+              />
+            </v-col>
+
+            <v-col cols="12" sm="6">
+              <label class="text-caption font-weight-semibold d-block mb-1">
+                Confirm Password *
+              </label>
+              <v-text-field
+                v-model="accountForm.password_confirmation"
+                :type="showAccountConfirmPassword ? 'text' : 'password'"
+                placeholder="Re-enter password"
+                autocomplete="new-password"
+                :append-inner-icon="showAccountConfirmPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+                :rules="accountRules.passwordConfirmation"
+                :error-messages="accountFieldErrors.password_confirmation"
+                :disabled="isCreatingAccount"
+                @click:append-inner="showAccountConfirmPassword = !showAccountConfirmPassword"
+                @update:model-value="clearAccountFieldError('password_confirmation')"
+              />
+            </v-col>
+
+            <v-col cols="12">
+              <label class="text-caption font-weight-semibold d-block mb-1">
+                Link to Staff Profile (Optional)
+              </label>
+              <v-select
+                v-model="accountForm.staff_profile_id"
+                :items="eligibleUnlinkedProfileOptions"
+                item-title="title"
+                item-value="value"
+                placeholder="Leave unlinked or choose an eligible employee profile"
+                clearable
+                :loading="isLoadingEligibleProfiles"
+                :disabled="isCreatingAccount"
+                :error-messages="accountFieldErrors.staff_profile_id"
+                hint="Only unlinked Administration, Management, and Front Office profiles can be linked. Housekeeping and Maintenance remain non-login directory records."
+                persistent-hint
+                @update:model-value="handleEligibleProfileSelected"
+              />
+            </v-col>
+
+            <v-col cols="12" class="pt-2">
+              <v-switch
+                v-model="accountForm.is_active"
+                color="secondary"
+                density="compact"
+                hide-details
+                :disabled="isCreatingAccount"
+                label="Account Active (allow immediate sign-in)"
+              />
+            </v-col>
+          </v-row>
+
+          <v-divider class="my-4" />
+
+          <div class="d-flex justify-end ga-2">
+            <v-btn
+              variant="text"
+              class="text-none"
+              :disabled="isCreatingAccount"
+              @click="closeCreateAccountDialog"
+            >
+              Cancel
+            </v-btn>
+            <v-btn type="submit" class="btn-gold px-5" :loading="isCreatingAccount">
+              Create Login Account
+            </v-btn>
+          </div>
+        </v-form>
+      </v-card>
+    </v-dialog>
+
     <!-- View Staff Profile Details Dialog -->
     <v-dialog v-model="viewDialog" max-width="500">
       <v-card v-if="viewingStaff" class="resotel-card pa-5">
@@ -608,13 +792,18 @@
           <!-- Read-only Linked System Account Section -->
           <div>
             <div class="text-medium-emphasis mb-1">System Login Account</div>
-            <div class="pa-3 rounded-lg bg-surface-variant text-body-2">
+            <div class="staff-detail-box pa-3 rounded-lg text-body-2">
               <template v-if="viewingStaff.has_user_account && viewingStaff.user">
                 <div class="font-weight-semibold">{{ viewingStaff.user.name }}</div>
                 <div class="text-caption text-medium-emphasis">
                   {{ viewingStaff.user.email }} · {{ viewingStaff.user.role_label || viewingStaff.user.role }}
                   ({{ viewingStaff.user.is_active ? 'Active' : 'Inactive' }})
                 </div>
+              </template>
+              <template v-else-if="viewingStaff.has_user_account">
+                <span class="text-medium-emphasis">
+                  System login account linked (account details restricted).
+                </span>
               </template>
               <template v-else>
                 <span class="text-medium-emphasis">
@@ -626,7 +815,10 @@
 
           <div>
             <div class="text-medium-emphasis mb-1">Notes</div>
-            <div class="pa-3 rounded-lg bg-surface-variant text-body-2">
+            <div
+              class="staff-detail-box staff-detail-box--prewrap pa-3 rounded-lg text-body-2"
+              :class="{ 'text-medium-emphasis': !viewingStaff.notes }"
+            >
               {{ viewingStaff.notes || 'No notes recorded.' }}
             </div>
           </div>
@@ -785,6 +977,8 @@ import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useAuth } from '@/composables/useAuth'
 import { parseApiError } from '@/services/errorUtils'
+import { listStaffProfiles } from '@/services/staffProfilesService'
+import { createUserAccount } from '@/services/usersService'
 import {
   useStaffProfilesApi,
   STAFF_DEPARTMENT_OPTIONS,
@@ -797,6 +991,12 @@ import {
 const { isDark } = useAppTheme()
 const { can } = useAuth()
 const canManageStaff = computed(() => can('staff_profiles.manage'))
+const canCreateUsers = computed(() => can('users.create'))
+
+const PROVISIONABLE_ROLE_OPTIONS = [
+  { title: 'Hotel Manager', value: 'manager' },
+  { title: 'Front Desk Staff', value: 'front_desk' },
+]
 
 const {
   staffProfiles,
@@ -1107,6 +1307,162 @@ function switchFromViewToEdit(staff) {
   openEditDialog(staff)
 }
 
+// Admin-Only Create Login Account Dialog
+const accountDialog = ref(false)
+const accountFormRef = ref(null)
+const isCreatingAccount = ref(false)
+const isLoadingEligibleProfiles = ref(false)
+const eligibleUnlinkedProfiles = ref([])
+const accountFormError = ref('')
+const accountFieldErrors = ref({})
+const showAccountPassword = ref(false)
+const showAccountConfirmPassword = ref(false)
+
+const accountForm = ref({
+  name: '',
+  email: '',
+  role: 'front_desk',
+  password: '',
+  password_confirmation: '',
+  staff_profile_id: null,
+  is_active: true,
+})
+
+const eligibleUnlinkedProfileOptions = computed(() =>
+  eligibleUnlinkedProfiles.value.map((profile) => ({
+    value: profile.id,
+    title: `${profile.full_name} (${profile.employee_number} · ${profile.department_label || getDepartmentLabel(profile.department)})`,
+    full_name: profile.full_name,
+  }))
+)
+
+const accountRules = {
+  name: [
+    (v) => Boolean(v && String(v).trim().length >= 2) || 'Full name must be at least 2 characters.',
+    (v) => String(v || '').trim().length <= 120 || 'Must not exceed 120 characters.',
+  ],
+  email: [
+    (v) => Boolean(v && String(v).trim()) || 'Email address is required.',
+    (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim()) || 'Enter a valid email address.',
+  ],
+  role: [
+    (v) => ['manager', 'front_desk'].includes(v) || 'Select Hotel Manager or Front Desk Staff.',
+  ],
+  password: [
+    (v) => Boolean(v && String(v).length >= 8) || 'Password must be at least 8 characters.',
+    (v) => (/[a-z]/.test(String(v || '')) && /[A-Z]/.test(String(v || ''))) || 'Include both uppercase and lowercase letters.',
+    (v) => /\d/.test(String(v || '')) || 'Include at least one number.',
+  ],
+  passwordConfirmation: [
+    (v) => Boolean(v) || 'Please confirm the password.',
+    (v) => v === accountForm.value.password || 'Password confirmation does not match.',
+  ],
+}
+
+function clearAccountFieldError(field) {
+  if (accountFieldErrors.value[field]) {
+    const next = { ...accountFieldErrors.value }
+    delete next[field]
+    accountFieldErrors.value = next
+  }
+}
+
+function resetAccountFormState() {
+  accountForm.value = {
+    name: '',
+    email: '',
+    role: 'front_desk',
+    password: '',
+    password_confirmation: '',
+    staff_profile_id: null,
+    is_active: true,
+  }
+  accountFormError.value = ''
+  accountFieldErrors.value = {}
+  showAccountPassword.value = false
+  showAccountConfirmPassword.value = false
+}
+
+async function fetchEligibleUnlinkedProfiles() {
+  isLoadingEligibleProfiles.value = true
+  try {
+    const response = await listStaffProfiles({
+      has_account: 'false',
+      per_page: 100,
+    })
+    const rows = Array.isArray(response?.data) ? response.data : []
+    eligibleUnlinkedProfiles.value = rows.filter(
+      (profile) => !NON_LOGIN_DEPARTMENTS.includes(profile.department)
+    )
+  } catch {
+    eligibleUnlinkedProfiles.value = []
+  } finally {
+    isLoadingEligibleProfiles.value = false
+  }
+}
+
+function openCreateAccountDialog() {
+  if (!canCreateUsers.value) return
+  resetAccountFormState()
+  accountDialog.value = true
+  fetchEligibleUnlinkedProfiles()
+}
+
+function closeCreateAccountDialog() {
+  if (isCreatingAccount.value) return
+  accountDialog.value = false
+  resetAccountFormState()
+}
+
+function handleEligibleProfileSelected(profileId) {
+  clearAccountFieldError('staff_profile_id')
+  if (!profileId) return
+  const matched = eligibleUnlinkedProfiles.value.find((p) => p.id === profileId)
+  if (matched && !String(accountForm.value.name || '').trim()) {
+    accountForm.value.name = matched.full_name || ''
+  }
+}
+
+async function handleCreateAccount() {
+  if (!canCreateUsers.value || !accountFormRef.value || isCreatingAccount.value) return
+  accountFormError.value = ''
+  accountFieldErrors.value = {}
+
+  const { valid } = await accountFormRef.value.validate()
+  if (!valid) return
+
+  const payload = {
+    name: String(accountForm.value.name || '').trim(),
+    email: String(accountForm.value.email || '').trim().toLowerCase(),
+    role: accountForm.value.role,
+    password: accountForm.value.password,
+    password_confirmation: accountForm.value.password_confirmation,
+    is_active: Boolean(accountForm.value.is_active),
+    staff_profile_id: accountForm.value.staff_profile_id || null,
+  }
+
+  isCreatingAccount.value = true
+  try {
+    const res = await createUserAccount(payload)
+    const createdName = res?.data?.name || payload.name
+    const roleLabel =
+      res?.data?.role_label ||
+      PROVISIONABLE_ROLE_OPTIONS.find((opt) => opt.value === payload.role)?.title ||
+      payload.role
+
+    resetAccountFormState()
+    accountDialog.value = false
+    showFeedback(`Login account created for ${createdName} (${roleLabel}).`)
+    await loadStaff()
+  } catch (error) {
+    const parsed = parseApiError(error, 'Unable to create login account.')
+    accountFieldErrors.value = parsed.firstFieldErrors
+    accountFormError.value = parsed.message
+  } finally {
+    isCreatingAccount.value = false
+  }
+}
+
 // Primary Status Deactivation / Reactivation & Secondary Guarded Delete
 const confirmStatusDialog = ref(false)
 const pendingStatusTarget = ref(null)
@@ -1191,5 +1547,21 @@ function cancelDelete() {
 .summary-icon-box {
   width: 42px;
   height: 42px;
+}
+
+.staff-account-dialog-card {
+  background-color: rgb(var(--v-theme-surface)) !important;
+  color: rgb(var(--v-theme-on-surface));
+  opacity: 1 !important;
+}
+
+.staff-detail-box {
+  background-color: rgb(var(--v-theme-surface-variant));
+  color: rgb(var(--v-theme-on-surface));
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.staff-detail-box--prewrap {
+  white-space: pre-wrap;
 }
 </style>

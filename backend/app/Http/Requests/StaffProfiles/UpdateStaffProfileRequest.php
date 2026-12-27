@@ -13,7 +13,27 @@ class UpdateStaffProfileRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('staff_profiles.manage') ?? false;
+        $user = $this->user();
+        if (! $user?->can('staff_profiles.manage')) {
+            return false;
+        }
+
+        if ($this->exists('user_id')) {
+            /** @var StaffProfile $staffProfile */
+            $staffProfile = $this->route('staffProfile');
+
+            $normalizeUserId = static fn (mixed $value): ?string => ($value === null || $value === '')
+                ? null
+                : (is_scalar($value) ? trim((string) $value) : '__non_scalar__');
+
+            $isChangingUserLink = $normalizeUserId($this->input('user_id')) !== $normalizeUserId($staffProfile->user_id);
+
+            if ($isChangingUserLink && ! ($user->can('users.create') || $user->can('users.update'))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function prepareForValidation(): void

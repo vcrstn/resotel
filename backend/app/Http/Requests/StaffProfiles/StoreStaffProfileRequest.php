@@ -12,7 +12,21 @@ class StoreStaffProfileRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('staff_profiles.manage') ?? false;
+        $user = $this->user();
+        if (! $user?->can('staff_profiles.manage')) {
+            return false;
+        }
+
+        if ($this->exists('user_id')) {
+            $requestedUserId = $this->input('user_id');
+            $isAssigningUser = $requestedUserId !== null && $requestedUserId !== '';
+
+            if ($isAssigningUser && ! ($user->can('users.create') || $user->can('users.update'))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function prepareForValidation(): void

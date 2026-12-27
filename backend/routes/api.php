@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\RoomTypeController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\StaffProfileController;
+use App\Http\Controllers\Api\UserController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -60,6 +61,12 @@ Route::prefix('auth')->group(function (): void {
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    Route::prefix('users')->name('api.users.')->group(function (): void {
+        Route::post('/', [UserController::class, 'store'])
+            ->middleware('permission:users.create')
+            ->name('store');
+    });
+
     Route::prefix('staff-profiles')->name('api.staff-profiles.')->group(function (): void {
         Route::get('/', [StaffProfileController::class, 'index'])
             ->middleware('permission:staff_profiles.view')

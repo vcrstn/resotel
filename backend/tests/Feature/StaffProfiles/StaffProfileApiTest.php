@@ -498,4 +498,65 @@ class StaffProfileApiTest extends TestCase
 
         $this->assertSame($profilesBefore, StaffProfile::query()->count());
     }
+
+    public function test_manager_cannot_assign_replace_or_remove_user_id_on_staff_profiles(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $admin = User::factory()->admin()->create();
+        $frontDeskA = User::factory()->create();
+        $frontDeskB = User::factory()->create();
+
+        $linkedProfile = StaffProfile::query()->create([
+            'user_id' => $frontDeskA->id,
+            'employee_number' => 'EMP-5001',
+            'first_name' => 'Linked',
+            'last_name' => 'Desk',
+            'department' => StaffDepartment::FRONT_OFFICE,
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+
+        $unlinkedProfile = StaffProfile::query()->create([
+            'user_id' => null,
+            'employee_number' => 'EMP-5002',
+            'first_name' => 'Unlinked',
+            'last_name' => 'Desk',
+            'department' => StaffDepartment::FRONT_OFFICE,
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+
+        Sanctum::actingAs($manager);
+
+        // 1) Manager cannot create a staff profile with user_id assigned
+        $this->postJson('/api/staff-profiles', [
+            'user_id' => $admin->id,
+            'first_name' => 'Spoofed',
+            'last_name' => 'Link',
+            'department' => StaffDepartment::MANAGEMENT->value,
+        ])->assertForbidden();
+
+        // 2) Manager cannot attach user_id to an unlinked profile
+        $this->patchJson("/api/staff-profiles/{$unlinkedProfile->id}", [
+            'user_id' => $frontDeskB->id,
+        ])->assertForbidden();
+
+        // 3) Manager cannot replace user_id on a linked profile
+        $this->patchJson("/api/staff-profiles/{$linkedProfile->id}", [
+            'user_id' => $frontDeskB->id,
+        ])->assertForbidden();
+
+        // 4) Manager cannot remove/detach user_id from a linked profile
+        $this->patchJson("/api/staff-profiles/{$linkedProfile->id}", [
+            'user_id' => null,
+        ])->assertForbidden();
+
+        $this->assertSame($frontDeskA->id, $linkedProfile->fresh()->user_id);
+        $this->assertNull($unlinkedProfile->fresh()->user_id);
+
+        // 5) Manager can still legitimately update non-account directory fields on both profiles
+        $this->patchJson("/api/staff-profiles/{$linkedProfile->id}", [
+            'position' => 'Senior Front Desk Associate',
+        ])->assertOk()->assertJsonPath('data.position', 'Senior Front Desk Associate');
+
+        $this->assertSame($frontDeskA->id, $linkedProfile->fresh()->user_id);
+    }
 }

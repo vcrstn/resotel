@@ -67,7 +67,7 @@ class AuthenticationTest extends TestCase
             ->assertJsonPath('user.id', $user->id)
             ->assertJsonPath('user.email', 'elena@resotel.hotel')
             ->assertJsonPath('user.role', UserRole::MANAGER->value)
-            ->assertJsonPath('user.role_label', 'Front Desk Manager')
+            ->assertJsonPath('user.role_label', 'Hotel Manager')
             ->assertJsonPath('user.is_active', true);
 
         $this->assertDatabaseCount('personal_access_tokens', 1);

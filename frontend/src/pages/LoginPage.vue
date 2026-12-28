@@ -136,15 +136,15 @@
         </div>
 
         <v-alert
-          v-if="errorMessage"
+          v-if="displayedErrorMessage"
           type="error"
           variant="tonal"
           density="compact"
           class="login-card__alert mb-5 text-body-2"
           closable
-          @click:close="errorMessage = ''"
+          @click:close="handleCloseErrorAlert"
         >
-          {{ errorMessage }}
+          {{ displayedErrorMessage }}
         </v-alert>
 
         <v-alert
@@ -256,9 +256,9 @@
             variant="flat"
             class="login-submit-btn"
             :loading="isSubmitting"
-            :disabled="isSubmitting"
+            :disabled="isSubmitting || rateLimitSeconds > 0"
           >
-            SIGN IN
+            {{ rateLimitSeconds > 0 ? `TRY AGAIN IN ${rateLimitSeconds}S` : 'SIGN IN' }}
             <template v-if="isWaitingForServer" #loader>
               <span class="login-submit-btn__loader">
                 <v-progress-circular
@@ -280,12 +280,165 @@
           <span class="login-card__version">v1.0.0</span>
         </footer>
       </section>
+
+      <!-- Password Recovery / Reset Dialog -->
+      <v-dialog v-model="recoveryDialog" max-width="440" :persistent="isRecoverySubmitting">
+        <v-card class="login-recovery-card pa-6">
+          <div class="d-flex align-center justify-space-between mb-3">
+            <h3 class="login-recovery-card__title">
+              {{ recoveryMode === 'reset' ? 'Set new password' : 'Reset password' }}
+            </h3>
+            <v-btn
+              icon="mdi-close"
+              variant="text"
+              size="small"
+              color="#94a3b8"
+              :disabled="isRecoverySubmitting"
+              aria-label="Close password recovery dialog"
+              @click="closeRecoveryDialog"
+            />
+          </div>
+
+          <p class="login-recovery-card__desc mb-4">
+            {{
+              recoveryMode === 'reset'
+                ? 'Choose a strong password or passphrase of at least 12 characters. Existing sessions will be signed out.'
+                : 'Enter your staff email address. If an active account matches, password reset instructions will be sent.'
+            }}
+          </p>
+
+          <v-alert
+            v-if="recoveryError"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mb-4 text-body-2"
+            closable
+            @click:close="recoveryError = ''"
+          >
+            {{ recoveryError }}
+          </v-alert>
+
+          <v-alert
+            v-if="recoverySuccess"
+            type="success"
+            variant="tonal"
+            density="compact"
+            class="mb-4 text-body-2"
+          >
+            {{ recoverySuccess }}
+          </v-alert>
+
+          <v-form
+            v-if="recoveryMode === 'forgot'"
+            ref="forgotFormRef"
+            @submit.prevent="handleForgotPasswordSubmit"
+          >
+            <div class="login-field-group">
+              <label for="recovery-email" class="login-field-label">STAFF EMAIL</label>
+              <v-text-field
+                id="recovery-email"
+                v-model="recoveryEmail"
+                type="email"
+                placeholder="staff@resotel.hotel"
+                autocomplete="email"
+                variant="outlined"
+                density="comfortable"
+                :rules="emailRules"
+                :disabled="isRecoverySubmitting"
+                hide-details="auto"
+                class="login-dark-input"
+              />
+            </div>
+
+            <v-btn
+              type="submit"
+              block
+              height="44"
+              variant="flat"
+              class="login-submit-btn mt-2"
+              :loading="isRecoverySubmitting"
+              :disabled="isRecoverySubmitting"
+            >
+              SEND RESET LINK
+            </v-btn>
+          </v-form>
+
+          <v-form
+            v-else
+            ref="resetFormRef"
+            @submit.prevent="handleResetPasswordSubmit"
+          >
+            <div class="login-field-group">
+              <label for="reset-email" class="login-field-label">STAFF EMAIL</label>
+              <v-text-field
+                id="reset-email"
+                v-model="recoveryEmail"
+                type="email"
+                autocomplete="email"
+                variant="outlined"
+                density="comfortable"
+                :rules="emailRules"
+                :disabled="isRecoverySubmitting"
+                hide-details="auto"
+                class="login-dark-input"
+              />
+            </div>
+
+            <div class="login-field-group">
+              <label for="reset-password" class="login-field-label">NEW PASSWORD</label>
+              <v-text-field
+                id="reset-password"
+                v-model="resetNewPassword"
+                type="password"
+                placeholder="At least 12 characters"
+                autocomplete="new-password"
+                variant="outlined"
+                density="comfortable"
+                :rules="newPasswordRules"
+                :disabled="isRecoverySubmitting"
+                hide-details="auto"
+                class="login-dark-input"
+              />
+            </div>
+
+            <div class="login-field-group">
+              <label for="reset-password-confirm" class="login-field-label">CONFIRM PASSWORD</label>
+              <v-text-field
+                id="reset-password-confirm"
+                v-model="resetConfirmPassword"
+                type="password"
+                placeholder="Re-enter new password"
+                autocomplete="new-password"
+                variant="outlined"
+                density="comfortable"
+                :rules="confirmPasswordRules"
+                :disabled="isRecoverySubmitting"
+                hide-details="auto"
+                class="login-dark-input"
+              />
+            </div>
+
+            <v-btn
+              type="submit"
+              block
+              height="44"
+              variant="flat"
+              class="login-submit-btn mt-2"
+              :loading="isRecoverySubmitting"
+              :disabled="isRecoverySubmitting"
+            >
+              UPDATE PASSWORD
+            </v-btn>
+          </v-form>
+        </v-card>
+      </v-dialog>
     </main>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import loginBg from '@/assets/login-bg.jpg'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
@@ -297,7 +450,7 @@ const featurePills = ['RESERVATIONS', 'GUEST OPS', 'PAYMENTS', 'REAL-TIME']
 
 const route = useRoute()
 const router = useRouter()
-const { login } = useAuth()
+const { login, requestPasswordReset, resetPassword } = useAuth()
 const {
   statusMessage: wakeupStatusMessage,
   showWakeupPanel,
@@ -319,6 +472,19 @@ const isSubmitting = ref(false)
 const isWaitingForServer = ref(false)
 const errorMessage = ref('')
 const infoMessage = ref('')
+const rateLimitSeconds = ref(0)
+let rateLimitTimerId = null
+const recoveryDialog = ref(false)
+const recoveryMode = ref('forgot')
+const recoveryEmail = ref('')
+const recoveryToken = ref('')
+const resetNewPassword = ref('')
+const resetConfirmPassword = ref('')
+const recoveryError = ref('')
+const recoverySuccess = ref('')
+const isRecoverySubmitting = ref(false)
+const forgotFormRef = ref(null)
+const resetFormRef = ref(null)
 let isUnmounted = false
 
 const emailRules = [
@@ -330,6 +496,49 @@ const passwordRules = [
   (value) => Boolean(value && value.length > 0) || 'Password is required.',
 ]
 
+const newPasswordRules = [
+  (value) => Boolean(value && String(value).trim().length >= 12) || 'Password must be at least 12 characters.',
+]
+
+const confirmPasswordRules = [
+  (value) => Boolean(value) || 'Please confirm your new password.',
+  (value) => value === resetNewPassword.value || 'Password confirmation does not match.',
+]
+
+const displayedErrorMessage = computed(() => {
+  if (rateLimitSeconds.value > 0) {
+    return `Too many login attempts. Please wait ${rateLimitSeconds.value} seconds before trying again.`
+  }
+  return errorMessage.value
+})
+
+function clearRateLimitCountdown() {
+  if (rateLimitTimerId !== null) {
+    window.clearInterval(rateLimitTimerId)
+    rateLimitTimerId = null
+  }
+  rateLimitSeconds.value = 0
+}
+
+function startRateLimitCountdown(seconds) {
+  clearRateLimitCountdown()
+  const initialSeconds = Math.max(1, Number.parseInt(String(seconds || 60), 10) || 60)
+  rateLimitSeconds.value = initialSeconds
+  rateLimitTimerId = window.setInterval(() => {
+    if (rateLimitSeconds.value <= 1) {
+      clearRateLimitCountdown()
+      errorMessage.value = ''
+      return
+    }
+    rateLimitSeconds.value -= 1
+  }, 1000)
+}
+
+function handleCloseErrorAlert() {
+  errorMessage.value = ''
+  clearRateLimitCountdown()
+}
+
 function resolveRedirectTarget() {
   const redirect = route.query?.redirect
   if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')) {
@@ -340,7 +549,102 @@ function resolveRedirectTarget() {
 
 function handleForgotPassword() {
   errorMessage.value = ''
-  infoMessage.value = 'Please contact your Resotel system administrator to reset your account password.'
+  infoMessage.value = ''
+  recoveryMode.value = 'forgot'
+  recoveryEmail.value = email.value.trim()
+  recoveryError.value = ''
+  recoverySuccess.value = ''
+  recoveryDialog.value = true
+}
+
+function closeRecoveryDialog() {
+  if (isRecoverySubmitting.value) return
+  recoveryDialog.value = false
+  recoveryError.value = ''
+  recoverySuccess.value = ''
+  resetNewPassword.value = ''
+  resetConfirmPassword.value = ''
+}
+
+async function ensureBackendReadyForRecovery() {
+  if (isServerReady.value) {
+    return true
+  }
+
+  const ready = await waitUntilReady()
+  if (isUnmounted) {
+    return false
+  }
+
+  if (!ready) {
+    recoveryError.value = "We're having trouble connecting to Resotel. Please try again."
+    return false
+  }
+
+  return true
+}
+
+async function handleForgotPasswordSubmit() {
+  if (isRecoverySubmitting.value) return
+  recoveryError.value = ''
+  recoverySuccess.value = ''
+
+  const validation = await forgotFormRef.value?.validate()
+  if (validation && !validation.valid) return
+
+  isRecoverySubmitting.value = true
+  try {
+    const ready = await ensureBackendReadyForRecovery()
+    if (!ready) return
+
+    const result = await requestPasswordReset(recoveryEmail.value)
+    recoverySuccess.value =
+      result?.message ||
+      'If an active account exists for that email address, password reset instructions have been sent.'
+  } catch (error) {
+    recoveryError.value = extractAuthErrorMessage(
+      error,
+      'Unable to process your password reset request right now. Please try again.'
+    )
+  } finally {
+    isRecoverySubmitting.value = false
+  }
+}
+
+async function handleResetPasswordSubmit() {
+  if (isRecoverySubmitting.value) return
+  recoveryError.value = ''
+  recoverySuccess.value = ''
+
+  const validation = await resetFormRef.value?.validate()
+  if (validation && !validation.valid) return
+
+  isRecoverySubmitting.value = true
+  try {
+    const ready = await ensureBackendReadyForRecovery()
+    if (!ready) return
+
+    const result = await resetPassword({
+      token: recoveryToken.value,
+      email: recoveryEmail.value,
+      password: resetNewPassword.value,
+      passwordConfirmation: resetConfirmPassword.value,
+    })
+    email.value = recoveryEmail.value.trim()
+    resetNewPassword.value = ''
+    resetConfirmPassword.value = ''
+    recoveryToken.value = ''
+    recoveryDialog.value = false
+    infoMessage.value =
+      result?.message || 'Your password has been reset. Please sign in with your new password.'
+  } catch (error) {
+    recoveryError.value = extractAuthErrorMessage(
+      error,
+      'This password reset link is invalid or has expired.'
+    )
+  } finally {
+    isRecoverySubmitting.value = false
+  }
 }
 
 function handleRetryWakeup() {
@@ -349,7 +653,7 @@ function handleRetryWakeup() {
 }
 
 async function handleSignIn() {
-  if (isSubmitting.value) {
+  if (isSubmitting.value || rateLimitSeconds.value > 0) {
     return
   }
 
@@ -392,6 +696,8 @@ async function handleSignIn() {
     const parsed = parseApiError(error)
     if (parsed.isNetworkError || parsed.isTimeout) {
       errorMessage.value = "We're having trouble connecting to Resotel. Please try again."
+    } else if (parsed.isRateLimited) {
+      startRateLimitCountdown(parsed.retryAfter || 60)
     } else {
       errorMessage.value = extractAuthErrorMessage(error)
     }
@@ -403,11 +709,40 @@ async function handleSignIn() {
 
 onMounted(() => {
   startWakeup()
+
+  const reason = typeof route.query?.reason === 'string' ? route.query.reason : ''
+  if (reason === 'session_expired') {
+    infoMessage.value = 'Your session has expired. Please sign in again.'
+  } else if (reason === 'account_inactive') {
+    errorMessage.value = 'Your session ended. Please contact your Resotel administrator.'
+  }
+
+  const resetTokenParam = typeof route.query?.reset_token === 'string' ? route.query.reset_token.trim() : ''
+  const resetEmailParam = typeof route.query?.email === 'string' ? route.query.email.trim() : ''
+  if (resetTokenParam) {
+    recoveryMode.value = 'reset'
+    recoveryToken.value = resetTokenParam
+    recoveryEmail.value = resetEmailParam
+    recoveryError.value = ''
+    recoverySuccess.value = ''
+    recoveryDialog.value = true
+
+    const cleanedQuery = { ...route.query }
+    delete cleanedQuery.reset_token
+    delete cleanedQuery.email
+    router.replace({
+      name: 'Login',
+      query: Object.keys(cleanedQuery).length > 0 ? cleanedQuery : undefined,
+    })
+  }
 })
 
 onBeforeUnmount(() => {
   isUnmounted = true
+  clearRateLimitCountdown()
   password.value = ''
+  resetNewPassword.value = ''
+  resetConfirmPassword.value = ''
   stopWakeup()
 })
 </script>
@@ -652,6 +987,28 @@ onBeforeUnmount(() => {
 
 .login-card__alert {
   border-radius: 10px;
+}
+
+.login-recovery-card {
+  background-color: #0b1120 !important;
+  border: 1px solid #1e2a42;
+  border-radius: 16px !important;
+  color: #f8fafc !important;
+}
+
+.login-recovery-card__title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 500;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.login-recovery-card__desc {
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #cbd5e1;
 }
 
 /* Server Wake-Up States */

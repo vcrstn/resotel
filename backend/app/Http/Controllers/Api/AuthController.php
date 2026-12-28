@@ -5,16 +5,21 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
-use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\AuthAuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 
 class AuthController extends Controller
 {
+    /**
+     * Precomputed 12-round bcrypt dummy hash used when an email does not exist
+     * so failed login attempts execute comparable password-verification work.
+     */
+    private const DUMMY_PASSWORD_HASH = '$2y$12$yzLIj.vjyfA07.QSX/AuM.NDeambuyNFy7juBcYKgeQnbioRIQ302';
+
     public function login(LoginRequest $request): JsonResponse
     {
         $validated = $request->validated();
@@ -23,17 +28,21 @@ class AuthController extends Controller
             ->where('email', $validated['email'])
             ->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
-            $this->recordAuthAuditLog(
-                subjectId: 0,
+        $passwordMatches = $user
+            ? Hash::check($validated['password'], $user->password)
+            : (Hash::check($validated['password'], self::DUMMY_PASSWORD_HASH) && false);
+
+        if (! $user || ! $passwordMatches) {
+            AuthAuditLogger::record(
+                subjectId: $user?->id ?? 0,
                 event: 'auth.login_failed',
                 description: 'Failed login attempt.',
                 properties: [
-                    'email_hash' => hash('sha256', $validated['email']),
-                    'ip_address' => $request->ip(),
-                    'user_agent' => $this->truncateUserAgent($request->userAgent()),
+                    'email_hash' => AuthAuditLogger::hashIdentifier($validated['email']),
+                    'outcome' => 'failed',
                 ],
                 causerId: null,
+                request: $request,
             );
 
             return response()->json([
@@ -42,21 +51,21 @@ class AuthController extends Controller
         }
 
         if (! $user->isActive()) {
-            $this->recordAuthAuditLog(
+            AuthAuditLogger::record(
                 subjectId: $user->id,
                 event: 'auth.login_rejected_inactive',
                 description: 'Login rejected for inactive user account.',
                 properties: [
-                    'ip_address' => $request->ip(),
-                    'user_agent' => $this->truncateUserAgent($request->userAgent()),
+                    'email_hash' => AuthAuditLogger::hashIdentifier($validated['email']),
+                    'outcome' => 'rejected_inactive',
                 ],
                 causerId: $user->id,
+                request: $request,
             );
 
             return response()->json([
-                'message' => 'Your account is inactive. Please contact an administrator.',
-                'code' => 'account_inactive',
-            ], Response::HTTP_FORBIDDEN);
+                'message' => 'Invalid email or password.',
+            ], Response::HTTP_UNAUTHORIZED);
         }
 
         $rememberMe = (bool) ($validated['remember_me'] ?? false);
@@ -74,18 +83,19 @@ class AuthController extends Controller
             'last_login_at' => now(),
         ])->save();
 
-        $this->recordAuthAuditLog(
+        AuthAuditLogger::record(
             subjectId: $user->id,
             event: 'auth.login_succeeded',
             description: 'User authenticated successfully.',
             properties: [
-                'ip_address' => $request->ip(),
                 'device_name' => $deviceName,
                 'remember_me' => $rememberMe,
                 'token_id' => $token->accessToken->getKey(),
                 'token_expires_at' => $expiresAt->toIso8601String(),
+                'outcome' => 'succeeded',
             ],
             causerId: $user->id,
+            request: $request,
         );
 
         $user->loadMissing('roleDefinition.permissions');
@@ -118,57 +128,21 @@ class AuthController extends Controller
         $currentToken?->delete();
 
         if ($user) {
-            $this->recordAuthAuditLog(
+            AuthAuditLogger::record(
                 subjectId: $user->id,
                 event: 'auth.logout',
                 description: 'User signed out and revoked access token.',
                 properties: [
                     'token_id' => $tokenId,
-                    'ip_address' => $request->ip(),
+                    'outcome' => 'succeeded',
                 ],
                 causerId: $user->id,
+                request: $request,
             );
         }
 
         return response()->json([
             'message' => 'Signed out successfully.',
         ]);
-    }
-
-    /**
-     * Persist an authentication security audit record without ever disrupting auth enforcement.
-     *
-     * @param  array<string, mixed>  $properties
-     */
-    private function recordAuthAuditLog(
-        int $subjectId,
-        string $event,
-        string $description,
-        array $properties,
-        ?int $causerId,
-    ): void {
-        try {
-            ActivityLog::query()->create([
-                'subject_type' => User::class,
-                'subject_id' => $subjectId,
-                'event' => $event,
-                'description' => $description,
-                'properties' => $properties,
-                'causer_id' => $causerId,
-            ]);
-        } catch (Throwable $e) {
-            report($e);
-        }
-    }
-
-    private function truncateUserAgent(?string $userAgent): ?string
-    {
-        if ($userAgent === null) {
-            return null;
-        }
-
-        $trimmed = trim($userAgent);
-
-        return $trimmed === '' ? null : mb_substr($trimmed, 0, 255);
     }
 }

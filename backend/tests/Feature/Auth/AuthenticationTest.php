@@ -149,8 +149,9 @@ class AuthenticationTest extends TestCase
             'password' => 'ResotelPass!2026',
         ]);
 
-        $response->assertForbidden()
-            ->assertJsonPath('message', 'Your account is inactive. Please contact an administrator.');
+        $response->assertUnauthorized()
+            ->assertJsonPath('message', 'Invalid email or password.')
+            ->assertJsonMissingPath('code');
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
@@ -368,11 +369,12 @@ class AuthenticationTest extends TestCase
 
         $this->assertSame(2, ActivityLog::query()->where('event', 'auth.login_failed')->count());
 
-        // 2) Inactive-account login rejection logged
+        // 2) Inactive-account login rejection returns generic 401 and is audited internally
         $this->postJson('/api/auth/login', [
             'email' => $inactiveUser->email,
             'password' => $secretPassword,
-        ])->assertForbidden();
+        ])->assertUnauthorized()
+            ->assertJsonPath('message', 'Invalid email or password.');
 
         $this->assertDatabaseHas('activity_logs', [
             'subject_type' => User::class,

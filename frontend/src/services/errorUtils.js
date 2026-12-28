@@ -211,15 +211,27 @@ export function parseApiError(error, fallback = 'An unexpected error occurred. P
   }
 
   if (status === 429) {
+    const rawRetryAfter =
+      response?.data?.retry_after ??
+      response?.headers?.['retry-after'] ??
+      response?.headers?.['Retry-After']
+    const parsedRetry = Number.parseInt(String(rawRetryAfter ?? ''), 10)
+    const retryAfter = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : null
+    const friendlyMessage = retryAfter
+      ? `Too many attempts. Please wait ${retryAfter} seconds and try again.`
+      : rawMessage || 'Too many requests. Please wait a moment and try again.'
+
     return {
       status,
       code: 'TOO_MANY_REQUESTS',
-      message: rawMessage || 'Too many requests. Please wait a moment and try again.',
+      message: friendlyMessage,
       fieldErrors: {},
       firstFieldErrors: {},
       isUnauthorized: false,
       isForbidden: false,
       isValidationError: false,
+      isRateLimited: true,
+      retryAfter,
       isServerError: false,
       isNetworkError: false,
       isTimeout: false,

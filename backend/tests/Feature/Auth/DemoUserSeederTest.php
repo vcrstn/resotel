@@ -235,11 +235,12 @@ class DemoUserSeederTest extends TestCase
             'password' => 'ExistingPass!2026',
         ])->assertOk()->assertJsonPath('user.email', $existingUser->email);
 
-        // Inactive user remains unable to authenticate
+        // Inactive user remains unable to authenticate (returns generic 401 to prevent account enumeration)
         $this->postJson('/api/auth/login', [
             'email' => $inactiveUser->email,
             'password' => 'InactivePass!2026',
-        ])->assertForbidden();
+        ])->assertUnauthorized()
+            ->assertJsonPath('message', 'Invalid email or password.');
     }
 
     public function test_demo_accounts_enforce_exact_rbac_boundaries_across_modules(): void

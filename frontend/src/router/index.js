@@ -240,15 +240,21 @@ const router = createRouter({
 
 let isRedirectingToLogin = false
 
-setOnUnauthorizedHandler(() => {
+setOnUnauthorizedHandler((error) => {
   const current = router.currentRoute.value
   if (current?.name === 'Login' || isRedirectingToLogin) return
   isRedirectingToLogin = true
   const redirect = current?.fullPath && current.fullPath !== '/' ? current.fullPath : undefined
+  const reason =
+    error?.response?.data?.code === 'account_inactive' ? 'account_inactive' : 'session_expired'
+  const query = { reason }
+  if (redirect) {
+    query.redirect = redirect
+  }
   router
     .replace({
       name: 'Login',
-      query: redirect ? { redirect } : undefined,
+      query,
     })
     .finally(() => {
       isRedirectingToLogin = false

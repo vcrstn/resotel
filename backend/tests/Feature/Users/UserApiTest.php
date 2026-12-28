@@ -175,13 +175,13 @@ class UserApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['email']);
 
-        // Weak passwords & mismatched confirmation
+        // Weak passwords & mismatched confirmation (12-char min, rejects common/repeated passwords)
         $weakCases = [
-            ['password' => 'short1A', 'password_confirmation' => 'short1A'], // < 8 chars
-            ['password' => 'alllowercase123', 'password_confirmation' => 'alllowercase123'], // no uppercase
-            ['password' => 'ALLUPPERCASE123', 'password_confirmation' => 'ALLUPPERCASE123'], // no lowercase
-            ['password' => 'NoNumbersHere!', 'password_confirmation' => 'NoNumbersHere!'], // no numbers
-            ['password' => 'StrongPass123!', 'password_confirmation' => 'Mismatch123!'], // confirmation mismatch
+            ['password' => 'Short123!A', 'password_confirmation' => 'Short123!A'], // < 12 chars
+            ['password' => 'password123456', 'password_confirmation' => 'password123456'], // common password
+            ['password' => 'aaaaaaaaaaaa', 'password_confirmation' => 'aaaaaaaaaaaa'], // repeated characters
+            ['password' => '            ', 'password_confirmation' => '            '], // whitespace only
+            ['password' => 'StrongPassphrase2026!', 'password_confirmation' => 'MismatchPassphrase2026!'], // confirmation mismatch
         ];
 
         foreach ($weakCases as $idx => $creds) {

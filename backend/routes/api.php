@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\GuestController;
 use App\Http\Controllers\Api\HousekeepingController;
 use App\Http\Controllers\Api\InquiryController;
 use App\Http\Controllers\Api\MaintenanceController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PublicInquiryController;
 use App\Http\Controllers\Api\ReportController;
@@ -50,9 +51,19 @@ Route::prefix('auth')->group(function (): void {
         ->middleware('throttle:login')
         ->name('api.auth.login');
 
+    Route::post('/forgot-password', [PasswordResetController::class, 'forgotPassword'])
+        ->middleware('throttle:password-reset')
+        ->name('api.auth.forgot-password');
+
+    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])
+        ->middleware('throttle:password-reset')
+        ->name('api.auth.reset-password');
+
     Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/me', [AuthController::class, 'me'])
             ->name('api.auth.me');
+        Route::post('/password', [PasswordResetController::class, 'changePassword'])
+            ->name('api.auth.password.update');
     });
 
     Route::post('/logout', [AuthController::class, 'logout'])

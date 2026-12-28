@@ -14,6 +14,8 @@ return [
     'auth' => [
         'default_token_ttl_minutes' => (int) env('RESOTEL_AUTH_TOKEN_TTL_MINUTES', 1440), // 24 hours
         'remember_token_ttl_minutes' => (int) env('RESOTEL_AUTH_REMEMBER_TTL_MINUTES', 43200), // 30 days
+        'inactivity_timeout_minutes' => (int) env('RESOTEL_AUTH_INACTIVITY_TIMEOUT_MINUTES', 120), // 2 hours
+        'frontend_url' => rtrim((string) env('FRONTEND_URL', env('APP_URL', 'http://localhost:5173')), '/'),
     ],
 
     /*

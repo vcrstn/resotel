@@ -136,10 +136,10 @@ configureApiAuth({
     }
     return token.value
   },
-  onUnauthorized: () => {
+  onUnauthorized: (error) => {
     clearAuth()
     if (unauthorizedCallback) {
-      unauthorizedCallback()
+      unauthorizedCallback(error)
     }
   },
 })
@@ -314,6 +314,25 @@ export function useAuth() {
     }
   }
 
+  async function requestPasswordReset(email) {
+    const response = await api.post('/auth/forgot-password', {
+      email: String(email || '').trim(),
+    })
+
+    return response?.data
+  }
+
+  async function resetPassword({ token: resetToken, email, password, passwordConfirmation }) {
+    const response = await api.post('/auth/reset-password', {
+      token: String(resetToken || '').trim(),
+      email: String(email || '').trim(),
+      password: String(password || ''),
+      password_confirmation: String(passwordConfirmation || ''),
+    })
+
+    return response?.data
+  }
+
   return {
     user,
     token,
@@ -332,5 +351,7 @@ export function useAuth() {
     ensureAuth,
     logout,
     clearAuth,
+    requestPasswordReset,
+    resetPassword,
   }
 }

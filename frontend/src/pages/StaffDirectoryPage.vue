@@ -1349,9 +1349,10 @@ const accountRules = {
     (v) => ['manager', 'front_desk'].includes(v) || 'Select Hotel Manager or Front Desk Staff.',
   ],
   password: [
-    (v) => Boolean(v && String(v).length >= 8) || 'Password must be at least 8 characters.',
-    (v) => (/[a-z]/.test(String(v || '')) && /[A-Z]/.test(String(v || ''))) || 'Include both uppercase and lowercase letters.',
-    (v) => /\d/.test(String(v || '')) || 'Include at least one number.',
+    (v) =>
+      Boolean(v && String(v).trim().length >= 12) ||
+      'Password must be at least 12 characters (passphrases supported).',
+    (v) => String(v || '').length <= 128 || 'Password must not exceed 128 characters.',
   ],
   passwordConfirmation: [
     (v) => Boolean(v) || 'Please confirm the password.',

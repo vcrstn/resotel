@@ -5,9 +5,9 @@ namespace App\Http\Requests\Users;
 use App\Enums\StaffDepartment;
 use App\Enums\UserRole;
 use App\Models\StaffProfile;
+use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 
 class StoreUserRequest extends FormRequest
@@ -59,12 +59,7 @@ class StoreUserRequest extends FormRequest
                 'max:160',
                 Rule::unique('users', 'email'),
             ],
-            'password' => [
-                'required',
-                'string',
-                'confirmed',
-                Password::min(8)->mixedCase()->numbers(),
-            ],
+            'password' => PasswordPolicy::rules(),
             'role' => [
                 'required',
                 'string',

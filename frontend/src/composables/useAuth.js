@@ -188,12 +188,18 @@ export function useAuth() {
 
     isLoading.value = true
     try {
-      const response = await api.post('/auth/login', {
-        email: String(email || '').trim(),
-        password: String(password || ''),
-        remember_me: Boolean(shouldRemember),
-        device_name: 'Resotel Web',
-      })
+      const response = await api.post(
+        '/auth/login',
+        {
+          email: String(email || '').trim(),
+          password: String(password || ''),
+          remember_me: Boolean(shouldRemember),
+          device_name: 'Resotel Web',
+        },
+        {
+          timeout: 90000,
+        }
+      )
 
       const payload = response?.data
       if (!payload?.token || !payload?.user) {

@@ -74,6 +74,67 @@
       <section class="login-card" aria-labelledby="login-card-title">
         <h2 id="login-card-title" class="login-card__title">Welcome back</h2>
 
+        <!-- Server Wake-Up Loading Panel (Cold Start) -->
+        <div
+          v-if="showWakeupPanel"
+          class="login-wakeup-panel"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="login-wakeup-panel__header">
+            <v-progress-circular
+              indeterminate
+              size="24"
+              width="2.5"
+              color="#E5B45C"
+              class="flex-shrink-0"
+              aria-hidden="true"
+            />
+            <div class="login-wakeup-panel__titles">
+              <div class="login-wakeup-panel__heading">Waking up Resotel...</div>
+              <p class="login-wakeup-panel__desc">
+                Our servers are starting up. This may take up to a minute on your first visit.
+              </p>
+            </div>
+          </div>
+          <div class="login-wakeup-panel__status">
+            <span class="login-wakeup-panel__dot" aria-hidden="true" />
+            <span>{{ wakeupStatusMessage }}</span>
+          </div>
+        </div>
+
+        <!-- Brief Server Ready Confirmation -->
+        <div
+          v-else-if="showReadyNotice"
+          class="login-wakeup-ready"
+          role="status"
+          aria-live="polite"
+        >
+          <v-icon icon="mdi-check-circle-outline" size="18" color="#4ADE80" aria-hidden="true" />
+          <span>Resotel is ready.</span>
+        </div>
+
+        <!-- Server Connection Timeout / Failure Panel -->
+        <div
+          v-else-if="isWakeupFailed"
+          class="login-wakeup-error"
+          role="alert"
+        >
+          <div class="login-wakeup-error__body">
+            <v-icon icon="mdi-server-network-off" size="18" color="#FCA5A5" class="flex-shrink-0" aria-hidden="true" />
+            <span>We're having trouble connecting to Resotel. Please try again.</span>
+          </div>
+          <v-btn
+            type="button"
+            size="small"
+            variant="outlined"
+            class="login-wakeup-retry-btn"
+            @click="handleRetryWakeup"
+          >
+            Retry
+          </v-btn>
+        </div>
+
         <v-alert
           v-if="errorMessage"
           type="error"
@@ -198,6 +259,18 @@
             :disabled="isSubmitting"
           >
             SIGN IN
+            <template v-if="isWaitingForServer" #loader>
+              <span class="login-submit-btn__loader">
+                <v-progress-circular
+                  indeterminate
+                  size="16"
+                  width="2"
+                  color="#080d1a"
+                  aria-hidden="true"
+                />
+                <span>WAKING UP SERVER...</span>
+              </span>
+            </template>
           </v-btn>
         </v-form>
 
@@ -212,17 +285,30 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import loginBg from '@/assets/login-bg.jpg'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { extractAuthErrorMessage, useAuth } from '@/composables/useAuth'
+import { useServerWakeup } from '@/composables/useServerWakeup'
+import { parseApiError } from '@/services/errorUtils'
 
 const featurePills = ['RESERVATIONS', 'GUEST OPS', 'PAYMENTS', 'REAL-TIME']
 
 const route = useRoute()
 const router = useRouter()
 const { login } = useAuth()
+const {
+  statusMessage: wakeupStatusMessage,
+  showWakeupPanel,
+  showReadyNotice,
+  isReady: isServerReady,
+  isFailed: isWakeupFailed,
+  start: startWakeup,
+  retry: retryWakeup,
+  stop: stopWakeup,
+  waitUntilReady,
+} = useServerWakeup()
 
 const loginFormRef = ref(null)
 const email = ref('')
@@ -230,8 +316,10 @@ const password = ref('')
 const showPassword = ref(false)
 const rememberMe = ref(false)
 const isSubmitting = ref(false)
+const isWaitingForServer = ref(false)
 const errorMessage = ref('')
 const infoMessage = ref('')
+let isUnmounted = false
 
 const emailRules = [
   (value) => Boolean(value && value.trim()) || 'Email address is required.',
@@ -255,7 +343,16 @@ function handleForgotPassword() {
   infoMessage.value = 'Please contact your Resotel system administrator to reset your account password.'
 }
 
+function handleRetryWakeup() {
+  errorMessage.value = ''
+  retryWakeup()
+}
+
 async function handleSignIn() {
+  if (isSubmitting.value) {
+    return
+  }
+
   errorMessage.value = ''
   infoMessage.value = ''
 
@@ -266,19 +363,53 @@ async function handleSignIn() {
 
   isSubmitting.value = true
   try {
+    if (!isServerReady.value) {
+      isWaitingForServer.value = true
+      const ready = await waitUntilReady()
+      isWaitingForServer.value = false
+
+      if (isUnmounted) {
+        return
+      }
+
+      if (!ready) {
+        return
+      }
+    }
+
     await login({
       email: email.value,
       password: password.value,
       rememberMe: rememberMe.value,
     })
-    password.value = ''
     await router.replace(resolveRedirectTarget())
+    password.value = ''
   } catch (error) {
-    errorMessage.value = extractAuthErrorMessage(error)
+    if (isUnmounted) {
+      return
+    }
+
+    const parsed = parseApiError(error)
+    if (parsed.isNetworkError || parsed.isTimeout) {
+      errorMessage.value = "We're having trouble connecting to Resotel. Please try again."
+    } else {
+      errorMessage.value = extractAuthErrorMessage(error)
+    }
   } finally {
+    isWaitingForServer.value = false
     isSubmitting.value = false
   }
 }
+
+onMounted(() => {
+  startWakeup()
+})
+
+onBeforeUnmount(() => {
+  isUnmounted = true
+  password.value = ''
+  stopWakeup()
+})
 </script>
 
 <style scoped>
@@ -410,13 +541,14 @@ async function handleSignIn() {
   background-image: linear-gradient(
     105deg,
     #e5b45c 0%,
-    #e5b45c 38%,
+    #e5b45c 40%,
     #f9e2b3 50%,
-    #e5b45c 62%,
+    #e5b45c 60%,
     #e5b45c 100%
   );
-  background-size: 260% 100%;
-  background-position: 120% center;
+  background-size: 200% 100%;
+  background-position: 100% center;
+  background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -520,6 +652,136 @@ async function handleSignIn() {
 
 .login-card__alert {
   border-radius: 10px;
+}
+
+/* Server Wake-Up States */
+.login-wakeup-panel {
+  margin-bottom: 22px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(20, 34, 71, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+  border: 1px solid rgba(229, 180, 92, 0.36);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+}
+
+.login-wakeup-panel__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.login-wakeup-panel__titles {
+  min-width: 0;
+}
+
+.login-wakeup-panel__heading {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #f8fafc;
+  letter-spacing: 0.01em;
+}
+
+.login-wakeup-panel__desc {
+  margin: 4px 0 0;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.login-wakeup-panel__status {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(229, 180, 92, 0.18);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: #e5b45c;
+  letter-spacing: 0.02em;
+}
+
+.login-wakeup-panel__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #e5b45c;
+  flex-shrink: 0;
+  animation: wakeupPulse 1.6s ease-in-out infinite;
+}
+
+.login-wakeup-ready {
+  margin-bottom: 20px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background-color: rgba(20, 34, 71, 0.72);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.login-wakeup-error {
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: rgba(127, 29, 29, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login-wakeup-error__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #fecaca;
+}
+
+.login-wakeup-retry-btn {
+  align-self: flex-start;
+  border-color: rgba(229, 180, 92, 0.6) !important;
+  color: #e5b45c !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+.login-wakeup-retry-btn:hover {
+  background-color: rgba(229, 180, 92, 0.12) !important;
+}
+
+@keyframes wakeupPulse {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-wakeup-panel__dot {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 .login-field-group {
@@ -752,6 +1014,12 @@ async function handleSignIn() {
   display: none;
 }
 
+.login-submit-btn__loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* Card Footer */
 .login-card__footer {
   margin-top: 32px;
@@ -844,11 +1112,11 @@ async function handleSignIn() {
 
 @keyframes goldTextShimmer {
   0%,
-  72% {
-    background-position: 130% center;
+  45% {
+    background-position: 100% center;
   }
   100% {
-    background-position: -30% center;
+    background-position: 0% center;
   }
 }
 
@@ -875,7 +1143,7 @@ async function handleSignIn() {
   }
 
   .login-hero-panel__accent {
-    animation: goldTextShimmer 7s ease-in-out 1.1s infinite;
+    animation: goldTextShimmer 3.6s ease-in-out 0.6s infinite;
   }
 }
 

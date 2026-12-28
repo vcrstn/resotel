@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -19,6 +20,13 @@ use Tests\TestCase;
 class LoginSecurityHardeningTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::flush();
+    }
 
     public function test_generic_authentication_error_prevents_account_enumeration(): void
     {
@@ -431,5 +439,198 @@ class LoginSecurityHardeningTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
             ->getJson('/api/auth/me')
             ->assertOk();
+    }
+
+    public function test_login_rate_limiter_isolates_ips_matches_retry_after_and_counts_successful_logins(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'isolated.rl@resotel.hotel',
+            'password' => 'StrongPassphrase2026',
+            'is_active' => true,
+        ]);
+
+        $ipA = '203.0.113.10';
+        $ipB = '198.51.100.20';
+
+        // 1) First 5 failed attempts from IP A decrement remaining from 4 -> 0
+        for ($i = 0; $i < 5; $i++) {
+            $response = $this->withServerVariables(['REMOTE_ADDR' => $ipA])
+                ->postJson('/api/auth/login', [
+                    'email' => '  ISOLATED.RL@RESOTEL.HOTEL  ',
+                    'password' => 'WrongPassword123!',
+                ]);
+
+            $response->assertUnauthorized()
+                ->assertExactJson(['message' => 'Invalid email or password.'])
+                ->assertHeader('X-RateLimit-Limit', '5')
+                ->assertHeader('X-RateLimit-Remaining', (string) (4 - $i));
+        }
+
+        // 2) 6th attempt from IP A returns 429 with matching Retry-After header and JSON retry_after
+        $blocked = $this->withServerVariables(['REMOTE_ADDR' => $ipA])
+            ->postJson('/api/auth/login', [
+                'email' => $user->email,
+                'password' => 'StrongPassphrase2026',
+            ]);
+
+        $blocked->assertTooManyRequests()
+            ->assertHeader('Retry-After');
+
+        $headerRetryAfter = (int) $blocked->headers->get('Retry-After');
+        $jsonRetryAfter = (int) $blocked->json('retry_after');
+        $this->assertGreaterThan(0, $headerRetryAfter);
+        $this->assertSame($headerRetryAfter, $jsonRetryAfter);
+
+        // 3) Different IP (IP B) does NOT share IP A's email/IP limiter and counts successful logins consistently
+        for ($i = 0; $i < 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ipB])
+                ->postJson('/api/auth/login', [
+                    'email' => $user->email,
+                    'password' => 'StrongPassphrase2026',
+                ])
+                ->assertOk()
+                ->assertHeader('X-RateLimit-Remaining', (string) (4 - $i));
+        }
+
+        // 6th attempt from IP B (even with valid credentials) is blocked at 429
+        $this->withServerVariables(['REMOTE_ADDR' => $ipB])
+            ->postJson('/api/auth/login', [
+                'email' => $user->email,
+                'password' => 'StrongPassphrase2026',
+            ])
+            ->assertTooManyRequests();
+    }
+
+    public function test_login_ip_wide_limit_blocks_21st_attempt_independently_of_email_limit(): void
+    {
+        $attackerIp = '203.0.113.99';
+        $otherIp = '198.51.100.99';
+
+        for ($i = 1; $i <= 20; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => $attackerIp])
+                ->postJson('/api/auth/login', [
+                    'email' => "ipwide{$i}@resotel.hotel",
+                    'password' => 'WrongPassword123!',
+                ])
+                ->assertUnauthorized();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => $attackerIp])
+            ->postJson('/api/auth/login', [
+                'email' => 'ipwide21@resotel.hotel',
+                'password' => 'WrongPassword123!',
+            ])
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After')
+            ->assertJsonStructure(['message', 'retry_after']);
+
+        // Unrelated IP remains unaffected
+        $this->withServerVariables(['REMOTE_ADDR' => $otherIp])
+            ->postJson('/api/auth/login', [
+                'email' => 'ipwide21@resotel.hotel',
+                'password' => 'WrongPassword123!',
+            ])
+            ->assertUnauthorized();
+    }
+
+    public function test_login_rate_limiter_stays_consistent_across_rotating_cloudflare_and_render_proxy_hops(): void
+    {
+        $realClientIp = '203.0.113.42';
+        $renderIngressIp = '10.20.30.40';
+        $rotatingCloudflareEdges = [
+            '172.70.10.1',
+            '162.158.50.2',
+            '108.162.215.3',
+            '104.24.10.4',
+            '172.70.10.5',
+            '162.158.50.6',
+        ];
+
+        for ($i = 0; $i < 5; $i++) {
+            $response = $this->withServerVariables(['REMOTE_ADDR' => $renderIngressIp])
+                ->withHeaders([
+                    'X-Forwarded-For' => "{$realClientIp}, {$rotatingCloudflareEdges[$i]}",
+                    'X-Forwarded-Proto' => 'https',
+                ])
+                ->postJson('/api/auth/login', [
+                    'email' => 'render.proxy@resotel.hotel',
+                    'password' => 'WrongPassword123!',
+                ]);
+
+            $response->assertUnauthorized()
+                ->assertHeader('X-RateLimit-Limit', '5')
+                ->assertHeader('X-RateLimit-Remaining', (string) (4 - $i));
+        }
+
+        // 6th attempt via yet another Cloudflare edge IP hits the same real-client bucket -> 429
+        $blocked = $this->withServerVariables(['REMOTE_ADDR' => $renderIngressIp])
+            ->withHeaders([
+                'X-Forwarded-For' => "{$realClientIp}, {$rotatingCloudflareEdges[5]}",
+                'X-Forwarded-Proto' => 'https',
+            ])
+            ->postJson('/api/auth/login', [
+                'email' => 'render.proxy@resotel.hotel',
+                'password' => 'WrongPassword123!',
+            ]);
+
+        $blocked->assertTooManyRequests()
+            ->assertHeader('Retry-After')
+            ->assertJsonStructure(['message', 'retry_after']);
+
+        $this->assertSame(
+            (int) $blocked->headers->get('Retry-After'),
+            (int) $blocked->json('retry_after')
+        );
+    }
+
+    public function test_spoofed_client_forwarded_headers_cannot_bypass_login_rate_limiter_and_distinct_clients_stay_isolated(): void
+    {
+        $renderIngressIp = '10.20.30.40';
+        $cloudflareEdgeIp = '172.70.10.1';
+        $attackerRealIp = '203.0.113.55';
+        $legitClientIp = '198.51.100.60';
+
+        // Attacker rotates leftmost spoofed X-Forwarded-For and CF-Connecting-IP on every request
+        for ($i = 0; $i < 5; $i++) {
+            $spoofedIp = '192.0.2.'.(10 + $i);
+
+            $this->withServerVariables(['REMOTE_ADDR' => $renderIngressIp])
+                ->withHeaders([
+                    'X-Forwarded-For' => "{$spoofedIp}, {$attackerRealIp}, {$cloudflareEdgeIp}",
+                    'CF-Connecting-IP' => $spoofedIp,
+                    'True-Client-IP' => $spoofedIp,
+                ])
+                ->postJson('/api/auth/login', [
+                    'email' => 'spoof.target@resotel.hotel',
+                    'password' => 'WrongPassword123!',
+                ])
+                ->assertUnauthorized()
+                ->assertHeader('X-RateLimit-Remaining', (string) (4 - $i));
+        }
+
+        // 6th attempt with another spoofed IP still resolves to attackerRealIp -> 429
+        $this->withServerVariables(['REMOTE_ADDR' => $renderIngressIp])
+            ->withHeaders([
+                'X-Forwarded-For' => "192.0.2.99, {$attackerRealIp}, {$cloudflareEdgeIp}",
+                'CF-Connecting-IP' => '192.0.2.99',
+                'True-Client-IP' => '192.0.2.99',
+            ])
+            ->postJson('/api/auth/login', [
+                'email' => 'spoof.target@resotel.hotel',
+                'password' => 'WrongPassword123!',
+            ])
+            ->assertTooManyRequests();
+
+        // Legitimate client behind the exact same Cloudflare edge IP & Render ingress is unaffected
+        $this->withServerVariables(['REMOTE_ADDR' => $renderIngressIp])
+            ->withHeaders([
+                'X-Forwarded-For' => "{$legitClientIp}, {$cloudflareEdgeIp}",
+            ])
+            ->postJson('/api/auth/login', [
+                'email' => 'spoof.target@resotel.hotel',
+                'password' => 'WrongPassword123!',
+            ])
+            ->assertUnauthorized()
+            ->assertHeader('X-RateLimit-Remaining', '4');
     }
 }

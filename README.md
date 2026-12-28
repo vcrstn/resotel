@@ -68,7 +68,7 @@ All modules below are implemented across both the Laravel API and the Vue 3 fron
 
 | Technology | Version / Purpose |
 |---|---|
-| PHP | `^8.3` (`php:8.4-fpm-alpine` in Docker to satisfy locked Symfony v8.2 packages) |
+| PHP | `>= 8.4.1` (`composer.json` declares `^8.3`; `composer.lock` locks Symfony v8.2 packages requiring `>= 8.4.1`; Docker uses `php:8.4-fpm-alpine`) |
 | Laravel Framework | `^13.0` — RESTful API backend |
 | Laravel Sanctum | `^4.0` — Bearer token API authentication |
 | Laravel Tinker | `^3.0` — Interactive console |
@@ -136,11 +136,19 @@ Resotel uses a decoupled SPA + REST API architecture. The Vue 3 frontend communi
 
 ```mermaid
 flowchart LR
-    Visitor["Public Visitor / Browser"] --> FE["Vue 3 + Vuetify 3 SPA<br/>(Vercel / Vite :5173)"]
+    Visitor["Public Visitor / Browser"] --> FE["Vue 3 + Vuetify 3 SPA<br/>Prod: Vercel HTTPS<br/>Local: Vite :5173"]
     Staff["Staff User<br/>(Admin / Manager / Front Desk)"] --> FE
-    FE -->|"HTTPS JSON API<br/>(Bearer Token for staff)"| API["Laravel 13 REST API<br/>(Render Docker / :8000)"]
-    API --> DB[("MySQL 8.0 / TiDB Cloud<br/>Relational Database")]
+    FE -->|"HTTPS / JSON API<br/>(Bearer Token for staff)"| API["Laravel 13 REST API<br/>Prod: Render HTTPS ($PORT, default 10000)<br/>Local: Artisan Serve :8000"]
+    API --> DB[("MySQL 8.0 (Local) /<br/>TiDB Cloud Starter (Prod)")]
 ```
+
+### Local vs. Production Ports
+
+| Component | Local Development | Production |
+|---|---|---|
+| **Frontend (Vue 3 / Vite)** | `http://localhost:5173` (`frontend/vite.config.js`, port `5173`) | `https://resotel-beta.vercel.app/` (Vercel HTTPS) |
+| **Backend (Laravel API)** | `http://localhost:8000` / `http://127.0.0.1:8000` (`php artisan serve`, port `8000`) | `https://resotel-api.onrender.com/api` (Render HTTPS; container Nginx listens on `$PORT`, default `10000` in `backend/Dockerfile`) |
+| **Database** | MySQL 8.0 (`127.0.0.1:3306` or Docker service) | TiDB Cloud Starter (configured via Render environment variables) |
 
 ### API Route Groups (`backend/routes/api.php`)
 
@@ -155,7 +163,7 @@ flowchart LR
 | `/api/room-types` | Sanctum + Active | Room category CRUD |
 | `/api/rooms` | Sanctum + Active | Physical room inventory, status transitions, logs |
 | `/api/guests` | Sanctum + Active | Guest directory and guarded deletion |
-| `/api/reservations` | Sanctum + Active | Availability, booking CRUD, cancel, check-in/out, payments |
+| `/api/reservations` | Sanctum + Active | Availability, booking CRUD, cancel, check-in/out, reservation payments |
 | `/api/inquiries` | Sanctum + Active | Staff inquiry listing, filtering, status/notes updates |
 | `/api/front-desk` | Sanctum + Active | Arrivals, in-house, and departures queues |
 | `/api/payments` | Sanctum + Active | Payment listing, detail, refund, and void |
@@ -163,6 +171,17 @@ flowchart LR
 | `/api/maintenance-requests` | Sanctum + Active | Repair workflow and verification/closure |
 | `/api/reports` | Sanctum + Active | Analytics endpoints and throttled CSV exports |
 | `/api/settings` | Sanctum + Active | Grouped hotel settings |
+
+#### Payment API Endpoints (`auth:sanctum` + `active`)
+
+| Method & Endpoint | Required Permission | Purpose |
+|---|---|---|
+| `GET /api/reservations/{reservation}/payments` | `payments.view` | List payment records for a reservation |
+| `POST /api/reservations/{reservation}/payments` | `payments.record` | Record a payment for a reservation |
+| `GET /api/payments` | `payments.view` | List payment records |
+| `GET /api/payments/{payment}` | `payments.view` | View a single payment record |
+| `POST /api/payments/{payment}/refund` | `payments.refund` | Issue a refund for a payment |
+| `POST /api/payments/{payment}/void` | `payments.void` | Void a payment record |
 
 ---
 
@@ -218,7 +237,7 @@ Resotel/
 ## Prerequisites
 
 - **Git**
-- **PHP 8.3+** *(note: `backend/composer.lock` locks Symfony v8.2 packages requiring PHP `>= 8.4.1`, so PHP 8.4+ is recommended and used in `backend/Dockerfile`)*
+- **PHP 8.4.1+** *(while `backend/composer.json` declares `^8.3`, `backend/composer.lock` locks Symfony v8.2 packages requiring `>= 8.4.1`; `backend/Dockerfile` uses `php:8.4-fpm-alpine`)*
 - **Composer 2**
 - **Node.js** and **npm** (for Vite 6 / Vue 3 frontend)
 - **MySQL 8.0-compatible database** (local MySQL 8.0, Docker MySQL, or TiDB Cloud)
@@ -465,7 +484,11 @@ Never commit production `.env` files, database credentials, SSL keys, or `APP_KE
 ## Design and Branding
 
 - **Tagline:** Stay. Relax. Reconnect.
-- **Brand Colors:** Navy Blue (`#142247`), Gold (`#EFBF04`)
+- **Primary Brand Palette:**
+  - Navy: `#142247`
+  - Gold: `#E5B45C`
+  - Dark background: `#111C2B`
+  - Light background: `#F5F6F8`
 - **Theme Support:** Light and dark modes across the staff portal.
 
 ---

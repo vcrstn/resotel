@@ -2,21 +2,51 @@
 
 > **Stay. Relax. Reconnect.**
 
-Resotel is a web-based Hotel Reservation Management System designed to streamline hotel operations through a centralized platform for room management, guest records, reservations, payments, and front-desk activities.
+Resotel is a full-stack Hotel Reservation Management System that centralizes room inventory, guest profiles, reservations, payments, front-desk operations, housekeeping, maintenance, staff directory records, and public reservation inquiries.
 
-The project uses a Vue.js frontend, a Laravel RESTful API backend, and a MySQL relational database.
+It uses a **Vue 3 + Vuetify 3** single-page application frontend, a **Laravel 13 RESTful API** backend with **Sanctum** authentication and database-driven RBAC, and a **MySQL 8.0-compatible** relational database (**TiDB Cloud Starter** in production).
 
 ---
 
-## Project Objectives
+## Accessing the Live System
 
-- Centralize hotel room, guest, and reservation records.
-- Simplify room availability monitoring and booking management.
-- Support payment recording, partial payments, refunds, and void transactions.
-- Streamline guest arrivals, room assignments, check-in, and check-out.
-- Apply role-based access control to hotel operations.
-- Support housekeeping and maintenance workflows.
-- Provide a modern, responsive administrative interface.
+Groupmates, testers, and evaluators can access the deployed application using the links below:
+
+| Service | URL |
+|---|---|
+| **Public Website** | https://resotel-beta.vercel.app/ |
+| **Staff Login** | https://resotel-beta.vercel.app/login |
+| **Backend API** | https://resotel-api.onrender.com/api |
+| **API Health Check** | https://resotel-api.onrender.com/api/health |
+
+### Getting Started (Live Demo)
+
+1. Open the **Public Website** at https://resotel-beta.vercel.app/.
+2. Submit a test inquiry from the Reservation Inquiry section if testing the public flow. Inquiries are **requests only** and are **not** automatically confirmed reservations.
+3. Click **Staff Login** (or go directly to https://resotel-beta.vercel.app/login) to open the staff portal.
+4. Sign in using the account credentials provided privately by the project administrator. There is **no public staff self-registration**.
+5. Available sidebar modules and actions depend on the permissions assigned to your account's role.
+
+> **Note on startup time:** The backend runs on a Render free-tier web service and may take a short time to wake up after periods of inactivity. If the first request feels slow, wait a few seconds or open the [API Health Check](https://resotel-api.onrender.com/api/health) first.
+
+---
+
+## Key Features
+
+All modules below are implemented across both the Laravel API and the Vue 3 frontend:
+
+- **Staff Authentication & RBAC** — Laravel Sanctum Bearer token authentication with configurable token expiration, active-account enforcement, login rate limiting, security audit logging, and database-driven role-based permissions.
+- **Dashboard** — Operational overview with KPIs, reservation activity, room availability summary, financial net revenue, and recent reservations (with least-privilege guest identity fields).
+- **Reservations & Availability** — Multi-room, multi-guest booking creation, date-based availability checks (preventing overlapping stays), updates with grandfathered room-rate snapshots, and cancellation with reason tracking.
+- **Room & Room Type Management** — CRUD for bookable room categories and physical room inventory, validated room status lifecycle transitions, and room status logs.
+- **Guest Management** — Guest directory, stay history indicators, search/filtering, and guarded deletion when linked to reservations or payments.
+- **Payments** — Full and partial payment recording, integer-centavo calculations, refunds, voids, duplicate-reference prevention, bidirectional audit reconciliation, and reservation locking.
+- **Check-In & Check-Out (Front Desk)** — Arrivals, in-house guests, departures queues, physical room assignment, check-in (`Available → Occupied`), check-out (`Occupied → Cleaning` with automatic unassigned housekeeping task creation), and authorized unpaid-checkout overrides.
+- **Staff Directory & Admin-Only Account Provisioning** — Employee directory supporting non-login Housekeeping and Maintenance staff, plus an Admin-only **Create Login Account** workflow (`POST /api/users`) to provision **Hotel Manager** or **Front Desk Staff** accounts with optional atomic linking to eligible unlinked profiles.
+- **Housekeeping** — Cleaning task creation, staff assignment (Manager/Admin), start, reported completion, room readiness inspection, and cancellation.
+- **Maintenance** — Guest room and common-area maintenance requests, staff assignment (Manager/Admin), progress/completion logging, verification/closure, and cancellation.
+- **Reports & Settings** — Reservation, revenue, occupancy, and guest analytics with rate-limited CSV exports (`reports.export`), plus grouped hotel settings (Admin read/write, Manager read-only).
+- **Public Landing Page & Reservation Inquiry Workflow** — Public hospitality showcase with a rate-limited, honeypot-protected inquiry form and a staff-side Inquiries workspace to filter, search, update follow-up status, and record internal notes.
 
 ---
 
@@ -24,134 +54,115 @@ The project uses a Vue.js frontend, a Laravel RESTful API backend, and a MySQL r
 
 ### Frontend
 
-| Technology | Purpose |
+| Technology | Version / Purpose |
 |---|---|
-| Vue 3 | Frontend framework |
-| Composition API | Component logic |
-| JavaScript (ES Modules) | Application language |
-| Vite | Development server and build tool |
-| Vuetify 3 | UI component framework |
-| Vue Router 4 | Client-side routing |
-| Axios | HTTP client |
-| Material Design Icons | Interface icons |
+| Vue 3 | `^3.5.13` — Frontend framework (Composition API) |
+| Vite | `^6.0.5` — Dev server and production bundler |
+| Vuetify 3 | `^3.7.6` — UI component framework with light/dark themes |
+| Vue Router 4 | `^4.5.0` — Client-side routing with auth & permission guards |
+| Axios | `^1.7.9` — REST API client with Bearer token and session handling |
+| GSAP | `^3.15.1` — Landing page animations |
+| Material Design Icons | `@mdi/font ^7.4.47` — Iconography |
 
 ### Backend
 
+| Technology | Version / Purpose |
+|---|---|
+| PHP | `^8.3` (`php:8.4-fpm-alpine` in Docker to satisfy locked Symfony v8.2 packages) |
+| Laravel Framework | `^13.0` — RESTful API backend |
+| Laravel Sanctum | `^4.0` — Bearer token API authentication |
+| Laravel Tinker | `^3.0` — Interactive console |
+| PHPUnit | `^12.5.12` — Automated feature and unit testing |
+| Laravel Pint | `^1.27` — PHP code style formatter |
+
+### Database & Deployment Infrastructure
+
 | Technology | Purpose |
 |---|---|
-| Laravel 13 | Backend framework |
-| PHP 8.3+ | Backend programming language |
-| Laravel Sanctum | API authentication |
-| MySQL 8.0 | Relational database |
-| Eloquent ORM | Database interaction |
-| RESTful API | Frontend-backend communication |
-| PHPUnit | Automated testing |
-| Laravel Pint | Code formatting |
+| MySQL 8.0 / TiDB Cloud Starter | Relational database (MySQL 8.0 local, TiDB Cloud Starter production) |
+| Docker, Nginx, PHP-FPM, Supervisor | Containerized backend runtime (`backend/Dockerfile`, `backend/docker/`) |
+| Render | Production backend API hosting |
+| Vercel | Production frontend SPA hosting |
 
 ---
 
-## System Modules
+## System Roles and Permissions
 
-1. **Dashboard** — Operational overview, room statistics, reservation activity, guest information, and revenue summaries.
-2. **Room Management** — Room records, room types, availability, and room status tracking.
-3. **Guest Management** — Guest profiles and information associated with reservations.
-4. **Reservation Management** — Reservation creation, updates, cancellation, guest associations, room assignments, and availability validation.
-5. **Payment Management** — Payment recording, partial and full payments, refunds, voids, and payment status tracking.
-6. **Front Desk Operations** — Arrivals, physical room assignments, check-in, in-house guest monitoring, departures, and check-out.
-7. **Housekeeping** — Cleaning task assignment, progress tracking, room inspections, and room readiness management.
-8. **Maintenance** — Maintenance requests, repair tracking, and room maintenance management.
-9. **Reports** — Reporting and operational summaries.
-10. **Settings** — System configuration and administrative preferences.
+Resotel uses **database-driven RBAC** seeded by `backend/database/seeders/RolePermissionSeeder.php`. There are **3 system login roles** and **46 permissions** total. Housekeeping and Maintenance personnel exist as non-login employee records in `staff_profiles` and do not receive system login accounts.
 
----
+| Role | Slug | Seeded Permissions | Access Summary |
+|---|---|---|---|
+| **System Admin** | `admin` | **46 / 46** | Full access, including system settings updates, creating Hotel Manager and Front Desk login accounts (`users.create`), user/role management permissions, and all operational modules. |
+| **Hotel Manager** | `manager` | **40 / 46** | Hotel-wide operations: Dashboard, Inquiries, Reservations, Guests, Rooms/Room Types, Payments (incl. refunds & voids), Housekeeping/Maintenance assignment & verification, Staff Directory CRUD (cannot link/unlink `user_id` or create login accounts), Reports & exports, Activity Logs, and read-only Settings view. |
+| **Front Desk Staff** | `front_desk` | **25 / 46** | Daily front-office operations: Dashboard, Inquiries, Reservations, Guests, Check-In/Check-Out, Payment recording, Housekeeping start/report/confirm readiness, Maintenance reporting/status updates, and read-only Rooms, Room Types, and Staff Directory views. No access to Reports, Settings, Refunds/Voids, Staff/Room management, or account creation. |
 
-## Backend Architecture and Implemented Features
-
-The backend follows a RESTful API architecture built with Laravel.
-
-### Authentication and Authorization
-
-- Laravel Sanctum API authentication.
-- Database-driven Role-Based Access Control (RBAC).
-- Permission-based API middleware.
-- Active account validation.
-- Role-specific access to hotel operations.
-
-### Implemented Backend Modules
-
-| Module | Status |
-|---|---|
-| Database Foundation and Authentication | Completed |
-| RBAC and Master Data (Staff Profiles, Room Types) | Completed |
-| Room Management | Completed |
-| Guest and Reservation Management | Completed |
-| Payment Management | Completed |
-| Front Desk Operations | Implemented and verified locally; GitHub push pending |
-| Housekeeping Workflows | Pending |
-| Maintenance Workflows | Pending |
-
-### API Endpoint Groups
-
-The implemented backend includes these API groups:
-
-| Endpoint | Main Operations |
-|---|---|
-| `/api/health` | API and database health check |
-| `/api/auth` | Login, current authenticated user, logout |
-| `/api/staff-profiles` | Staff profile management |
-| `/api/room-types` | Room type management |
-| `/api/rooms` | Room records and status management |
-| `/api/guests` | Guest records |
-| `/api/reservations` | Reservations, availability, cancellation, reservation payments |
-| `/api/payments` | Payment records, refunds, and voids |
-| `/api/front-desk` | Arrivals, in-house guests, and departures |
-
-Reservation-specific operations also support physical room assignment, check-in, and check-out. Protected endpoints require authentication and the appropriate permissions. See `backend/routes/api.php` for the authoritative route definitions.
-
-### Important Business Rules
-
-- Room availability is validated against reservation dates to prevent overlapping bookings.
-- Reservation room rates are preserved as snapshots so later room price changes do not rewrite historical booking prices.
-- Payment amounts use integer centavo calculations to avoid floating-point rounding errors.
-- Payment and reservation operations use database transactions and locking for critical updates.
-- Room status changes are validated rather than allowing arbitrary transitions.
-- A successful check-in changes the assigned room to occupied.
-- A successful check-out changes the room to cleaning and automatically creates an unassigned housekeeping cleaning task.
-- Unpaid checkout requires an authorized Admin or Manager override, a reason, and audit records.
+> **Important account provisioning rules:** Only **System Admin** (`users.create`) can create login accounts via `POST /api/users`. Provisioning accepts only `manager` and `front_desk` roles — creating additional `admin` accounts through the staff provisioning endpoint is rejected (`HTTP 422`).
 
 ---
 
-## User Roles
+## Group Testing Guide
 
-The system uses database-driven roles and permissions to control access.
+Use the accounts provided privately by the project administrator to test each role on the live site (https://resotel-beta.vercel.app/login) or locally:
 
-| Role | General Responsibility |
-|---|---|
-| Admin | System administration and authorized hotel operations |
-| Manager | Hotel supervision and management |
-| Front Desk | Guest reservations and front-desk operations |
-| Housekeeping | Room cleaning operations |
-| Maintenance | Room and facility maintenance |
+### 1. Public Visitor (No Login)
+- Open `/` and scroll to the **Reservation Inquiry** form.
+- Verify empty/invalid field validation errors appear.
+- Submit a valid inquiry and confirm a reference number (`INQ-YYYYMMDD-XXXXX`) is displayed.
+- Confirm the inquiry does **not** automatically create a confirmed reservation.
 
-Not every staff profile requires a system login account. Access is controlled by the permissions assigned to each account.
+### 2. Front Desk Staff
+- Sign in with the Front Desk account.
+- Verify access to **Dashboard**, **Check In**, **Check Out**, **Reservations**, **Inquiries**, **Guests**, **Payments** (record only), **Rooms**, **Housekeeping**, **Maintenance**, and **Staff Directory** (read-only).
+- Confirm **Reports** and **Settings** are hidden in the sidebar and direct navigation to `/reports` or `/settings` redirects to `/unauthorized`.
+- Confirm **Create Login Account**, **Add Staff Member**, payment **Refund**, and payment **Void** actions are unavailable.
+- Confirm linked account details (emails) are not exposed in the **Staff Directory** View Details dialog.
+
+### 3. Hotel Manager
+- Sign in with the Hotel Manager account.
+- Verify access to **Reports** (and exports), read-only **Settings**, **Housekeeping/Maintenance** staff assignment, **Payments** refunds/voids, and **Staff Directory** management (**Add Staff Member** / **Edit**).
+- Confirm **Create Login Account** is **not** visible and Settings cannot be modified.
+
+### 4. System Admin
+- Sign in with the Administrator account.
+- Verify full access across all modules, including updating **Settings**.
+- Open **Staff Directory** and verify the **Create Login Account** button is visible.
+- Verify the Role dropdown offers only **Hotel Manager** and **Front Desk Staff** (never Admin), and the optional Staff Profile dropdown excludes **Housekeeping** and **Maintenance** profiles.
 
 ---
 
-## Room Statuses
+## System Architecture
 
-| Status | Description |
-|---|---|
-| Available | Ready for room assignment |
-| Occupied | Assigned to a checked-in guest |
-| Cleaning | Requires housekeeping operations |
-| Maintenance | Unavailable due to maintenance |
-| Inactive | Not available for normal hotel operations |
+Resotel uses a decoupled SPA + REST API architecture. The Vue 3 frontend communicates exclusively over HTTPS/JSON with the Laravel 13 API using Axios and Sanctum Bearer tokens.
 
-Typical room lifecycle:
+```mermaid
+flowchart LR
+    Visitor["Public Visitor / Browser"] --> FE["Vue 3 + Vuetify 3 SPA<br/>(Vercel / Vite :5173)"]
+    Staff["Staff User<br/>(Admin / Manager / Front Desk)"] --> FE
+    FE -->|"HTTPS JSON API<br/>(Bearer Token for staff)"| API["Laravel 13 REST API<br/>(Render Docker / :8000)"]
+    API --> DB[("MySQL 8.0 / TiDB Cloud<br/>Relational Database")]
+```
 
-`Available → Occupied → Cleaning → Available`
+### API Route Groups (`backend/routes/api.php`)
 
-A room should only return to Available after the required housekeeping process confirms that it is ready.
+| Prefix | Auth | Purpose |
+|---|---|---|
+| `/api/health` | Public (throttled) | API and database connectivity check |
+| `/api/public/inquiries` | Public (throttled) | Guest reservation inquiry submission |
+| `/api/auth` | Mixed | `POST /login` (throttled), `GET /me`, `POST /logout` |
+| `/api/dashboard` | Sanctum + Active | Dashboard KPIs, availability, recent reservations |
+| `/api/users` | Sanctum + Active | Admin-only login account provisioning (`POST /`) |
+| `/api/staff-profiles` | Sanctum + Active | Employee directory CRUD |
+| `/api/room-types` | Sanctum + Active | Room category CRUD |
+| `/api/rooms` | Sanctum + Active | Physical room inventory, status transitions, logs |
+| `/api/guests` | Sanctum + Active | Guest directory and guarded deletion |
+| `/api/reservations` | Sanctum + Active | Availability, booking CRUD, cancel, check-in/out, payments |
+| `/api/inquiries` | Sanctum + Active | Staff inquiry listing, filtering, status/notes updates |
+| `/api/front-desk` | Sanctum + Active | Arrivals, in-house, and departures queues |
+| `/api/payments` | Sanctum + Active | Payment listing, detail, refund, and void |
+| `/api/housekeeping-tasks` | Sanctum + Active | Cleaning workflow and readiness confirmation |
+| `/api/maintenance-requests` | Sanctum + Active | Repair workflow and verification/closure |
+| `/api/reports` | Sanctum + Active | Analytics endpoints and throttled CSV exports |
+| `/api/settings` | Sanctum + Active | Grouped hotel settings |
 
 ---
 
@@ -161,53 +172,60 @@ A room should only return to Available after the required housekeeping process c
 Resotel/
 ├── backend/
 │   ├── app/
-│   │   ├── Enums/
+│   │   ├── Enums/                  # Domain status & role enums
 │   │   ├── Http/
-│   │   │   ├── Controllers/
-│   │   │   ├── Requests/
-│   │   │   └── Resources/
-│   │   ├── Models/
-│   │   └── Services/
+│   │   │   ├── Controllers/Api/    # 16 REST API controllers
+│   │   │   ├── Middleware/         # Active account, permission, security headers
+│   │   │   ├── Requests/           # FormRequest validation & authorization
+│   │   │   └── Resources/          # Permission-aware JSON API resources
+│   │   ├── Models/                 # 16 Eloquent models
+│   │   ├── Providers/              # Rate limiters and Gates
+│   │   ├── Services/               # Domain & transaction services
+│   │   └── Support/                # Shared helpers (e.g., SqlLike escaping)
 │   ├── database/
 │   │   ├── factories/
-│   │   ├── migrations/
-│   │   └── seeders/
-│   ├── routes/
-│   │   └── api.php
-│   ├── tests/
+│   │   ├── migrations/             # 25 database migrations
+│   │   └── seeders/                # RolePermission, AdminUser, DemoUser (local only)
+│   ├── docker/                     # Nginx, PHP-FPM, Supervisor, entrypoint scripts
+│   ├── routes/api.php              # Authoritative API route definitions
+│   ├── tests/Feature/              # Feature tests across all 16 modules
+│   ├── Dockerfile                  # Multi-stage dev & production image
 │   ├── composer.json
 │   └── .env.example
 ├── frontend/
-│   ├── public/
 │   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── composables/
-│   │   ├── layouts/
-│   │   ├── pages/
-│   │   ├── plugins/
-│   │   ├── router/
-│   │   ├── services/
-│   │   └── styles/
+│   │   ├── assets/                 # Images and brand assets
+│   │   ├── components/             # Shared & feature-specific UI dialogs/widgets
+│   │   ├── composables/            # Auth, theme, and API state composables
+│   │   ├── layouts/                # AdminLayout shell
+│   │   ├── pages/                  # Landing, Login, and all management views
+│   │   ├── plugins/                # Vuetify light/dark theme setup
+│   │   ├── router/                 # Route definitions & permission guards
+│   │   ├── services/               # Axios client & per-module API services
+│   │   └── styles/                 # Global typography & component styles
 │   ├── package.json
-│   └── vite.config.js
+│   ├── vite.config.js
+│   └── .env.example
+├── docs/
+│   └── local-demo-credentials.md   # Local development demo setup notes (dev only)
+├── .gitattributes
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## Installation and Setup
+## Prerequisites
 
-### Prerequisites
+- **Git**
+- **PHP 8.3+** *(note: `backend/composer.lock` locks Symfony v8.2 packages requiring PHP `>= 8.4.1`, so PHP 8.4+ is recommended and used in `backend/Dockerfile`)*
+- **Composer 2**
+- **Node.js** and **npm** (for Vite 6 / Vue 3 frontend)
+- **MySQL 8.0-compatible database** (local MySQL 8.0, Docker MySQL, or TiDB Cloud)
 
-- Git
-- Docker Desktop with Docker Compose
-- Node.js and npm (for the Vue/Vite frontend)
+---
 
-When PHP, Composer, and MySQL are provided by the project's Docker containers, you do **not** need to install PHP, Composer, or MySQL separately on Windows. Docker does not include these services automatically: the project's Dockerfile and Compose configuration must define the required PHP runtime, Composer tooling, and MySQL service.
-
-**Repository note:** The current GitHub `main` branch does not yet contain a root-level Dockerfile or Docker Compose file. The container configuration used in the local development environment should be committed to the repository before these instructions can be used as a complete, reproducible Docker setup. Until then, follow the existing backend setup below only if running PHP and Composer directly on the host.
+## Local Installation and Setup
 
 ### 1. Clone the Repository
 
@@ -216,157 +234,243 @@ git clone https://github.com/vcrstn/resotel.git
 cd resotel
 ```
 
-### 2. Frontend Setup
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Vite displays the local development URL, typically `http://localhost:5173`.
-
-### 3. Backend Setup
-
-The backend requires PHP 8.3+, Composer, and MySQL 8.0. These may run directly on the host **or inside Docker containers**.
-
-For a Docker-based setup:
-
-1. Start Docker Desktop.
-2. Start the project's configured PHP/backend and MySQL services using its Docker Compose configuration.
-3. Run Composer and Laravel Artisan commands inside the PHP/backend container, not directly in Windows PowerShell.
-4. Configure the backend environment so Laravel connects to the MySQL service using the Compose service name as the database host (not `localhost` from inside the container).
-5. Run the database migrations from the backend container.
-
-Example commands below are for a host-based PHP setup. If using Docker, execute the equivalent commands through the configured backend container (for example, with `docker compose exec <backend-service> ...`); replace the service name with the actual name in the Compose file.
+### 2. Backend Setup (`backend/`)
 
 ```bash
 cd backend
 composer install
 ```
 
-Create the environment file:
+Copy the environment template and generate an application key:
 
-**Windows Command Prompt:**
-```bat
-copy .env.example .env
-```
-
-**macOS / Linux:**
 ```bash
+# macOS / Linux
 cp .env.example .env
-```
 
-Generate the application key:
+# Windows Command Prompt
+copy .env.example .env
 
-```bash
 php artisan key:generate
 ```
 
-Configure the database connection and other required settings in `backend/.env`. When using Docker Compose, the database host should be the MySQL service name defined in the Compose file.
+Configure `backend/.env` with your local database connection and an initial admin password (use your own strong local values — **never commit `.env`**):
 
-Run the migrations:
+```env
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=resotel
+DB_USERNAME=<your_db_user>
+DB_PASSWORD=<your_db_password>
+DB_TIMEZONE=+08:00
+
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173
+
+RESOTEL_ADMIN_NAME="Admin User"
+RESOTEL_ADMIN_EMAIL=<your_admin_email>
+RESOTEL_ADMIN_PASSWORD=<your_strong_admin_password>
+```
+
+Run database migrations and the default seeders (`RolePermissionSeeder` and `AdminUserSeeder`):
 
 ```bash
 php artisan migrate
+php artisan db:seed
 ```
 
-For host-based development, start the Laravel development server:
+Start the Laravel development server:
 
 ```bash
 php artisan serve
 ```
 
-The backend is normally available at `http://127.0.0.1:8000` when using the host-based Laravel server. With Docker, use the host port mapped by the backend service.
+The API will run at `http://127.0.0.1:8000` (health check: `http://127.0.0.1:8000/api/health`).
 
-Configure the frontend API base URL to point to the local backend before testing integrated functionality. Use the project's current environment configuration.
+### 3. Frontend Setup (`frontend/`)
 
-**Security note:** Never commit `.env` files, database credentials, API tokens, or other secrets.
+Open a new terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Create `frontend/.env` from `frontend/.env.example`:
+
+```bash
+# macOS / Linux
+cp .env.example .env
+
+# Windows Command Prompt
+copy .env.example .env
+```
+
+Ensure `frontend/.env` points to your local Laravel backend:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000/api
+```
+
+*(If running on Windows Docker Desktop bind mounts and hot reload misses file edits, set `VITE_USE_POLLING=true`.)*
+
+Start the Vite development server:
+
+```bash
+npm run dev
+```
+
+Open the local URL printed by Vite (typically `http://localhost:5173`).
 
 ---
 
-## Testing and Code Quality
+## Demo and Test Accounts (Local Development Only)
 
-Run the backend test suite:
+For local testing and evaluation, Resotel includes a separate, **local-only** `DemoUserSeeder` that creates three sample staff accounts (one each for `admin`, `manager`, and `front_desk`).
+
+- `DatabaseSeeder` does **not** call `DemoUserSeeder`.
+- `DemoUserSeeder` explicitly throws a `RuntimeException` and refuses to run outside `local` or `testing` environments (`production`, `staging`, and `demo` are all blocked, even with `--force`).
+- It is idempotent and leaves non-demo user accounts untouched.
+
+To seed local demo accounts while `APP_ENV=local`:
+
+```bash
+cd backend
+php artisan db:seed --class=DemoUserSeeder
+```
+
+Refer to `docs/local-demo-credentials.md` for local-only development setup details.
+
+> **Security Warning:** Never run `DemoUserSeeder` or use local demo passwords in staging, public demos, or production environments.
+
+---
+
+## Testing and Quality Checks
+
+### Backend Tests (PHPUnit)
 
 ```bash
 cd backend
 php artisan test
 ```
 
-Run Laravel Pint in test mode:
+You can also run the Composer script defined in `backend/composer.json` (clears cached config first):
 
 ```bash
+cd backend
+composer test
+```
+
+### Backend Formatting (Laravel Pint)
+
+```bash
+cd backend
 vendor/bin/pint --test
 ```
 
-### Latest Backend Verification
+### Frontend Production Build
 
-The latest completed Phase 2E verification reported:
+```bash
+cd frontend
+npm run build
+```
 
-- **68 PHPUnit tests passed**
-- **753 assertions passed**
-- **140 PHP files** passed syntax linting with zero errors
-- Laravel Pint formatting check passed
-- MySQL 8.0.46 rolled-back verification completed successfully
+*(To preview the production build locally: `npm run preview`. No frontend lint or unit-test script is currently configured in `frontend/package.json`.)*
 
-These are the reported results for the current backend test suite. Additional integration, security, and end-to-end testing remains part of the development roadmap.
+### Latest Verified Results
+
+Results from the most recent local verification run of the current working tree:
+
+- **Backend PHPUnit suite (`php artisan test`):** `160 passed (2,507 assertions)`, 0 failed, 0 skipped on the latest run.
+  - *Intermittent test note:* On one earlier run in the same session, `PaymentApiTest` (payment index summary) failed once with `1 failed, 159 passed` due to a `rooms.room_number` unique collision. The payment test helper generates room numbers with `random_int(100, 999)`, so two rooms in one test can occasionally collide. The immediate full rerun passed `160/160`. This is a test-data flakiness issue, not an application defect, and has not yet been fixed.
+- **Laravel Pint (`vendor/bin/pint --test`):** Passed
+- **Frontend production build (`npm run build`):** Passed (519 modules; only Vite's advisory warning about chunks over 500 kB)
+- **Frontend automated tests / linting:** Not configured
 
 ---
 
 ## Development Progress
 
-Resotel is under active development.
+Status below reflects what exists in the repository and what has been verified. A route or page existing is **not** treated as proof of completion; each row cites the supporting backend tests or verification.
 
-| Phase | Description | Status |
+| Area | Status | Evidence / Notes |
 |---|---|---|
-| Phase 1 | Database Foundation and Authentication | Completed |
-| Phase 2A | RBAC and Master Data | Completed |
-| Phase 2B | Room Management | Completed |
-| Phase 2C | Guest and Reservation Management | Completed |
-| Phase 2D | Payment Management | Completed and pushed |
-| Phase 2E | Front Desk Operations | Implemented and verified locally; GitHub push pending |
-| Phase 2F | Housekeeping and Maintenance Workflows | Pending |
-| Phase 3 | Frontend and Backend Integration | Pending |
-| Phase 4 | System Testing and Quality Assurance | Pending |
-| Phase 5 | Security and Production Readiness | Pending |
-| Phase 6 | Deployment and Documentation | Pending |
+| Database foundation & authentication (Sanctum, 25 migrations) | Complete | `AuthenticationTest` (19 tests): login, remember-me, logout, inactive accounts, rate limiting, audit logging, security headers, token expiration |
+| RBAC & master data (3 roles, 46 permissions, staff profiles, room types) | Complete | `AuthorizationTest`, `Phase1SchemaAndRelationshipsTest`, `StaffProfileApiTest`, `RoomTypeApiTest` |
+| Room management | Complete | `RoomApiTest`; UI uses `useRoomsApi` / `useRoomTypesApi` |
+| Guest & reservation management | Complete | `GuestApiTest`, `ReservationApiTest`; UI uses `useGuestsApi` / `useReservationsApi` |
+| Payment management (payments, refunds, voids) | Complete | `PaymentApiTest` (20 tests): integer-centavo math, duplicate-reference prevention, refund reconciliation, locking |
+| Front desk operations (check-in / check-out) | Complete | `FrontDeskOperationsApiTest` (10 tests); dedicated Check In / Check Out pages use `useFrontDeskApi` |
+| Housekeeping workflow | Implemented (API + UI), covered by feature tests | `HousekeepingWorkflowApiTest` (6 tests); `HousekeepingPage` uses `useHousekeepingApi`. Dedicated browser QA of this module is not documented here |
+| Maintenance workflow | Implemented (API + UI), covered by feature tests | `MaintenanceWorkflowApiTest` (6 tests); `MaintenancePage` uses `useMaintenanceApi`. Dedicated browser QA of this module is not documented here |
+| Dashboard, reports & settings | Implemented (API + UI), covered by feature tests | `DashboardApiTest`, `ReportApiTest`, `SettingApiTest`; Dashboard, Reports, and Settings pages use their API composables |
+| Public landing page & Reservation Inquiry workflow | Complete | `InquiryApiTest` (13 tests); public form and staff `/inquiries` workspace were also verified in a local browser QA session (Admin, Manager, Front Desk, light/dark mode) |
+| Admin-only login account provisioning (`POST /api/users`) | Complete for account **creation** | `UserApiTest` (6 tests) plus staff-profile `user_id` protection test; verified in a local browser QA session. Listing, editing, and deactivating existing accounts from the UI is **not** implemented |
+| Frontend ↔ backend integration (staff portal) | Complete | Every staff page imports its `use*Api` composable and calls the Laravel API. Legacy `use*Management` composables, `dummyData.js`, and unused legacy dialogs remain in the codebase as unreferenced code; removing them is a pending cleanup |
+| System testing & QA | Partially complete | Backend: 160 automated tests. Frontend: build check only, with no unit or E2E tests. Manual browser QA was performed for the inquiry and account-provisioning flows only |
+| Security hardening | Implemented, no independent review | Payment integrity and locking, input hardening, rate limiting, security headers, CORS, token expiration, audit logging, least-privilege responses, and the local-only demo seeder guard are in the code and covered by tests. No external penetration test or formal security audit has been performed |
+| Deployment: frontend (Vercel) | Deployed | `https://resotel-beta.vercel.app/` responded with HTTP 200 when checked. `frontend/vercel.json` provides the Vite build settings and SPA rewrite |
+| Deployment: backend (Render, Docker) | Configured in repo; live status not confirmed in this review | `backend/Dockerfile` (`production` target, Nginx + PHP-FPM + Supervisor, `PORT=10000`) and `backend/docker/` are committed. A direct request to the live `/api/health` endpoint from the review environment was closed unexpectedly, so its operational status was **not verified**. Check it yourself before relying on it (Render free-tier services may be asleep) |
+| Deployment: database (TiDB Cloud Starter) | Configured; connectivity not confirmed in this review | `backend/config/database.php` supports TLS through the `MYSQL_ATTR_SSL_CA` environment variable. Live connectivity depends on the Render backend and was not verified here |
+| Documentation | In progress | This README and `docs/local-demo-credentials.md`. No API reference or user manual exists yet |
 
-The frontend contains the administrative interface and module views. Full integration with the implemented backend APIs is still part of the development roadmap.
+### Known Gaps and Pending Work
 
----
-
-## Design and Branding
-
-Resotel follows a modern, elegant, hospitality-inspired visual identity.
-
-**Tagline:** Stay. Relax. Reconnect.
-
-**Brand colors:**
-
-- Navy Blue: `#142247`
-- Gold: `#EFBF04`
-
-The administrative interface supports light and dark themes and uses a responsive layout.
+- No automated frontend tests (unit or E2E).
+- Remove unreferenced legacy frontend code (`use*Management` composables using `dummyData.js`, legacy dialogs, `CheckInOutPage.vue`).
+- Fix the intermittent room-number collision in `PaymentApiTest`.
+- UI for listing, editing, deactivating, or resetting passwords of existing login accounts.
+- Confirm live Render and TiDB Cloud operation after each deployment.
 
 ---
 
 ## Deployment
 
-The frontend has an existing deployment:
+Resotel's production setup uses three services. Their status is described in the **Development Progress** table above.
 
-**Frontend:** https://resotel-beta.vercel.app/
+- **Frontend (Vercel):** Hosts the built Vue 3 + Vuetify 3 SPA at https://resotel-beta.vercel.app/. `frontend/vercel.json` sets the Vite build and rewrites all routes to `index.html` for client-side routing. The Vercel project needs `VITE_API_BASE_URL` set (in the Vercel dashboard, not in the repository) to the Render API base URL.
+- **Backend (Render via Docker):** Built from `backend/Dockerfile` (`production` target using `php:8.4-fpm-alpine`, Nginx, PHP-FPM, and Supervisor), listening on Render's `$PORT` (default `10000`). The intended API base is https://resotel-api.onrender.com/api.
+- **Database (TiDB Cloud Starter):** MySQL-compatible managed database. The backend reads its connection settings from environment variables configured in Render, and supports TLS through `MYSQL_ATTR_SSL_CA`.
 
-Backend production deployment and complete frontend-backend integration remain part of the remaining development work.
-
----
-
-## Repository
-
-GitHub: https://github.com/vcrstn/resotel
+Never commit production `.env` files, database credentials, SSL keys, or `APP_KEY` values to Git.
 
 ---
 
-## License
+## Reservation Inquiry Workflow and Limitations
 
-This project is developed for academic and educational purposes.
+- **Public inquiries are not bookings:** Submitting the form on the landing page creates a `reservation_inquiries` record only (`POST /api/public/inquiries`). It does **not** check live room inventory, create a `Guest` record, create a `Reservation`, or process any payment.
+- **Staff follow-up:** Authorized staff review inquiries in **Inquiries** (`/inquiries`), update follow-up status (`new`, `contacted`, `in_progress`, `resolved`, `rejected`), record internal notes, and manually create confirmed reservations in the **Reservations** module after verifying availability.
+- **Current scope limitations:**
+  - Online payment gateways and guest self-service booking/cancellation are not implemented.
+  - Admin user management currently covers **account creation** (`POST /api/users`) with optional staff profile linking; a full UI for listing/editing/deactivating existing user accounts is not yet implemented.
+  - Housekeeping and Maintenance employees are non-login directory records tracked by front-office/management staff.
+  - Automated frontend unit/E2E tests are not yet configured in `frontend/package.json`.
+
+---
+
+## Security Notes
+
+- **Authorization:** Every protected API route enforces `auth:sanctum`, `active`, and granular database-driven `permission:*` middleware (plus FormRequest `authorize()` checks).
+- **Least-Privilege Data Exposure:** Dashboard reservations, nested guest records, staff directory responses, and inquiry handler metadata omit unnecessary PII when the caller lacks the corresponding view permissions.
+- **Password & Token Security:** Passwords are stored hashed via Eloquent's `hashed` cast and never exposed in API responses or `ActivityLog` entries. Sanctum tokens have a configurable bounded expiration (`SANCTUM_TOKEN_EXPIRATION`), and deactivated accounts receive `403` (`account_inactive`) with immediate token revocation.
+- **Financial & Concurrency Integrity:** Payments use integer-centavo math, database transactions, row locking, duplicate-reference prevention (with advisory locks on MySQL), and bidirectional `ActivityLog` refund reconciliation.
+- **Input & Transport Hardening:** FormRequests validate and normalize input, SQL `LIKE` searches escape wildcards (`App\Support\SqlLike`), public endpoints enforce rate limiting and honeypot checks, security headers are applied via middleware, and CORS origins must be explicitly configured outside `local`/`testing`.
+- **Environment Hygiene:** `.env` files, certificates, and SQL/SQLite dumps are gitignored and excluded by `.dockerignore`. `AdminUserSeeder` requires `RESOTEL_ADMIN_PASSWORD` from environment variables, and `DemoUserSeeder` is blocked outside `local` and `testing`.
+
+---
+
+## Design and Branding
+
+- **Tagline:** Stay. Relax. Reconnect.
+- **Brand Colors:** Navy Blue (`#142247`), Gold (`#EFBF04`)
+- **Theme Support:** Light and dark modes across the staff portal.
+
+---
+
+## Repository & License
+
+- **GitHub:** https://github.com/vcrstn/resotel
+- **License:** Developed for academic and educational purposes.

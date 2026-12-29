@@ -156,7 +156,7 @@ flowchart LR
 |---|---|---|
 | `/api/health` | Public (throttled) | API and database connectivity check |
 | `/api/public/inquiries` | Public (throttled) | Guest reservation inquiry submission |
-| `/api/auth` | Mixed | `POST /login` (throttled), `GET /me`, `POST /logout` |
+| `/api/auth` | Mixed | `POST /login` (throttled), `POST /forgot-password` (throttled), `POST /reset-password` (throttled), `GET /me`, `POST /password`, `POST /logout` |
 | `/api/dashboard` | Sanctum + Active | Dashboard KPIs, availability, recent reservations |
 | `/api/users` | Sanctum + Active | Admin-only login account provisioning (`POST /`) |
 | `/api/staff-profiles` | Sanctum + Active | Employee directory CRUD |
@@ -401,13 +401,16 @@ npm run build
 
 ### Latest Verified Results
 
-Results from the most recent local verification run of the current working tree:
+Results from the most recent verification runs:
 
-- **Backend PHPUnit suite (`php artisan test`):** `160 passed (2,507 assertions)`, 0 failed, 0 skipped on the latest run.
-  - *Intermittent test note:* On one earlier run in the same session, `PaymentApiTest` (payment index summary) failed once with `1 failed, 159 passed` due to a `rooms.room_number` unique collision. The payment test helper generates room numbers with `random_int(100, 999)`, so two rooms in one test can occasionally collide. The immediate full rerun passed `160/160`. This is a test-data flakiness issue, not an application defect, and has not yet been fixed.
-- **Laravel Pint (`vendor/bin/pint --test`):** Passed
-- **Frontend production build (`npm run build`):** Passed (519 modules; only Vite's advisory warning about chunks over 500 kB)
-- **Frontend automated tests / linting:** Not configured
+- **Backend PHPUnit suite (`php artisan test`):** `174 passed (2,734 assertions)`, 0 failed, 0 skipped.
+  - Covers authentication, login security hardening (14 tests in `LoginSecurityHardeningTest`), authorization/RBAC, demo seeder guards, user provisioning, staff profiles, rooms/room types, guests, reservations, payments, front desk, housekeeping, maintenance, inquiries, dashboard, reports, and settings.
+- **Laravel Pint (`vendor/bin/pint --test`):** Passed on all modified/created PHP files.
+- **Frontend production build (`npm run build`):** Passed (520 modules transformed; only Vite's advisory warning about chunks over 500 kB).
+- **Frontend automated tests / linting:** Not configured.
+- **Live Production Verification (`https://resotel-api.onrender.com`, post-`8cc6134`):**
+  - **Health endpoint (`GET /api/health`):** `HTTP 200`, `{"status":"ok","service":"resotel-api","database":"connected"}`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+  - **Login rate-limit probe (`POST /api/auth/login`, disposable `@resotel.invalid` email within a single 60-second window):** Attempts 1–5 returned `HTTP 401` (`{"message":"Invalid email or password."}`) with `X-RateLimit-Remaining` decrementing monotonically (`4, 3, 2, 1, 0`). Attempt 6 returned `HTTP 429` with `Retry-After: 35`, `Access-Control-Expose-Headers: Retry-After`, and JSON `{"message":"Too many login attempts. Please wait before trying again.","retry_after":35}`.
 
 ---
 
@@ -417,7 +420,7 @@ Status below reflects what exists in the repository and what has been verified. 
 
 | Area | Status | Evidence / Notes |
 |---|---|---|
-| Database foundation & authentication (Sanctum, 25 migrations) | Complete | `AuthenticationTest` (19 tests): login, remember-me, logout, inactive accounts, rate limiting, audit logging, security headers, token expiration |
+| Database foundation & authentication (Sanctum, 25 migrations) | Complete | `AuthenticationTest` (19 tests) & `LoginSecurityHardeningTest` (14 tests): login, remember-me, logout, inactive accounts, rate limiting, generic errors, password policy/recovery, session inactivity timeout, trusted proxy resolution, audit logging, security headers, token expiration |
 | RBAC & master data (3 roles, 46 permissions, staff profiles, room types) | Complete | `AuthorizationTest`, `Phase1SchemaAndRelationshipsTest`, `StaffProfileApiTest`, `RoomTypeApiTest` |
 | Room management | Complete | `RoomApiTest`; UI uses `useRoomsApi` / `useRoomTypesApi` |
 | Guest & reservation management | Complete | `GuestApiTest`, `ReservationApiTest`; UI uses `useGuestsApi` / `useReservationsApi` |
@@ -429,20 +432,21 @@ Status below reflects what exists in the repository and what has been verified. 
 | Public landing page & Reservation Inquiry workflow | Complete | `InquiryApiTest` (13 tests); public form and staff `/inquiries` workspace were also verified in a local browser QA session (Admin, Manager, Front Desk, light/dark mode) |
 | Admin-only login account provisioning (`POST /api/users`) | Complete for account **creation** | `UserApiTest` (6 tests) plus staff-profile `user_id` protection test; verified in a local browser QA session. Listing, editing, and deactivating existing accounts from the UI is **not** implemented |
 | Frontend ↔ backend integration (staff portal) | Complete | Every staff page imports its `use*Api` composable and calls the Laravel API. Legacy `use*Management` composables, `dummyData.js`, and unused legacy dialogs remain in the codebase as unreferenced code; removing them is a pending cleanup |
-| System testing & QA | Partially complete | Backend: 160 automated tests. Frontend: build check only, with no unit or E2E tests. Manual browser QA was performed for the inquiry and account-provisioning flows only |
-| Security hardening | Implemented, no independent review | Payment integrity and locking, input hardening, rate limiting, security headers, CORS, token expiration, audit logging, least-privilege responses, and the local-only demo seeder guard are in the code and covered by tests. No external penetration test or formal security audit has been performed |
-| Deployment: frontend (Vercel) | Deployed | `https://resotel-beta.vercel.app/` responded with HTTP 200 when checked. `frontend/vercel.json` provides the Vite build settings and SPA rewrite |
-| Deployment: backend (Render, Docker) | Configured in repo; live status not confirmed in this review | `backend/Dockerfile` (`production` target, Nginx + PHP-FPM + Supervisor, `PORT=10000`) and `backend/docker/` are committed. A direct request to the live `/api/health` endpoint from the review environment was closed unexpectedly, so its operational status was **not verified**. Check it yourself before relying on it (Render free-tier services may be asleep) |
-| Deployment: database (TiDB Cloud Starter) | Configured; connectivity not confirmed in this review | `backend/config/database.php` supports TLS through the `MYSQL_ATTR_SSL_CA` environment variable. Live connectivity depends on the Render backend and was not verified here |
+| System testing & QA | Partially complete | Backend: 174 automated PHPUnit tests (2,734 assertions). Frontend: production build verified; no unit/E2E test runner configured. Local browser E2E UAT and safe production login rate-limit/health checks have been completed |
+| Security hardening | Implemented and verified locally + production rate-limit smoke test | Login security hardening (`e96dcc6`) and Render/Cloudflare trusted proxy fix (`8cc6134`) are deployed. No formal third-party penetration test has been performed; Administrator 2FA is deferred |
+| Deployment: frontend (Vercel) | Deployed | `https://resotel-beta.vercel.app/` responded with HTTP 200 over HTTPS. `frontend/vercel.json` provides the Vite build settings and SPA rewrite |
+| Deployment: backend (Render, Docker) | Live, Deploy succeeded | `backend/Dockerfile` (`production` target, Nginx + PHP-FPM + Supervisor, `PORT=10000`) and `backend/docker/` are deployed. Verified live after `8cc6134` with `GET /api/health` returning `HTTP 200` and `POST /api/auth/login` enforcing `4, 3, 2, 1, 0 → 429` |
+| Deployment: database (TiDB Cloud Starter) | Connected | `GET /api/health` on Render reports `database: connected`; TLS is supported through `MYSQL_ATTR_SSL_CA` |
 | Documentation | In progress | This README and `docs/local-demo-credentials.md`. No API reference or user manual exists yet |
 
 ### Known Gaps and Pending Work
 
+- Administrator two-factor authentication (TOTP MFA) is deferred.
+- No formal third-party penetration test has been conducted.
+- Production SMTP mail delivery for password recovery emails requires configuring an SMTP/provider mailer on Render (`MAIL_MAILER`, `MAIL_HOST`, etc.) and verifying live email delivery.
 - No automated frontend tests (unit or E2E).
 - Remove unreferenced legacy frontend code (`use*Management` composables using `dummyData.js`, legacy dialogs, `CheckInOutPage.vue`).
-- Fix the intermittent room-number collision in `PaymentApiTest`.
-- UI for listing, editing, deactivating, or resetting passwords of existing login accounts.
-- Confirm live Render and TiDB Cloud operation after each deployment.
+- UI for listing, editing, or deactivating existing login accounts.
 
 ---
 
@@ -451,8 +455,12 @@ Status below reflects what exists in the repository and what has been verified. 
 Resotel's production setup uses three services. Their status is described in the **Development Progress** table above.
 
 - **Frontend (Vercel):** Hosts the built Vue 3 + Vuetify 3 SPA at https://resotel-beta.vercel.app/. `frontend/vercel.json` sets the Vite build and rewrites all routes to `index.html` for client-side routing. The Vercel project needs `VITE_API_BASE_URL` set (in the Vercel dashboard, not in the repository) to the Render API base URL.
-- **Backend (Render via Docker):** Built from `backend/Dockerfile` (`production` target using `php:8.4-fpm-alpine`, Nginx, PHP-FPM, and Supervisor), listening on Render's `$PORT` (default `10000`). The intended API base is https://resotel-api.onrender.com/api.
+- **Backend (Render via Docker):** Built from `backend/Dockerfile` (`production` target using `php:8.4-fpm-alpine`, Nginx, PHP-FPM, and Supervisor), listening on Render's `$PORT` (default `10000`). The live API base is https://resotel-api.onrender.com/api (latest deployment: **Live, Deploy succeeded**).
 - **Database (TiDB Cloud Starter):** MySQL-compatible managed database. The backend reads its connection settings from environment variables configured in Render, and supports TLS through `MYSQL_ATTR_SSL_CA`.
+- **Key Security Commits Deployed:**
+  - `e96dcc6` — Login authentication, password recovery, session inactivity, and audit logging hardening.
+  - `8cc6134` — Trusted proxy resolution fix for Render + Cloudflare multi-hop client IP stability and login rate limiting.
+- **Recommended Render Auth Environment Variables:** `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS`, `CACHE_STORE=database`, `RESOTEL_AUTH_TOKEN_TTL_MINUTES` (default `1440`), `RESOTEL_AUTH_REMEMBER_TTL_MINUTES` (default `43200`), `RESOTEL_AUTH_INACTIVITY_TIMEOUT_MINUTES` (default `120`), and optional `TRUSTED_PROXIES` override.
 
 Never commit production `.env` files, database credentials, SSL keys, or `APP_KEY` values to Git.
 
@@ -472,12 +480,18 @@ Never commit production `.env` files, database credentials, SSL keys, or `APP_KE
 
 ## Security Notes
 
-- **Authorization:** Every protected API route enforces `auth:sanctum`, `active`, and granular database-driven `permission:*` middleware (plus FormRequest `authorize()` checks).
-- **Least-Privilege Data Exposure:** Dashboard reservations, nested guest records, staff directory responses, and inquiry handler metadata omit unnecessary PII when the caller lacks the corresponding view permissions.
-- **Password & Token Security:** Passwords are stored hashed via Eloquent's `hashed` cast and never exposed in API responses or `ActivityLog` entries. Sanctum tokens have a configurable bounded expiration (`SANCTUM_TOKEN_EXPIRATION`), and deactivated accounts receive `403` (`account_inactive`) with immediate token revocation.
+- **Login Rate Limiting:** `POST /api/auth/login` enforces **5 attempts/minute per normalized email + IP** and **20 attempts/minute per IP** via Laravel's `RateLimiter` (`AppServiceProvider.php`), returning `HTTP 429` with `Retry-After` header and matching JSON `retry_after`. `Retry-After` is exposed through CORS (`Access-Control-Expose-Headers: Retry-After`), and the login page displays a live cooldown countdown. Password recovery endpoints are independently rate-limited (`5/min` per email+IP, `15/min` per IP).
+- **Generic Authentication Errors & Timing Mitigation:** Nonexistent emails, incorrect passwords, and inactive accounts all return an identical `HTTP 401` (`"Invalid email or password."`) to prevent account enumeration. A precomputed 12-round bcrypt dummy hash runs on nonexistent-email checks to reduce response-time discrepancy.
+- **Password Policy & Recovery Protections:** `App\Support\PasswordPolicy` enforces a 12-character minimum (max 128), supports passphrases, and rejects common/repeated/whitespace-only passwords on staff creation, password reset, and password change. Password recovery uses single-use, 60-minute expiring tokens, returns generic `HTTP 200` responses regardless of account existence or SMTP transport failures (auditing `delivery_failed`), revokes all existing Sanctum tokens on reset, and clears `reset_token` from the browser URL immediately on mount.
+- **Token Expiration, Revocation & Session Inactivity Timeout:** Sanctum Bearer tokens have configurable lifetimes (`24h` default, `30d` remember-me ceiling) plus a bounded global `sanctum.expiration`. Server-side session inactivity expiration (`RESOTEL_AUTH_INACTIVITY_TIMEOUT_MINUTES`, default `120` minutes) is enforced via `Sanctum::authenticateAccessTokensUsing`, deleting and auditing idle tokens (set to `0` only if intentionally disabled). Logout revokes the current token; password change revokes other device tokens (or all tokens if requested); password reset revokes all tokens.
+- **Inactive Account Protection:** Inactive staff accounts are rejected on login (generic `401`), blocked from triggering or completing password recovery, and have previously issued tokens immediately revoked with `HTTP 403` (`account_inactive`) by `EnsureUserIsActive` across all protected API routes.
+- **Authentication Audit Logging:** `App\Support\AuthAuditLogger` records `auth.login_succeeded`, `auth.login_failed`, `auth.login_rejected_inactive`, `auth.login_throttled`, `auth.logout`, `auth.token_revoked_inactive`, `auth.session_expired_inactivity`, `auth.password_reset_requested`, `auth.password_reset_completed`, `auth.password_reset_failed`, `auth.password_changed`, and `auth.password_change_failed` with hashed email identifiers, IP address, truncated user agent, and outcome. Plaintext passwords, access tokens, and reset tokens are never logged.
+- **HTTPS, HSTS, CORS & Secure Cookies:** Production API responses emit `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, and `Strict-Transport-Security: max-age=31536000; includeSubDomains` on HTTPS production requests. CORS origins must be explicitly configured outside `local`/`testing`, and `SESSION_SECURE_COOKIE` defaults to `true` in production.
+- **Trusted Proxy & Client IP Resolution:** `App\Support\TrustedProxyConfig` configures Laravel's `TrustProxies` middleware with `'REMOTE_ADDR'`, internal Render network CIDRs, and Cloudflare's published IPv4/IPv6 edge CIDRs (with optional `TRUSTED_PROXIES` env override). Symfony strips trusted hops from the right of `X-Forwarded-For` to resolve the real client IP consistently while ignoring spoofed leftmost headers and never trusting arbitrary client-supplied headers (`CF-Connecting-IP`, `True-Client-IP`).
+- **Authorization & Least-Privilege Data Exposure:** Every protected API route enforces `auth:sanctum`, `active`, and granular database-driven `permission:*` middleware (plus FormRequest `authorize()` checks). Dashboard reservations, nested guest records, staff directory responses, and inquiry handler metadata omit unnecessary PII when the caller lacks the corresponding view permissions.
 - **Financial & Concurrency Integrity:** Payments use integer-centavo math, database transactions, row locking, duplicate-reference prevention (with advisory locks on MySQL), and bidirectional `ActivityLog` refund reconciliation.
-- **Input & Transport Hardening:** FormRequests validate and normalize input, SQL `LIKE` searches escape wildcards (`App\Support\SqlLike`), public endpoints enforce rate limiting and honeypot checks, security headers are applied via middleware, and CORS origins must be explicitly configured outside `local`/`testing`.
-- **Environment Hygiene:** `.env` files, certificates, and SQL/SQLite dumps are gitignored and excluded by `.dockerignore`. `AdminUserSeeder` requires `RESOTEL_ADMIN_PASSWORD` from environment variables, and `DemoUserSeeder` is blocked outside `local` and `testing`.
+- **Input & Environment Hygiene:** FormRequests validate and normalize input, SQL `LIKE` searches escape wildcards (`App\Support\SqlLike`), public inquiries enforce rate limiting and honeypot checks, `.env` files/certificates/dumps are gitignored and excluded by `.dockerignore`, `AdminUserSeeder` requires `RESOTEL_ADMIN_PASSWORD` from env, and `DemoUserSeeder` is blocked outside `local` and `testing`.
+- **Security Limitations:** Administrator two-factor authentication (TOTP MFA) is deferred, and no formal third-party penetration test has been conducted. While the implemented controls significantly reduce common authentication and API risks, the application should not be considered completely vulnerability-free.
 
 ---
 

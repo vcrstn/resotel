@@ -58,7 +58,7 @@
           <v-btn
             v-for="tab in methodTabs"
             :key="tab.value"
-            :class="selectedMethod === tab.value ? 'btn-gold' : ''"
+            :class="['filter-pill', selectedMethod === tab.value ? 'btn-gold' : '']"
             :variant="selectedMethod === tab.value ? 'flat' : 'tonal'"
             size="small"
             class="text-none font-weight-semibold px-3"
@@ -644,8 +644,8 @@ const paymentSummaryCards = computed(() => {
       icon: 'mdi-cash-check',
       iconBg: 'rgba(20, 34, 71, 0.1)',
       iconColor: '#142247',
-      darkIconBg: 'rgba(239, 191, 4, 0.14)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
     {
       id: 'summary-total-collected',
@@ -681,8 +681,8 @@ const paymentSummaryCards = computed(() => {
       icon: 'mdi-scale-balance',
       iconBg: 'rgba(239, 191, 4, 0.15)',
       iconColor: '#D9AD04',
-      darkIconBg: 'rgba(239, 191, 4, 0.16)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
   ]
 })

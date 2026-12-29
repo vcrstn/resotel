@@ -65,7 +65,7 @@
           <v-btn
             v-for="tab in ARRIVAL_STATUS_OPTIONS"
             :key="tab.value"
-            :class="selectedStatus === tab.value ? 'btn-gold' : ''"
+            :class="['filter-pill', selectedStatus === tab.value ? 'btn-gold' : '']"
             :variant="selectedStatus === tab.value ? 'flat' : 'tonal'"
             size="small"
             class="text-none font-weight-semibold px-3"
@@ -519,8 +519,8 @@ const arrivalSummaryCards = computed(() => {
       icon: 'mdi-calendar-account-outline',
       iconBg: 'rgba(20, 34, 71, 0.1)',
       iconColor: '#142247',
-      darkIconBg: 'rgba(239, 191, 4, 0.14)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
     {
       id: 'arrivals-confirmed',
@@ -541,8 +541,8 @@ const arrivalSummaryCards = computed(() => {
       icon: 'mdi-clock-outline',
       iconBg: 'rgba(239, 191, 4, 0.15)',
       iconColor: '#D9AD04',
-      darkIconBg: 'rgba(239, 191, 4, 0.16)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
     {
       id: 'arrivals-ready-rooms',

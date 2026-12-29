@@ -62,7 +62,7 @@
       <div class="d-flex flex-column flex-lg-row align-stretch align-lg-center justify-space-between ga-3 mb-4">
         <div class="d-flex flex-wrap align-center ga-2">
           <v-btn
-            :class="activeView === 'in_house' ? 'btn-gold' : ''"
+            :class="['filter-pill', activeView === 'in_house' ? 'btn-gold' : '']"
             :variant="activeView === 'in_house' ? 'flat' : 'tonal'"
             size="small"
             prepend-icon="mdi-bed-outline"
@@ -80,7 +80,7 @@
           </v-btn>
 
           <v-btn
-            :class="activeView === 'departures' ? 'btn-gold' : ''"
+            :class="['filter-pill', activeView === 'departures' ? 'btn-gold' : '']"
             :variant="activeView === 'departures' ? 'flat' : 'tonal'"
             size="small"
             prepend-icon="mdi-calendar-export-outline"
@@ -146,7 +146,7 @@
           <v-btn
             v-for="tab in DEPARTURE_STATUS_OPTIONS"
             :key="tab.value"
-            :class="departuresStatus === tab.value ? 'btn-gold' : ''"
+            :class="['filter-pill', departuresStatus === tab.value ? 'btn-gold' : '']"
             :variant="departuresStatus === tab.value ? 'flat' : 'tonal'"
             size="small"
             class="text-none font-weight-semibold px-3"
@@ -669,8 +669,8 @@ const activeSummaryCards = computed(() => {
       icon: 'mdi-calendar-export-outline',
       iconBg: 'rgba(20, 34, 71, 0.1)',
       iconColor: '#142247',
-      darkIconBg: 'rgba(239, 191, 4, 0.14)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
     {
       id: 'dep-checked-in',
@@ -702,8 +702,8 @@ const activeSummaryCards = computed(() => {
       icon: 'mdi-scale-balance',
       iconBg: 'rgba(239, 191, 4, 0.15)',
       iconColor: '#D9AD04',
-      darkIconBg: 'rgba(239, 191, 4, 0.16)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
   ]
 })

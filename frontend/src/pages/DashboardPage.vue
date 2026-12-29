@@ -119,7 +119,7 @@
                   {{ reservationOverview.current_legend }}
                 </span>
                 <span class="d-inline-flex align-center ga-1">
-                  <span class="legend-dot" style="background: #EFBF04" />
+                  <span class="legend-dot" :style="{ background: isDark ? '#E5B45C' : '#C89340' }" />
                   {{ reservationOverview.previous_legend }}
                 </span>
               </div>
@@ -161,8 +161,8 @@
                   />
                 </linearGradient>
                 <linearGradient id="goldAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#EFBF04" stop-opacity="0.18" />
-                  <stop offset="100%" stop-color="#EFBF04" stop-opacity="0.0" />
+                  <stop offset="0%" :stop-color="isDark ? '#E5B45C' : '#C89340'" stop-opacity="0.16" />
+                  <stop offset="100%" :stop-color="isDark ? '#E5B45C' : '#C89340'" stop-opacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -192,13 +192,13 @@
               <path :d="chartGeometry.previousAreaPath" fill="url(#goldAreaGrad)" />
               <polyline
                 fill="none"
-                stroke="#EFBF04"
+                :stroke="isDark ? '#E5B45C' : '#C89340'"
                 stroke-width="2.2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 :points="chartGeometry.previousPolyline"
               />
-              <g fill="#EFBF04">
+              <g :fill="isDark ? '#E5B45C' : '#C89340'">
                 <circle
                   v-for="(pt, idx) in chartGeometry.previousPoints"
                   :key="'prev-' + idx"
@@ -596,8 +596,8 @@ const dashboardKpis = computed(() => {
       icon: 'mdi-bed-outline',
       iconBg: 'rgba(20, 34, 71, 0.12)',
       iconColor: '#142247',
-      darkIconBg: 'rgba(239, 191, 4, 0.14)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
       to: canViewRooms.value ? '/rooms' : null,
     },
     {
@@ -607,10 +607,10 @@ const dashboardKpis = computed(() => {
       trend: resDelta.trend,
       trendUp: resDelta.trendUp,
       icon: 'mdi-calendar-check-outline',
-      iconBg: 'rgba(239, 191, 4, 0.18)',
-      iconColor: '#D9AD04',
-      darkIconBg: 'rgba(239, 191, 4, 0.18)',
-      darkIconColor: '#EFBF04',
+      iconBg: '#FBF4E8',
+      iconColor: '#B57F2A',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
       to: canViewReservations.value ? '/reservations' : null,
     },
     {
@@ -620,10 +620,10 @@ const dashboardKpis = computed(() => {
       trend: guestsDelta.trend,
       trendUp: guestsDelta.trendUp,
       icon: 'mdi-account-group-outline',
-      iconBg: 'rgba(43, 108, 176, 0.14)',
-      iconColor: '#2B6CB0',
-      darkIconBg: 'rgba(99, 179, 237, 0.16)',
-      darkIconColor: '#63B3ED',
+      iconBg: 'rgba(37, 99, 235, 0.1)',
+      iconColor: '#2563EB',
+      darkIconBg: 'rgba(108, 166, 223, 0.12)',
+      darkIconColor: '#6CA6DF',
       to: canViewGuests.value ? '/guests' : null,
     },
     {
@@ -633,10 +633,10 @@ const dashboardKpis = computed(() => {
       trend: revenueDelta.trend,
       trendUp: revenueDelta.trendUp,
       icon: 'mdi-cash-multiple',
-      iconBg: 'rgba(239, 191, 4, 0.18)',
-      iconColor: '#D9AD04',
-      darkIconBg: 'rgba(239, 191, 4, 0.18)',
-      darkIconColor: '#EFBF04',
+      iconBg: 'rgba(21, 128, 61, 0.1)',
+      iconColor: '#15803D',
+      darkIconBg: 'rgba(92, 193, 138, 0.12)',
+      darkIconColor: '#5CC18A',
       to: canViewPayments.value ? '/payments' : null,
     },
   ]
@@ -706,10 +706,10 @@ const chartGeometry = computed(() => {
 
 // Dynamic Room Availability Donut (Available, Occupied, Cleaning, Maintenance)
 const ROOM_STATUS_DEFS = [
-  { key: 'available', label: 'Available', color: '#142247', darkColor: '#5B8FD6' },
-  { key: 'occupied', label: 'Occupied', color: '#EFBF04', darkColor: '#EFBF04' },
-  { key: 'cleaning', label: 'Cleaning', color: '#2B6CB0', darkColor: '#63B3ED' },
-  { key: 'maintenance', label: 'Maintenance', color: '#D97706', darkColor: '#F6AD55' },
+  { key: 'available', label: 'Available', color: '#142247', darkColor: '#5CC18A' },
+  { key: 'occupied', label: 'Occupied', color: '#C89340', darkColor: '#E5B45C' },
+  { key: 'cleaning', label: 'Cleaning', color: '#2563EB', darkColor: '#6CA6DF' },
+  { key: 'maintenance', label: 'Maintenance', color: '#B45309', darkColor: '#E5A854' },
 ]
 
 const availablePercentageLabel = computed(() => {
@@ -849,13 +849,13 @@ onBeforeUnmount(() => {
 
 /* Compact Period Filter Segmented Control */
 .period-filter-group {
-  background-color: rgba(148, 163, 184, 0.12);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background-color: #F8FAFC;
+  border: 1px solid #CBD5E1;
 }
 
 .v-theme--resotelDark .period-filter-group {
-  background-color: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: #202E49;
+  border-color: #2C3B56;
 }
 
 .period-filter-btn {
@@ -877,8 +877,15 @@ onBeforeUnmount(() => {
 }
 
 .period-filter-btn--active {
-  background-color: #EFBF04;
-  color: #142247 !important;
+  background-color: #FBF4E8;
+  color: #9A6B22 !important;
+  box-shadow: inset 0 0 0 1px #E8D3AD;
   opacity: 1;
+}
+
+.v-theme--resotelDark .period-filter-btn--active {
+  background-color: rgba(229, 180, 92, 0.16);
+  color: #E5B45C !important;
+  box-shadow: inset 0 0 0 1px rgba(229, 180, 92, 0.38);
 }
 </style>

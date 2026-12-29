@@ -54,7 +54,7 @@
             :key="filter.value"
             size="small"
             :variant="selectedCategory === filter.value ? 'flat' : 'tonal'"
-            :class="selectedCategory === filter.value ? 'btn-gold' : ''"
+            :class="['filter-pill', selectedCategory === filter.value ? 'btn-gold' : '']"
             class="text-none font-weight-semibold px-3"
             @click="selectCategory(filter.value)"
           >

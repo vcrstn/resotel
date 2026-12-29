@@ -60,7 +60,7 @@
             :key="tab.value"
             size="small"
             :variant="selectedStatus === tab.value ? 'flat' : 'tonal'"
-            :class="selectedStatus === tab.value ? 'btn-gold' : ''"
+            :class="['filter-pill', selectedStatus === tab.value ? 'btn-gold' : '']"
             class="text-none font-weight-semibold px-3"
             @click="selectStatus(tab.value)"
           >
@@ -786,8 +786,8 @@ const summaryCards = computed(() => {
       icon: 'mdi-clipboard-list-outline',
       iconBg: 'rgba(20, 34, 71, 0.1)',
       iconColor: '#142247',
-      darkIconBg: 'rgba(239, 191, 4, 0.14)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
     {
       id: 'hk-active',

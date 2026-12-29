@@ -135,8 +135,8 @@ export function useStaffProfilesApi() {
       icon: 'mdi-badge-account-horizontal-outline',
       iconBg: 'rgba(20, 34, 71, 0.1)',
       iconColor: '#142247',
-      darkIconBg: 'rgba(239, 191, 4, 0.14)',
-      darkIconColor: '#EFBF04',
+      darkIconBg: 'rgba(229, 180, 92, 0.12)',
+      darkIconColor: '#E5B45C',
     },
     {
       id: 'summary-active-staff',
@@ -145,8 +145,8 @@ export function useStaffProfilesApi() {
       icon: 'mdi-account-check-outline',
       iconBg: 'rgba(46, 125, 50, 0.12)',
       iconColor: '#2E7D32',
-      darkIconBg: 'rgba(72, 187, 120, 0.15)',
-      darkIconColor: '#48BB78',
+      darkIconBg: 'rgba(92, 193, 138, 0.12)',
+      darkIconColor: '#5CC18A',
     },
     {
       id: 'summary-housekeeping-staff',
@@ -155,8 +155,8 @@ export function useStaffProfilesApi() {
       icon: 'mdi-broom',
       iconBg: 'rgba(43, 108, 176, 0.12)',
       iconColor: '#2B6CB0',
-      darkIconBg: 'rgba(99, 179, 237, 0.15)',
-      darkIconColor: '#63B3ED',
+      darkIconBg: 'rgba(108, 166, 223, 0.12)',
+      darkIconColor: '#6CA6DF',
     },
     {
       id: 'summary-maintenance-staff',
@@ -165,8 +165,8 @@ export function useStaffProfilesApi() {
       icon: 'mdi-tools',
       iconBg: 'rgba(217, 119, 6, 0.13)',
       iconColor: '#D97706',
-      darkIconBg: 'rgba(246, 173, 85, 0.15)',
-      darkIconColor: '#F6AD55',
+      darkIconBg: 'rgba(229, 168, 84, 0.12)',
+      darkIconColor: '#E5A854',
     },
   ])
 

@@ -8,7 +8,7 @@
           :key="opt.value"
           size="small"
           :variant="selectedStatus === opt.value ? 'flat' : 'tonal'"
-          :class="selectedStatus === opt.value ? 'btn-gold' : ''"
+          :class="['filter-pill', selectedStatus === opt.value ? 'btn-gold' : '']"
           class="text-none font-weight-semibold px-3"
           @click="handleStatusFilter(opt.value)"
         >

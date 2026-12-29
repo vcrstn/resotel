@@ -161,7 +161,7 @@
           <v-btn
             v-for="tab in REPORT_CATEGORY_OPTIONS"
             :key="tab.value"
-            :class="activeCategory === tab.value ? 'btn-gold' : ''"
+            :class="['filter-pill', activeCategory === tab.value ? 'btn-gold' : '']"
             :variant="activeCategory === tab.value ? 'flat' : 'tonal'"
             size="small"
             class="text-none font-weight-semibold px-4"
@@ -243,7 +243,7 @@
             >
               <v-icon
                 :icon="card.icon"
-                :color="isDark ? '#EFBF04' : '#142247'"
+                :color="isDark ? '#E5B45C' : '#142247'"
                 size="22"
               />
             </div>
@@ -295,7 +295,7 @@
                     :height="bar.height"
                     rx="4"
                     class="chart-bar"
-                    :fill="bar.value > 0 ? '#EFBF04' : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(20,34,71,0.08)')"
+                    :fill="bar.value > 0 ? (isDark ? '#E5B45C' : '#C89340') : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(20,34,71,0.08)')"
                   >
                     <title>{{ bar.label }}: {{ formatChartTooltipValue(bar.value) }}</title>
                   </rect>
@@ -319,8 +319,8 @@
               <svg viewBox="0 0 600 205" class="w-100" style="max-height: 215px">
                 <defs>
                   <linearGradient id="reportsOccGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#EFBF04" stop-opacity="0.22" />
-                    <stop offset="100%" stop-color="#EFBF04" stop-opacity="0" />
+                    <stop offset="0%" :stop-color="isDark ? '#E5B45C' : '#C89340'" stop-opacity="0.2" />
+                    <stop offset="100%" :stop-color="isDark ? '#E5B45C' : '#C89340'" stop-opacity="0" />
                   </linearGradient>
                 </defs>
 
@@ -347,13 +347,13 @@
                 <path :d="lineChartGeometry.areaPath" fill="url(#reportsOccGrad)" />
                 <polyline
                   fill="none"
-                  :stroke="isDark ? '#EFBF04' : '#142247'"
+                  :stroke="isDark ? '#E5B45C' : '#142247'"
                   stroke-width="2.5"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   :points="lineChartGeometry.polyline"
                 />
-                <g :fill="isDark ? '#EFBF04' : '#142247'">
+                <g :fill="isDark ? '#E5B45C' : '#142247'">
                   <circle
                     v-for="(pt, idx) in lineChartGeometry.points"
                     :key="'pt-' + idx"
@@ -1121,21 +1121,21 @@ const activeBreakdownMeta = computed(() => {
 })
 
 const BREAKDOWN_COLOR_MAP = {
-  confirmed: { color: '#142247', darkColor: '#63B3ED' },
+  confirmed: { color: '#142247', darkColor: '#6CA6DF' },
   checked_in: { color: '#2B6CB0', darkColor: '#7FA9E0' },
-  checked_out: { color: '#EFBF04', darkColor: '#EFBF04' },
-  pending: { color: '#D97706', darkColor: '#F6AD55' },
-  cancelled: { color: '#C53030', darkColor: '#FC8181' },
-  no_show: { color: '#64748B', darkColor: '#94A3B8' },
-  card: { color: '#142247', darkColor: '#63B3ED' },
-  cash: { color: '#2E7D32', darkColor: '#48BB78' },
-  online: { color: '#EFBF04', darkColor: '#EFBF04' },
-  occupied: { color: '#EFBF04', darkColor: '#EFBF04' },
-  available: { color: '#142247', darkColor: '#63B3ED' },
-  cleaning: { color: '#2B6CB0', darkColor: '#7FA9E0' },
-  maintenance: { color: '#D97706', darkColor: '#F6AD55' },
-  returning: { color: '#EFBF04', darkColor: '#EFBF04' },
-  new: { color: '#142247', darkColor: '#63B3ED' },
+  checked_out: { color: '#C89340', darkColor: '#E5B45C' },
+  pending: { color: '#D97706', darkColor: '#E5A854' },
+  cancelled: { color: '#C53030', darkColor: '#E57373' },
+  no_show: { color: '#64748B', darkColor: '#78869F' },
+  card: { color: '#142247', darkColor: '#6CA6DF' },
+  cash: { color: '#2E7D32', darkColor: '#5CC18A' },
+  online: { color: '#C89340', darkColor: '#E5B45C' },
+  occupied: { color: '#C89340', darkColor: '#E5B45C' },
+  available: { color: '#142247', darkColor: '#5CC18A' },
+  cleaning: { color: '#2B6CB0', darkColor: '#6CA6DF' },
+  maintenance: { color: '#D97706', darkColor: '#E5A854' },
+  returning: { color: '#C89340', darkColor: '#E5B45C' },
+  new: { color: '#142247', darkColor: '#6CA6DF' },
   regular: { color: '#2B6CB0', darkColor: '#7FA9E0' },
 }
 

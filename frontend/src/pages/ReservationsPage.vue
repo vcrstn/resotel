@@ -54,7 +54,7 @@
             :key="filter.value"
             size="small"
             :variant="selectedReservationStatus === filter.value ? 'flat' : 'tonal'"
-            :class="selectedReservationStatus === filter.value ? 'btn-gold' : ''"
+            :class="['filter-pill', selectedReservationStatus === filter.value ? 'btn-gold' : '']"
             class="text-none font-weight-semibold px-3"
             @click="selectReservationStatus(filter.value)"
           >

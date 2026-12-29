@@ -109,8 +109,8 @@
             rounded="pill"
             class="px-2 text-none"
           >
-            <v-avatar size="36" color="primary" class="mr-2 elevation-1">
-              <span class="text-caption font-weight-bold" style="color: #EFBF04">{{ userInitials }}</span>
+            <v-avatar size="36" class="resotel-user-avatar mr-2">
+              <span class="text-caption font-weight-bold">{{ userInitials }}</span>
             </v-avatar>
             <div class="d-none d-sm-flex flex-column align-start mr-1 text-left">
               <span class="text-body-2 font-weight-semibold leading-tight">{{ displayName }}</span>
@@ -201,13 +201,16 @@ const pageTitle = computed(() => route.meta?.title || 'Dashboard')
 
 <style scoped>
 .admin-topbar {
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+  box-shadow: 0 1px 4px rgba(20, 34, 71, 0.04) !important;
   transition-duration: 0.3s !important;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .v-theme--resotelDark .admin-topbar {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background-color: #142038 !important;
+  border-bottom: 1px solid #2C3B56 !important;
+  box-shadow: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -231,8 +234,8 @@ const pageTitle = computed(() => route.meta?.title || 'Dashboard')
   width: 60px;
   height: 30px;
   border-radius: 999px;
-  background-color: rgba(20, 34, 71, 0.08);
-  border: 1px solid rgba(239, 191, 4, 0.45);
+  background-color: #F8FAFC;
+  border: 1px solid #E8D3AD;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -241,12 +244,12 @@ const pageTitle = computed(() => route.meta?.title || 'Dashboard')
 }
 
 .theme-pill-toggle--dark .theme-pill-toggle__track {
-  background-color: rgba(239, 191, 4, 0.15);
-  border-color: rgba(239, 191, 4, 0.65);
+  background-color: rgba(229, 180, 92, 0.12);
+  border-color: rgba(229, 180, 92, 0.42);
 }
 
 .theme-pill-toggle__sun {
-  color: #EFBF04;
+  color: #C89340;
   z-index: 1;
 }
 
@@ -256,7 +259,7 @@ const pageTitle = computed(() => route.meta?.title || 'Dashboard')
 }
 
 .theme-pill-toggle--dark .theme-pill-toggle__moon {
-  color: #F8DA5B;
+  color: #E5B45C;
 }
 
 .theme-pill-toggle__thumb {
@@ -266,12 +269,14 @@ const pageTitle = computed(() => route.meta?.title || 'Dashboard')
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: rgba(239, 191, 4, 0.28);
+  background: #FBF4E8;
+  border: 1px solid #E8D3AD;
   transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .theme-pill-toggle--dark .theme-pill-toggle__thumb {
   transform: translateX(30px);
-  background: rgba(239, 191, 4, 0.35);
+  background: rgba(229, 180, 92, 0.28);
+  border: none;
 }
 </style>

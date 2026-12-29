@@ -47,7 +47,7 @@
             :key="filter.value"
             size="small"
             :variant="selectedStatus === filter.value ? 'flat' : 'tonal'"
-            :class="selectedStatus === filter.value ? 'btn-gold' : ''"
+            :class="['filter-pill', selectedStatus === filter.value ? 'btn-gold' : '']"
             class="text-none font-weight-semibold px-3"
             @click="selectStatus(filter.value)"
           >
@@ -428,8 +428,8 @@ const summaryStats = computed(() => [
     icon: 'mdi-inbox-arrow-down-outline',
     iconColor: '#142247',
     iconBg: 'rgba(20, 34, 71, 0.08)',
-    darkIconColor: '#EFBF04',
-    darkIconBg: 'rgba(239, 191, 4, 0.14)',
+    darkIconColor: '#E5B45C',
+    darkIconBg: 'rgba(229, 180, 92, 0.12)',
   },
   {
     id: 'new',
@@ -438,8 +438,8 @@ const summaryStats = computed(() => [
     icon: 'mdi-bell-badge-outline',
     iconColor: '#B45309',
     iconBg: 'rgba(245, 158, 11, 0.12)',
-    darkIconColor: '#FBBF24',
-    darkIconBg: 'rgba(251, 191, 36, 0.14)',
+    darkIconColor: '#E5A854',
+    darkIconBg: 'rgba(229, 168, 84, 0.12)',
   },
   {
     id: 'in_progress',
@@ -448,8 +448,8 @@ const summaryStats = computed(() => [
     icon: 'mdi-account-clock-outline',
     iconColor: '#1D4ED8',
     iconBg: 'rgba(59, 130, 246, 0.12)',
-    darkIconColor: '#60A5FA',
-    darkIconBg: 'rgba(96, 165, 250, 0.14)',
+    darkIconColor: '#6CA6DF',
+    darkIconBg: 'rgba(108, 166, 223, 0.12)',
   },
   {
     id: 'resolved',
@@ -458,8 +458,8 @@ const summaryStats = computed(() => [
     icon: 'mdi-check-circle-outline',
     iconColor: '#15803D',
     iconBg: 'rgba(34, 197, 94, 0.12)',
-    darkIconColor: '#4ADE80',
-    darkIconBg: 'rgba(74, 222, 128, 0.14)',
+    darkIconColor: '#5CC18A',
+    darkIconBg: 'rgba(92, 193, 138, 0.12)',
   },
 ])
 

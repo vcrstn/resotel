@@ -120,8 +120,8 @@
               :class="isCompactHeight ? 'py-1' : 'py-2'"
             >
               <template #prepend>
-                <v-avatar :size="isCompactHeight ? 34 : 38" color="secondary" class="font-weight-bold text-primary">
-                  <span>{{ userInitials }}</span>
+                <v-avatar :size="isCompactHeight ? 34 : 38" class="resotel-user-avatar sidebar-user-avatar font-weight-bold">
+                  <span class="text-caption font-weight-bold">{{ userInitials }}</span>
                 </v-avatar>
               </template>
               <v-list-item-title class="text-white font-weight-semibold text-body-2">
@@ -299,8 +299,8 @@ const logoProps = computed(() => {
 }
 
 .v-theme--resotelDark .admin-sidebar {
-  background: #111C2B !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: #0B132B !important;
+  border-right: 1px solid #2C3B56 !important;
 }
 
 /* Subtle slim scrollbar inside the scrollable navigation region */
@@ -341,6 +341,10 @@ const logoProps = computed(() => {
   opacity: 1 !important;
 }
 
+.v-theme--resotelDark .sidebar-section-divider {
+  border-color: rgba(44, 59, 86, 0.72) !important;
+}
+
 .sidebar-section-header {
   display: flex;
   align-items: center;
@@ -360,6 +364,10 @@ const logoProps = computed(() => {
   color: rgba(255, 255, 255, 0.52);
   line-height: 1.2;
   user-select: none;
+}
+
+.v-theme--resotelDark .sidebar-section-label {
+  color: #78869F;
 }
 
 .sidebar-section-info-btn {
@@ -405,17 +413,76 @@ const logoProps = computed(() => {
   color: #FFFFFF !important;
 }
 
-/* Gold active item matching Resotel branding */
+.v-theme--resotelDark .sidebar-nav-item {
+  color: #AAB5CC !important;
+}
+
+.v-theme--resotelDark .sidebar-nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  color: #F4F5F8 !important;
+}
+
+/* Gold active item matching Resotel branding (Light Mode: restrained soft-gold; Dark Mode: translucent gold + 3px bar) */
 .sidebar-nav-item--active {
-  background: linear-gradient(90deg, #EFBF04 0%, #D9AD04 100%) !important;
+  position: relative;
+  background: #FBF4E8 !important;
   color: #142247 !important;
-  font-weight: 700 !important;
-  box-shadow: 0 4px 12px rgba(239, 191, 4, 0.25);
+  font-weight: 600 !important;
+  border: 1px solid #E8D3AD;
+  box-shadow: 0 2px 6px rgba(11, 19, 43, 0.18);
+}
+
+.sidebar-nav-item--active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: #C89340;
 }
 
 .sidebar-nav-item--active :deep(.v-icon) {
-  color: #142247 !important;
+  color: #9A6B22 !important;
   opacity: 1 !important;
+}
+
+.v-theme--resotelDark .sidebar-nav-item--active {
+  position: relative;
+  background: rgba(229, 180, 92, 0.12) !important;
+  color: #E5B45C !important;
+  font-weight: 600 !important;
+  border: none;
+  box-shadow: none !important;
+}
+
+.v-theme--resotelDark .sidebar-nav-item--active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: #E5B45C;
+}
+
+.v-theme--resotelDark .sidebar-nav-item--active :deep(.v-icon) {
+  color: #E5B45C !important;
+  opacity: 1 !important;
+}
+
+.sidebar-user-avatar {
+  background-color: #1E3261 !important;
+  color: #E5B45C !important;
+  border: 1px solid rgba(229, 180, 92, 0.42);
+}
+
+.v-theme--resotelDark .sidebar-user-avatar {
+  background-color: #192640 !important;
+  color: #E5B45C !important;
+  border: 1px solid rgba(229, 180, 92, 0.42);
 }
 
 .sidebar-user-card {
@@ -423,8 +490,17 @@ const logoProps = computed(() => {
   cursor: pointer;
 }
 
+.v-theme--resotelDark .sidebar-user-card {
+  background-color: rgba(25, 38, 64, 0.65);
+  border: 1px solid rgba(44, 59, 86, 0.6);
+}
+
 .sidebar-user-card:hover {
   background-color: rgba(255, 255, 255, 0.1);
+}
+
+.v-theme--resotelDark .sidebar-user-card:hover {
+  background-color: #202E49;
 }
 
 @media (max-height: 820px) {

@@ -207,7 +207,7 @@ function handleRoomsMutated() {
 }
 
 .rooms-tabs-header {
-  background-color: rgba(20, 34, 71, 0.015);
+  background-color: #F8FAFC;
 }
 
 .v-theme--resotelDark .rooms-tabs-header {

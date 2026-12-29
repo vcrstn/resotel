@@ -68,8 +68,8 @@ function handleToggleSidebar() {
 }
 
 .admin-shell :deep(.v-navigation-drawer__scrim) {
-  background-color: #0D162E !important;
-  opacity: 0.42 !important;
+  background-color: #0B132B !important;
+  opacity: 0.5 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

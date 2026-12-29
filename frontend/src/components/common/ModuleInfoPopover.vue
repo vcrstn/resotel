@@ -157,34 +157,39 @@ const isOpen = ref(false)
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(20, 34, 71, 0.12) !important;
+  background-color: #FFFFFF !important;
+  border: 1px solid #CBD5E1 !important;
   border-radius: 12px !important;
+  box-shadow: 0 10px 28px rgba(20, 34, 71, 0.12) !important;
 }
 
 .module-info-card--dark {
-  background-color: #142247 !important;
-  border: 1px solid rgba(229, 180, 92, 0.22) !important;
+  background-color: #192640 !important;
+  border: 1px solid #2C3B56 !important;
+  box-shadow: 0 12px 32px rgba(5, 10, 24, 0.48) !important;
 }
 
 .module-info-header {
   flex-shrink: 0;
-  background-color: rgba(20, 34, 71, 0.03);
+  background-color: #F8FAFC;
 }
 
 .module-info-card--dark .module-info-header {
-  background-color: rgba(13, 22, 46, 0.45);
+  background-color: #142038;
 }
 
 .module-info-badge {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background-color: rgba(20, 34, 71, 0.09);
-  color: #142247;
+  background-color: #FBF4E8;
+  border: 1px solid #E8D3AD;
+  color: #9A6B22;
 }
 
 .module-info-card--dark .module-info-badge {
   background-color: rgba(229, 180, 92, 0.16);
+  border: none;
   color: #E5B45C;
 }
 
@@ -257,7 +262,7 @@ const isOpen = ref(false)
   width: 5px;
   height: 5px;
   border-radius: 9999px;
-  background-color: #D9AD04;
+  background-color: #C89340;
   margin-top: 6px;
   flex-shrink: 0;
 }
@@ -275,14 +280,16 @@ const isOpen = ref(false)
   border-radius: 9999px;
   font-size: 0.675rem;
   font-weight: 700;
-  background-color: rgba(20, 34, 71, 0.1);
-  color: #142247;
+  background-color: #FBF4E8;
+  border: 1px solid #E8D3AD;
+  color: #9A6B22;
   margin-top: 1px;
   flex-shrink: 0;
 }
 
 .module-info-card--dark .module-info-step-num {
   background-color: rgba(229, 180, 92, 0.18);
+  border: none;
   color: #E5B45C;
 }
 
@@ -291,18 +298,19 @@ const isOpen = ref(false)
   border-radius: 7px;
   font-size: 0.74rem;
   line-height: 1.4;
-  background-color: rgba(20, 34, 71, 0.05);
-  border-left: 2.5px solid #D9AD04;
-  color: rgba(var(--v-theme-on-surface), 0.82);
+  background-color: #FBF4E8;
+  border-left: 2.5px solid #C89340;
+  color: #142247;
 }
 
 .module-info-card--dark .module-info-tip {
-  background-color: rgba(229, 180, 92, 0.08);
+  background-color: rgba(229, 180, 92, 0.1);
   border-left-color: #E5B45C;
+  color: rgba(var(--v-theme-on-surface), 0.82);
 }
 
 .module-info-tip-label {
-  color: #142247;
+  color: #9A6B22;
   font-weight: 700;
 }
 

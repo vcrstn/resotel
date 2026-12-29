@@ -36,7 +36,7 @@
             :key="section.key"
             size="small"
             :variant="activeSection === section.key ? 'flat' : 'tonal'"
-            :class="activeSection === section.key ? 'btn-gold' : ''"
+            :class="['filter-pill', activeSection === section.key ? 'btn-gold' : '']"
             :prepend-icon="section.icon"
             class="text-none font-weight-semibold px-3"
             @click="activeSection = section.key"
@@ -1175,13 +1175,16 @@ onBeforeUnmount(() => {
 }
 
 .settings-nav-item--active {
-  background-color: rgba(239, 191, 4, 0.16) !important;
-  color: #142247 !important;
+  background-color: #FBF4E8 !important;
+  color: #9A6B22 !important;
+  border: 1px solid #E8D3AD;
   font-weight: 600 !important;
 }
 
 .v-theme--resotelDark .settings-nav-item--active {
-  color: #EFBF04 !important;
+  background-color: rgba(229, 180, 92, 0.12) !important;
+  color: #E5B45C !important;
+  border: 1px solid rgba(229, 180, 92, 0.32);
 }
 
 .dirty-dot {
@@ -1189,19 +1192,19 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #EFBF04;
+  background-color: #C89340;
 }
 
 .logo-preview-box,
 .notification-list {
-  background-color: rgba(20, 34, 71, 0.03);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background-color: #F8FAFC;
+  border: 1px solid #CBD5E1;
 }
 
 .v-theme--resotelDark .logo-preview-box,
 .v-theme--resotelDark .notification-list {
-  background-color: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: rgba(11, 19, 43, 0.4);
+  border-color: #2C3B56;
 }
 
 .logo-preview-frame {
@@ -1218,40 +1221,50 @@ onBeforeUnmount(() => {
 }
 
 .notification-row-border {
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid #E2E8F0;
 }
 
 .v-theme--resotelDark .notification-row-border {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(44, 59, 86, 0.65);
 }
 
 .theme-choice-card {
-  background: transparent;
+  background: #FFFFFF;
   color: inherit;
-  border: 1px solid rgba(148, 163, 184, 0.24);
+  border: 1px solid #CBD5E1;
   cursor: pointer;
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .theme-choice-card:hover {
-  border-color: rgba(239, 191, 4, 0.65);
+  border-color: #C89340;
+}
+
+.v-theme--resotelDark .theme-choice-card {
+  background: transparent;
+  border-color: #2C3B56;
 }
 
 .theme-choice-card--active {
-  border: 2px solid #EFBF04;
-  background-color: rgba(239, 191, 4, 0.06);
+  border: 1.5px solid #C89340;
+  background-color: #FBF4E8;
+}
+
+.v-theme--resotelDark .theme-choice-card--active {
+  border: 1.5px solid #E5B45C;
+  background-color: rgba(229, 180, 92, 0.08);
 }
 
 .theme-preview {
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid #CBD5E1;
 }
 
 .theme-preview--light {
-  background-color: #F5F6F8;
+  background-color: #F1F5F9;
 }
 
 .theme-preview--dark {
-  background-color: #0D162E;
+  background-color: #111C35;
 }
 
 .preview-dot {

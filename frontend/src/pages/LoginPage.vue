@@ -10,6 +10,25 @@
       />
       <div class="login-hero-panel__scrim" aria-hidden="true" />
 
+      <router-link to="/" class="login-back-link">
+        <svg
+          class="login-back-link__icon"
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </svg>
+        <span>Back to Home</span>
+      </router-link>
+
       <div class="login-hero-panel__content">
         <!-- Brand Header Row -->
         <div class="login-brand-row">
@@ -53,26 +72,8 @@
 
     <!-- Right Half: Solid Midnight Navy Form Panel -->
     <main class="login-form-panel">
-      <router-link to="/" class="login-back-link">
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m12 19-7-7 7-7" />
-          <path d="M19 12H5" />
-        </svg>
-        <span>Back to Home</span>
-      </router-link>
-
       <section class="login-card" aria-labelledby="login-card-title">
-        <h2 id="login-card-title" class="login-card__title">Welcome back</h2>
+        <h2 id="login-card-title" class="login-card__title">Welcome back!</h2>
 
         <!-- Server Wake-Up Loading Panel (Cold Start) -->
         <div
@@ -800,7 +801,7 @@ onBeforeUnmount(() => {
   position: relative;
   z-index: 2;
   width: 100%;
-  padding: 40px 24px 36px;
+  padding: 80px 24px 36px;
 }
 
 .login-brand-row {
@@ -940,25 +941,41 @@ onBeforeUnmount(() => {
 }
 
 .login-back-link {
-  align-self: flex-start;
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 20px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background-color: rgba(11, 18, 36, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
   font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-decoration: none;
-  color: #94a3b8;
-  border-radius: 4px;
-  padding: 2px 4px;
-  transition: color 0.16s ease;
+  line-height: 1;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.login-back-link__icon {
+  transition: transform 0.2s ease;
 }
 
 .login-back-link:hover {
+  border-color: #c8a055;
   color: #e5b45c;
+}
+
+.login-back-link:hover .login-back-link__icon {
+  transform: translateX(-4px);
 }
 
 .login-back-link:focus-visible {
@@ -1427,13 +1444,6 @@ onBeforeUnmount(() => {
     box-sizing: border-box;
     padding: 40px 28px;
     overflow-y: auto;
-  }
-
-  .login-back-link {
-    position: absolute;
-    top: 32px;
-    left: 32px;
-    margin-bottom: 0;
   }
 
   .login-hero-panel__content {

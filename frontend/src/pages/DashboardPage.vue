@@ -4,8 +4,15 @@
          SECTION A – OVERVIEW (Welcome Header + Four KPI Cards)
          ==================================================================== -->
     <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between mb-4 ga-2">
-      <div>
+      <div class="d-flex align-center ga-1 min-w-0">
         <h1 class="page-title-display">{{ dynamicGreeting }}, {{ greetingName }}</h1>
+        <ModuleInfoPopover
+          :title="MODULE_INFO.dashboard.title"
+          :purpose="MODULE_INFO.dashboard.purpose"
+          :capabilities="MODULE_INFO.dashboard.capabilities"
+          :steps="MODULE_INFO.dashboard.steps"
+          :note="MODULE_INFO.dashboard.note"
+        />
       </div>
 
       <div class="d-flex align-center ga-2">
@@ -474,6 +481,8 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import StatCard from '@/components/common/StatCard.vue'
+import ModuleInfoPopover from '@/components/common/ModuleInfoPopover.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import ReservationApiDetailsDialog from '@/components/reservations/ReservationApiDetailsDialog.vue'
 import { useAppTheme } from '@/composables/useAppTheme'

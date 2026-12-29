@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- Page Header with Permission-Gated Primary Actions -->
-    <PageHeader title="Staff Directory">
+    <PageHeader title="Staff Directory" :info="MODULE_INFO.staffDirectory">
       <template #actions>
         <div class="d-flex flex-wrap align-center ga-2">
           <v-btn
@@ -972,6 +972,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import PhilippinePhoneInput from '@/components/common/PhilippinePhoneInput.vue'
 import { onClickableRowKeydown } from '@/composables/useClickableRow'

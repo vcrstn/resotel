@@ -3,6 +3,7 @@
     <!-- Page Header -->
     <PageHeader
       title="Maintenance"
+      :info="MODULE_INFO.maintenance"
       :action-text="canCreate ? 'Log Request' : ''"
       action-icon="mdi-plus"
       @action="openCreateDialog"
@@ -656,6 +657,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import MaintenanceRequestApiDialog from '@/components/maintenance/MaintenanceRequestApiDialog.vue'
 import AssignMaintenanceStaffDialog from '@/components/maintenance/AssignMaintenanceStaffDialog.vue'

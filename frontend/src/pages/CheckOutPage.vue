@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="Check Out">
+    <PageHeader title="Check Out" :info="MODULE_INFO.checkOut">
       <template #actions>
         <v-btn
           v-if="canCheckIn"
@@ -501,6 +501,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import CheckOutApiDialog from '@/components/check-in-out/CheckOutApiDialog.vue'
 import ReservationApiDetailsDialog from '@/components/reservations/ReservationApiDetailsDialog.vue'

@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- Page Header with Date Range Dropdown + Permission-Gated Export Menu -->
-    <PageHeader title="Reports">
+    <PageHeader title="Reports" :info="MODULE_INFO.reports">
       <template #actions>
         <div class="d-flex flex-wrap align-center ga-2">
           <!-- Date Range Dropdown -->
@@ -770,6 +770,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import ReservationApiDetailsDialog from '@/components/reservations/ReservationApiDetailsDialog.vue'
 import GuestApiDetailsDialog from '@/components/guests/GuestApiDetailsDialog.vue'

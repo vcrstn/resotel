@@ -3,6 +3,7 @@
     <!-- Page Header (Permission-Gated Record Payment CTA) -->
     <PageHeader
       title="Payments"
+      :info="MODULE_INFO.payments"
       :action-text="canRecordPayment ? 'Record Payment' : ''"
       @action="openRecordDialog"
     />
@@ -520,6 +521,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import RecordPaymentApiDialog from '@/components/payments/RecordPaymentApiDialog.vue'
 import PaymentApiDetailsDialog from '@/components/payments/PaymentApiDetailsDialog.vue'

@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- Simplified Page Header with Permission-Gated Contextual Primary Action -->
-    <PageHeader title="Rooms">
+    <PageHeader title="Rooms" :info="MODULE_INFO.rooms">
       <template #actions>
         <v-btn
           v-if="canAddCurrentTab"
@@ -144,6 +144,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import RoomTypesManager from '@/components/rooms/RoomTypesManager.vue'
 import PhysicalRoomsManager from '@/components/rooms/PhysicalRoomsManager.vue'
 import { useAppTheme } from '@/composables/useAppTheme'

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="Settings">
+    <PageHeader title="Settings" :info="MODULE_INFO.settings">
       <template #actions>
         <v-btn
           v-if="canViewSettings"
@@ -860,6 +860,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useAuth } from '@/composables/useAuth'

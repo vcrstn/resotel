@@ -3,6 +3,7 @@
     <!-- Page Header (Permission-Gated Add Reservation CTA) -->
     <PageHeader
       title="Reservations"
+      :info="MODULE_INFO.reservations"
       :action-text="canCreateReservation ? 'Add Reservation' : ''"
       @action="openCreateDialog"
     />
@@ -481,6 +482,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import ReservationApiFormDialog from '@/components/reservations/ReservationApiFormDialog.vue'
 import ReservationApiDetailsDialog from '@/components/reservations/ReservationApiDetailsDialog.vue'

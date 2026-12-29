@@ -3,6 +3,7 @@
     <!-- Page Header -->
     <PageHeader
       title="Housekeeping"
+      :info="MODULE_INFO.housekeeping"
       :action-text="canCreate ? 'Create Task' : ''"
       action-icon="mdi-plus"
       @action="openCreateDialog"
@@ -642,6 +643,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import HousekeepingTaskApiDialog from '@/components/housekeeping/HousekeepingTaskApiDialog.vue'
 import AssignHousekeepingStaffDialog from '@/components/housekeeping/AssignHousekeepingStaffDialog.vue'

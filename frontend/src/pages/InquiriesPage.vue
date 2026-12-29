@@ -1,6 +1,6 @@
 <template>
   <div>
-    <PageHeader title="Inquiries" />
+    <PageHeader title="Inquiries" :info="MODULE_INFO.inquiries" />
 
     <!-- KPI Summary Cards -->
     <v-row dense class="mb-4">
@@ -358,6 +358,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useAuth } from '@/composables/useAuth'
 import { listInquiries, getInquiry, updateInquiry } from '@/services/inquiriesService'

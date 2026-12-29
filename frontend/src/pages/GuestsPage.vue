@@ -3,6 +3,7 @@
     <!-- Page Header (Permission-Gated Add Guest CTA) -->
     <PageHeader
       title="Guests"
+      :info="MODULE_INFO.guests"
       :action-text="canCreateGuest ? 'Add Guest' : ''"
       @action="openCreateDialog"
     />
@@ -414,6 +415,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import GuestApiFormDialog from '@/components/guests/GuestApiFormDialog.vue'
 import GuestApiDetailsDialog from '@/components/guests/GuestApiDetailsDialog.vue'

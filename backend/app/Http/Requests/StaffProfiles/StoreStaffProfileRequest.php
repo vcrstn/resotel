@@ -4,6 +4,7 @@ namespace App\Http\Requests\StaffProfiles;
 
 use App\Enums\EmploymentStatus;
 use App\Enums\StaffDepartment;
+use App\Support\GuestValidation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -33,11 +34,15 @@ class StoreStaffProfileRequest extends FormRequest
     {
         $normalized = [];
 
-        foreach (['employee_number', 'first_name', 'middle_name', 'last_name', 'position', 'contact_number', 'notes'] as $field) {
+        foreach (['employee_number', 'first_name', 'middle_name', 'last_name', 'position', 'notes'] as $field) {
             if ($this->has($field) && is_string($this->input($field))) {
                 $trimmed = trim($this->input($field));
                 $normalized[$field] = $trimmed === '' ? null : $trimmed;
             }
+        }
+
+        if ($this->has('contact_number') && is_string($this->input('contact_number'))) {
+            $normalized['contact_number'] = GuestValidation::normalizePhilippineMobile($this->input('contact_number'));
         }
 
         foreach (['department', 'employment_status'] as $enumField) {
@@ -74,7 +79,7 @@ class StoreStaffProfileRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:100'],
             'department' => ['required', 'string', Rule::enum(StaffDepartment::class)],
             'position' => ['nullable', 'string', 'max:100'],
-            'contact_number' => ['nullable', 'string', 'max:30'],
+            'contact_number' => ['nullable', 'string', 'max:30', GuestValidation::philippineMobileRule()],
             'employment_status' => ['sometimes', 'string', Rule::enum(EmploymentStatus::class)],
             'hire_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],

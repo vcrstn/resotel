@@ -523,10 +523,10 @@
               <label class="text-caption font-weight-semibold d-block mb-1">
                 Contact Number
               </label>
-              <v-text-field
+              <PhilippinePhoneInput
                 v-model="formData.contact_number"
-                placeholder="e.g., +63 917 123 4567"
-                maxlength="30"
+                :required="false"
+                density="comfortable"
                 :error-messages="fieldErrors.contact_number"
                 :disabled="isSubmitting"
                 @update:model-value="clearFieldError('contact_number')"
@@ -973,6 +973,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StatusChip from '@/components/common/StatusChip.vue'
+import PhilippinePhoneInput from '@/components/common/PhilippinePhoneInput.vue'
 import { onClickableRowKeydown } from '@/composables/useClickableRow'
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useAuth } from '@/composables/useAuth'

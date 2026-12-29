@@ -203,15 +203,9 @@
                     </v-col>
                     <v-col cols="12" sm="6" class="mt-1">
                       <label class="field-label">Contact Number *</label>
-                      <v-text-field
+                      <PhilippinePhoneInput
                         v-model="form.newGuestPhone"
-                        placeholder="+63 917 000 0000"
-                        maxlength="30"
-                        density="compact"
-                        variant="outlined"
-                        hide-details="auto"
-                        class="tabular-nums"
-                        :rules="rules.newGuestPhone"
+                        :required="form.isNewGuest"
                         :error-messages="fieldErrors.phone"
                         :disabled="isBusy"
                         @update:model-value="clearFieldError('phone')"
@@ -724,6 +718,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import StatusChip from '@/components/common/StatusChip.vue'
+import PhilippinePhoneInput from '@/components/common/PhilippinePhoneInput.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useGuestsApi } from '@/composables/useGuestsApi'
 import { useRoomTypesApi } from '@/composables/useRoomTypesApi'

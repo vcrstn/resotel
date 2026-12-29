@@ -525,4 +525,270 @@ class GuestApiTest extends TestCase
         $this->assertNotSoftDeleted('guests', ['id' => $guest->id]);
         $this->assertSame($logsBefore, ActivityLog::query()->count());
     }
+
+    public function test_philippine_mobile_number_normalization_and_validation_on_create_and_update(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        // Accepts 09XXXXXXXXX, +639XXXXXXXXX, +63 9XX XXX XXXX, and 9XXXXXXXXX and normalizes to +639XXXXXXXXX
+        $formats = [
+            ['09171234567', '+639171234567'],
+            ['+639181234567', '+639181234567'],
+            ['+63 919 123 4567', '+639191234567'],
+            ['9201234567', '+639201234567'],
+        ];
+
+        $lastGuestId = null;
+        foreach ($formats as [$raw, $expectedNormalized]) {
+            $res = $this->postJson('/api/guests', [
+                'first_name' => 'Mobile',
+                'last_name' => 'Guest',
+                'phone' => $raw,
+            ]);
+
+            $res->assertCreated()
+                ->assertJsonPath('data.phone', $expectedNormalized);
+
+            $lastGuestId = $res->json('data.id');
+        }
+
+        // Update also normalizes valid Philippine mobile numbers
+        $this->patchJson("/api/guests/{$lastGuestId}", [
+            'phone' => '09219876543',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.phone', '+639219876543');
+
+        // Reject invalid, incomplete, non-numeric, and excessively long numbers on create & update
+        $invalidNumbers = [
+            '091712345',          // incomplete (9 digits)
+            '0917123456789',      // excessively long
+            '+638171234567',      // does not start with 9 after +63
+            '+1 555 123 4567',    // non-Philippine country code
+            '0917-ABC-4567',      // letters
+            '12345',              // too short
+        ];
+
+        foreach ($invalidNumbers as $invalid) {
+            $this->postJson('/api/guests', [
+                'first_name' => 'Invalid',
+                'last_name' => 'Phone',
+                'phone' => $invalid,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['phone']);
+
+            $this->patchJson("/api/guests/{$lastGuestId}", [
+                'phone' => $invalid,
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['phone']);
+        }
+    }
+
+    public function test_nationality_dropdown_and_custom_nationality_validation(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        // 1. Predefined nationality (Filipino) accepted
+        $predefined = $this->postJson('/api/guests', [
+            'first_name' => 'Juan',
+            'last_name' => 'Reyes',
+            'phone' => '09171112222',
+            'nationality' => 'Filipino',
+        ]);
+        $predefined->assertCreated()
+            ->assertJsonPath('data.nationality', 'Filipino');
+
+        // Optional / omitted nationality accepted
+        $optional = $this->postJson('/api/guests', [
+            'first_name' => 'No',
+            'last_name' => 'Nationality',
+            'phone' => '09171112223',
+            'nationality' => null,
+        ]);
+        $optional->assertCreated()
+            ->assertJsonPath('data.nationality', null);
+
+        // 2. Others + custom nationality "Taiwanese" (trimmed, never stored as "Others")
+        $taiwanese = $this->postJson('/api/guests', [
+            'first_name' => 'Mei',
+            'last_name' => 'Lin',
+            'phone' => '09171112224',
+            'nationality' => 'Others',
+            'custom_nationality' => '  Taiwanese  ',
+        ]);
+        $taiwanese->assertCreated()
+            ->assertJsonPath('data.nationality', 'Taiwanese');
+
+        $this->assertDatabaseHas('guests', [
+            'id' => $taiwanese->json('data.id'),
+            'nationality' => 'Taiwanese',
+        ]);
+
+        // 3. Others + custom nationality "Thai"
+        $thai = $this->postJson('/api/guests', [
+            'first_name' => 'Niran',
+            'last_name' => 'Chai',
+            'phone' => '09171112228',
+            'nationality' => 'Others',
+            'custom_nationality' => 'Thai',
+        ]);
+        $thai->assertCreated()
+            ->assertJsonPath('data.nationality', 'Thai');
+
+        // 4. Empty / missing custom_nationality when Others is selected -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Missing',
+            'last_name' => 'Custom',
+            'phone' => '09171112225',
+            'nationality' => 'Others',
+            'custom_nationality' => '',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['custom_nationality']);
+
+        // 5. Whitespace-only custom_nationality when Others is selected -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Spaces',
+            'last_name' => 'Only',
+            'phone' => '09171112229',
+            'nationality' => 'Others',
+            'custom_nationality' => '     ',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['custom_nationality']);
+
+        // 6. Custom nationality exceeding 60 characters -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Too',
+            'last_name' => 'Long',
+            'phone' => '09171112230',
+            'nationality' => 'Others',
+            'custom_nationality' => str_repeat('A', 61),
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['custom_nationality']);
+
+        // Literal "Others" as custom_nationality -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Literal',
+            'last_name' => 'Other',
+            'phone' => '09171112226',
+            'nationality' => 'Others',
+            'custom_nationality' => 'Others',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['custom_nationality']);
+
+        // Unsupported nationality directly without Others -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Unsupported',
+            'last_name' => 'Nation',
+            'phone' => '09171112227',
+            'nationality' => 'Martian',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['nationality']);
+
+        // 7. Editing a guest with a previously stored custom nationality ("Taiwanese" -> "Singaporean")
+        $taiwaneseId = $taiwanese->json('data.id');
+        $this->patchJson("/api/guests/{$taiwaneseId}", [
+            'nationality' => 'Others',
+            'custom_nationality' => 'Singaporean',
+            'address' => 'Davao City',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.nationality', 'Singaporean')
+            ->assertJsonPath('data.address', 'Davao City');
+
+        // 8. Switching from Others (custom nationality) to a predefined nationality ("Filipino")
+        $this->patchJson("/api/guests/{$taiwaneseId}", [
+            'nationality' => 'Filipino',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.nationality', 'Filipino');
+
+        $this->assertDatabaseHas('guests', [
+            'id' => $taiwaneseId,
+            'nationality' => 'Filipino',
+        ]);
+    }
+
+    public function test_id_type_and_dynamic_id_number_character_limits_on_create_and_update(): void
+    {
+        $frontDesk = User::factory()->create();
+        Sanctum::actingAs($frontDesk);
+
+        // Valid ID type + ID number with supported separators (-, /, ., space)
+        $created = $this->postJson('/api/guests', [
+            'first_name' => 'Elena',
+            'last_name' => 'Cruz',
+            'phone' => '09175551111',
+            'id_type' => 'PRC ID',
+            'id_number' => 'PRC-2026/001.99', // 15 chars (exact PRC ID max)
+        ]);
+        $created->assertCreated()
+            ->assertJsonPath('data.id_type', 'PRC ID')
+            ->assertJsonPath('data.id_number', 'PRC-2026/001.99');
+
+        $guestId = $created->json('data.id');
+
+        // Exceeds PRC ID max length (15) on create -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Too',
+            'last_name' => 'Long',
+            'phone' => '09175551112',
+            'id_type' => 'PRC ID',
+            'id_number' => '1234567890123456', // 16 chars
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_number']);
+
+        // Exceeds existing guest's PRC ID max length on update even when id_type is omitted -> 422
+        $this->patchJson("/api/guests/{$guestId}", [
+            'id_number' => '1234567890123456',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_number']);
+
+        // Invalid characters in id_number -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Bad',
+            'last_name' => 'Chars',
+            'phone' => '09175551113',
+            'id_type' => 'Passport',
+            'id_number' => 'P12345@#!',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_number']);
+
+        // Invalid ID type -> 422
+        $this->postJson('/api/guests', [
+            'first_name' => 'Unknown',
+            'last_name' => 'IdType',
+            'phone' => '09175551114',
+            'id_type' => 'Library Card',
+            'id_number' => 'LIB-001',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_type']);
+
+        // Other ID type allows up to 30 chars and rejects 31
+        $this->patchJson("/api/guests/{$guestId}", [
+            'id_type' => 'Other',
+            'id_number' => str_repeat('A', 30),
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.id_type', 'Other');
+
+        $this->patchJson("/api/guests/{$guestId}", [
+            'id_type' => 'Other',
+            'id_number' => str_repeat('A', 31),
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_number']);
+    }
 }

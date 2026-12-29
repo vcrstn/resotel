@@ -12,39 +12,40 @@
     :class="{ 'admin-sidebar--compact': isCompactHeight }"
     @update:model-value="$emit('update:drawer', $event)"
   >
-    <!-- Brand Header (compact horizontal on shorter laptop viewports; spacious stacked on taller screens) -->
-    <div
-      class="sidebar-brand d-flex flex-column justify-center px-4"
-      :class="brandContainerClasses"
-    >
-      <router-link to="/dashboard" class="text-decoration-none" @click="handleNavClick">
-        <ResotelLogo
-          :compact="false"
-          :stacked="!isCompactHeight"
-          :icon-size="logoProps.iconSize"
-          :title-size="logoProps.titleSize"
-          :tagline-size="logoProps.taglineSize"
-        />
-      </router-link>
-    </div>
+    <!-- Pinned Brand Header -->
+    <template #prepend>
+      <div
+        class="sidebar-brand d-flex flex-column justify-center px-4"
+        :class="brandContainerClasses"
+      >
+        <router-link to="/dashboard" class="text-decoration-none" @click="handleNavClick">
+          <ResotelLogo
+            :compact="false"
+            :stacked="!isCompactHeight"
+            :icon-size="logoProps.iconSize"
+            :title-size="logoProps.titleSize"
+            :tagline-size="logoProps.taglineSize"
+          />
+        </router-link>
+      </div>
 
-    <v-divider class="border-opacity-10 mx-4" :class="isCompactHeight ? 'mb-1' : 'mb-2'" color="white" />
+      <v-divider class="border-opacity-10 mx-4" color="white" />
+    </template>
 
-    <!-- Primary & Collapsible More Navigation -->
+    <!-- Scrollable Grouped Navigation -->
     <v-list
       nav
       density="compact"
       class="px-3 sidebar-nav"
-      :class="isCompactHeight ? 'py-1' : 'py-2'"
+      :class="isCompactHeight ? 'py-2' : 'py-3'"
     >
-      <!-- Primary Frequently Used Modules -->
+      <!-- Standalone Dashboard -->
       <v-list-item
-        v-for="item in visiblePrimaryNavItems"
-        :key="item.to"
-        :to="item.to"
-        :exact="item.exact"
-        :prepend-icon="item.icon"
-        :title="item.title"
+        v-if="showDashboardItem"
+        :to="dashboardNavItem.to"
+        :exact="dashboardNavItem.exact"
+        :prepend-icon="dashboardNavItem.icon"
+        :title="dashboardNavItem.title"
         rounded="lg"
         class="sidebar-nav-item"
         :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
@@ -52,45 +53,57 @@
         @click="handleNavClick"
       />
 
-      <!-- Collapsible "More" Group -->
-      <template v-if="visibleMoreNavItems.length > 0">
-        <v-list-item
-          prepend-icon="mdi-dots-horizontal"
-          title="More"
-          rounded="lg"
-          class="sidebar-nav-item sidebar-more-toggle"
-          :class="[
-            isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1',
-            { 'sidebar-more-toggle--active-child': isMoreRouteActive && !moreExpanded },
-          ]"
-          :aria-expanded="moreExpanded"
-          @click="moreExpanded = !moreExpanded"
-        >
-          <template #append>
-            <v-icon
-              :icon="moreExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-              size="18"
-              class="sidebar-more-chevron"
-            />
-          </template>
-        </v-list-item>
+      <!-- Grouped Navigation Sections -->
+      <template v-for="(section, sectionIndex) in visibleNavSections" :key="section.id">
+        <v-divider
+          v-if="sectionIndex > 0"
+          class="sidebar-section-divider mx-2"
+          :class="isCompactHeight ? 'my-2' : 'my-3'"
+        />
 
-        <v-expand-transition>
-          <div v-show="moreExpanded" class="sidebar-more-group pl-2">
-            <v-list-item
-              v-for="item in visibleMoreNavItems"
-              :key="item.to"
-              :to="item.to"
-              :prepend-icon="item.icon"
-              :title="item.title"
-              rounded="lg"
-              class="sidebar-nav-item sidebar-sub-item"
-              :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
-              active-class="sidebar-nav-item--active"
-              @click="handleNavClick"
-            />
-          </div>
-        </v-expand-transition>
+        <div
+          class="sidebar-section-header"
+          :class="[
+            isCompactHeight ? 'sidebar-section-header--compact' : '',
+            sectionIndex === 0 && showDashboardItem ? 'mt-2' : '',
+          ]"
+        >
+          <span class="sidebar-section-label">{{ section.label }}</span>
+
+          <button
+            type="button"
+            class="sidebar-section-info-btn"
+            :aria-label="`About ${section.label}: ${section.tooltip}`"
+          >
+            <v-icon icon="mdi-information-outline" size="15" />
+            <v-tooltip
+              activator="parent"
+              location="right"
+              :offset="10"
+              max-width="220"
+              :open-on-hover="true"
+              :open-on-focus="true"
+              :open-on-click="true"
+              content-class="resotel-nav-tooltip"
+            >
+              {{ section.tooltip }}
+            </v-tooltip>
+          </button>
+        </div>
+
+        <v-list-item
+          v-for="item in section.items"
+          :key="item.to"
+          :to="item.to"
+          :exact="item.exact"
+          :prepend-icon="item.icon"
+          :title="item.title"
+          rounded="lg"
+          class="sidebar-nav-item"
+          :class="isCompactHeight ? 'sidebar-nav-item--compact' : 'mb-1'"
+          active-class="sidebar-nav-item--active"
+          @click="handleNavClick"
+        />
       </template>
     </v-list>
 
@@ -149,8 +162,8 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { useAuth } from '@/composables/useAuth'
@@ -172,7 +185,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:drawer'])
 
-const route = useRoute()
 const router = useRouter()
 const { height } = useDisplay()
 const { user, userInitials, can, logout } = useAuth()
@@ -193,50 +205,65 @@ async function handleSignOut() {
   }
 }
 
-const primaryNavItems = [
-  { title: 'Dashboard', icon: 'mdi-home-outline', to: '/dashboard', exact: true, permission: 'dashboard.view' },
-  { title: 'Check In', icon: 'mdi-door-open', to: '/check-in', permission: 'front_desk.check_in' },
-  { title: 'Check Out', icon: 'mdi-exit-run', to: '/check-out', permission: 'front_desk.check_out' },
-  { title: 'Reservations', icon: 'mdi-calendar-check-outline', to: '/reservations', permission: 'reservations.view' },
-  { title: 'Rooms', icon: 'mdi-bed-outline', to: '/rooms', permission: 'rooms.view' },
-  { title: 'Guests', icon: 'mdi-account-group-outline', to: '/guests', permission: 'guests.view' },
-  { title: 'Payments', icon: 'mdi-credit-card-outline', to: '/payments', permission: 'payments.view' },
+const dashboardNavItem = {
+  title: 'Dashboard',
+  icon: 'mdi-view-grid-outline',
+  to: '/dashboard',
+  exact: true,
+  permission: 'dashboard.view',
+}
+
+const navSections = [
+  {
+    id: 'front-desk',
+    label: 'FRONT DESK',
+    tooltip: 'Manage reservations, guest check-ins, and check-outs.',
+    items: [
+      { title: 'Reservations', icon: 'mdi-calendar-check-outline', to: '/reservations', permission: 'reservations.view' },
+      { title: 'Check In', icon: 'mdi-login', to: '/check-in', permission: 'front_desk.check_in' },
+      { title: 'Check Out', icon: 'mdi-logout', to: '/check-out', permission: 'front_desk.check_out' },
+    ],
+  },
+  {
+    id: 'hotel-management',
+    label: 'HOTEL MANAGEMENT',
+    tooltip: 'Manage guest records, room information, and payments.',
+    items: [
+      { title: 'Guests', icon: 'mdi-account-group-outline', to: '/guests', permission: 'guests.view' },
+      { title: 'Rooms', icon: 'mdi-bed-outline', to: '/rooms', permission: 'rooms.view' },
+      { title: 'Payments', icon: 'mdi-credit-card-outline', to: '/payments', permission: 'payments.view' },
+    ],
+  },
+  {
+    id: 'more',
+    label: 'MORE',
+    tooltip: 'Access additional hotel operations, reports, and system settings.',
+    items: [
+      { title: 'Housekeeping', icon: 'mdi-shimmer', to: '/housekeeping', permission: 'housekeeping.view' },
+      { title: 'Maintenance', icon: 'mdi-wrench-outline', to: '/maintenance', permission: 'maintenance.view' },
+      { title: 'Inquiries', icon: 'mdi-inbox-arrow-down-outline', to: '/inquiries', permission: 'inquiries.view' },
+      { title: 'Staff Directory', icon: 'mdi-badge-account-horizontal-outline', to: '/staff', permission: 'staff_profiles.view' },
+      { title: 'Reports', icon: 'mdi-chart-bar', to: '/reports', permission: 'reports.view' },
+      { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings', permission: 'settings.view' },
+    ],
+  },
 ]
 
-const moreNavItems = [
-  { title: 'Inquiries', icon: 'mdi-inbox-arrow-down-outline', to: '/inquiries', permission: 'inquiries.view' },
-  { title: 'Housekeeping', icon: 'mdi-broom', to: '/housekeeping', permission: 'housekeeping.view' },
-  { title: 'Maintenance', icon: 'mdi-tools', to: '/maintenance', permission: 'maintenance.view' },
-  { title: 'Staff Directory', icon: 'mdi-badge-account-horizontal-outline', to: '/staff', permission: 'staff_profiles.view' },
-  { title: 'Reports', icon: 'mdi-chart-box-outline', to: '/reports', permission: 'reports.view' },
-  { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings', permission: 'settings.view' },
-]
-
-const visiblePrimaryNavItems = computed(() =>
-  primaryNavItems.filter((item) => !item.permission || can(item.permission))
+const showDashboardItem = computed(
+  () => !dashboardNavItem.permission || can(dashboardNavItem.permission)
 )
 
-const visibleMoreNavItems = computed(() =>
-  moreNavItems.filter((item) => !item.permission || can(item.permission))
+const visibleNavSections = computed(() =>
+  navSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.permission || can(item.permission)),
+    }))
+    .filter((section) => section.items.length > 0)
 )
 
 // Compact layout for shorter laptop screens (e.g. 1366x768)
 const isCompactHeight = computed(() => height.value > 0 && height.value <= 820)
-
-const isMoreRouteActive = computed(() =>
-  visibleMoreNavItems.value.some((item) => route.path === item.to || route.path.startsWith(`${item.to}/`))
-)
-
-const moreExpanded = ref(isMoreRouteActive.value)
-
-watch(
-  () => route.path,
-  () => {
-    if (isMoreRouteActive.value) {
-      moreExpanded.value = true
-    }
-  }
-)
 
 function handleNavClick() {
   if (props.isMobile) {
@@ -245,7 +272,7 @@ function handleNavClick() {
 }
 
 const brandContainerClasses = computed(() =>
-  isCompactHeight.value ? 'align-start py-3' : 'align-center pt-6 pb-4'
+  isCompactHeight.value ? 'align-start py-3' : 'align-center pt-5 pb-4'
 )
 
 const logoProps = computed(() => {
@@ -257,9 +284,9 @@ const logoProps = computed(() => {
     }
   }
   return {
-    iconSize: 62,
-    titleSize: '1.28rem',
-    taglineSize: '0.68rem',
+    iconSize: 56,
+    titleSize: '1.26rem',
+    taglineSize: '0.66rem',
   }
 })
 </script>
@@ -272,8 +299,35 @@ const logoProps = computed(() => {
 }
 
 .v-theme--resotelDark .admin-sidebar {
-  background: #142247 !important;
+  background: #111C2B !important;
   border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Subtle slim scrollbar inside the scrollable navigation region */
+.admin-sidebar :deep(.v-navigation-drawer__content) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.admin-sidebar :deep(.v-navigation-drawer__content:hover) {
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.admin-sidebar :deep(.v-navigation-drawer__content::-webkit-scrollbar) {
+  width: 5px;
+}
+
+.admin-sidebar :deep(.v-navigation-drawer__content::-webkit-scrollbar-track) {
+  background: transparent;
+}
+
+.admin-sidebar :deep(.v-navigation-drawer__content::-webkit-scrollbar-thumb) {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.admin-sidebar :deep(.v-navigation-drawer__content:hover::-webkit-scrollbar-thumb) {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -282,39 +336,73 @@ const logoProps = computed(() => {
   }
 }
 
+.sidebar-section-divider {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  opacity: 1 !important;
+}
+
+.sidebar-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 6px 12px;
+}
+
+.sidebar-section-header--compact {
+  padding: 6px 10px 4px 12px;
+}
+
+.sidebar-section-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.52);
+  line-height: 1.2;
+  user-select: none;
+}
+
+.sidebar-section-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.sidebar-section-info-btn:hover,
+.sidebar-section-info-btn:focus-visible {
+  color: #E5B45C;
+  background-color: rgba(229, 180, 92, 0.12);
+}
+
+.sidebar-section-info-btn:focus-visible {
+  outline: 2px solid rgba(229, 180, 92, 0.7);
+  outline-offset: 1px;
+}
+
 .sidebar-nav-item {
-  color: rgba(255, 255, 255, 0.78) !important;
+  color: rgba(255, 255, 255, 0.8) !important;
   font-weight: 500;
-  min-height: 43px !important;
-  transition: all 0.16s ease;
+  min-height: 41px !important;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .sidebar-nav-item--compact {
-  min-height: 40px !important;
+  min-height: 38px !important;
   margin-bottom: 2px !important;
 }
 
-.sidebar-sub-item {
-  min-height: 40px !important;
-}
-
 .sidebar-nav-item:hover {
-  background-color: rgba(239, 191, 4, 0.14) !important;
+  background-color: rgba(229, 180, 92, 0.12) !important;
   color: #FFFFFF !important;
-}
-
-.sidebar-more-toggle {
-  cursor: pointer;
-}
-
-.sidebar-more-toggle--active-child {
-  background-color: rgba(239, 191, 4, 0.14) !important;
-  color: #EFBF04 !important;
-}
-
-.sidebar-more-group {
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
-  margin-left: 14px;
 }
 
 /* Gold active item matching Resotel branding */
@@ -341,7 +429,7 @@ const logoProps = computed(() => {
 
 @media (max-height: 820px) {
   .sidebar-nav-item {
-    min-height: 40px !important;
+    min-height: 38px !important;
   }
 }
 </style>

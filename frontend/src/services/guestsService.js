@@ -16,6 +16,7 @@ const OPTIONAL_STRING_FIELDS = [
   'id_type',
   'id_number',
   'nationality',
+  'custom_nationality',
   'notes',
 ]
 

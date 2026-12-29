@@ -90,14 +90,9 @@
 
           <v-col cols="12" sm="6">
             <label class="field-label">Contact Number</label>
-            <v-text-field
+            <PhilippinePhoneInput
               v-model="form.phone"
-              placeholder="+63 912 345 6789"
-              density="compact"
-              variant="outlined"
-              hide-details="auto"
-              class="tabular-nums"
-              :rules="rules.phone"
+              required
             />
           </v-col>
 
@@ -140,6 +135,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import PhilippinePhoneInput from '@/components/common/PhilippinePhoneInput.vue'
 import { useGuestsManagement } from '@/composables/useGuestsManagement'
 
 const props = defineProps({

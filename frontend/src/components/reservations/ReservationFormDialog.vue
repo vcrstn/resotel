@@ -107,13 +107,9 @@
                   </v-col>
                   <v-col cols="12" sm="4">
                     <label class="field-label">Phone</label>
-                    <v-text-field
+                    <PhilippinePhoneInput
                       v-model="form.newGuestPhone"
-                      placeholder="+63 917 000 0000"
-                      density="compact"
-                      variant="outlined"
-                      hide-details="auto"
-                      :rules="rules.newGuestPhone"
+                      :required="form.isNewGuest"
                     />
                   </v-col>
                 </v-row>
@@ -334,6 +330,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import PhilippinePhoneInput from '@/components/common/PhilippinePhoneInput.vue'
 import {
   useReservationsManagement,
   RESERVATION_STATUSES,

@@ -79,7 +79,7 @@
         <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center ga-2">
           <v-text-field
             v-model="searchQuery"
-            placeholder="Search payment code, ref #, reservation, or guest..."
+            placeholder="Search code, ref #, guest..."
             prepend-inner-icon="mdi-magnify"
             density="compact"
             variant="outlined"
@@ -87,78 +87,83 @@
             clearable
             class="payment-search-field"
           />
+        </div>
+      </div>
 
+      <!-- Secondary Filter Row: Transaction Type, Record Status, Paid Date Range & Reset -->
+      <div class="payment-filters-grid mb-3" :class="{ 'payment-filters-grid--with-reset': hasActiveFilters }">
+        <div class="payment-filter-item">
+          <label class="payment-filter-label" for="payments-filter-type">Transaction Type</label>
+          <v-select
+            id="payments-filter-type"
+            v-model="selectedTransactionType"
+            :items="transactionTypeFilterItems"
+            item-title="title"
+            item-value="value"
+            density="compact"
+            variant="outlined"
+            hide-details
+            @update:model-value="handleImmediateFilterChange"
+          />
+        </div>
+
+        <div class="payment-filter-item">
+          <label class="payment-filter-label" for="payments-filter-status">Record Status</label>
+          <v-select
+            id="payments-filter-status"
+            v-model="selectedStatus"
+            :items="statusFilterItems"
+            item-title="title"
+            item-value="value"
+            density="compact"
+            variant="outlined"
+            hide-details
+            @update:model-value="handleImmediateFilterChange"
+          />
+        </div>
+
+        <div class="payment-filter-item">
+          <label class="payment-filter-label" for="payments-filter-paid-from">Paid From</label>
+          <v-text-field
+            id="payments-filter-paid-from"
+            v-model="paidFrom"
+            type="date"
+            density="compact"
+            variant="outlined"
+            hide-details
+            clearable
+            class="tabular-nums"
+            @update:model-value="handleImmediateFilterChange"
+          />
+        </div>
+
+        <div class="payment-filter-item">
+          <label class="payment-filter-label" for="payments-filter-paid-to">Paid To</label>
+          <v-text-field
+            id="payments-filter-paid-to"
+            v-model="paidTo"
+            type="date"
+            density="compact"
+            variant="outlined"
+            hide-details
+            clearable
+            class="tabular-nums"
+            @update:model-value="handleImmediateFilterChange"
+          />
+        </div>
+
+        <div v-if="hasActiveFilters" class="payment-filter-reset">
           <v-btn
-            v-if="hasActiveFilters"
             variant="text"
             color="secondary"
             size="small"
-            class="text-none font-weight-semibold"
+            class="text-none font-weight-semibold px-3 payment-reset-btn"
             @click="handleResetFilters"
           >
             Reset
           </v-btn>
         </div>
       </div>
-
-      <!-- Secondary Filter Row: Transaction Type, Record Status, Paid Date Range -->
-      <v-row dense class="mb-3 align-center">
-        <v-col cols="12" sm="6" md="3">
-          <v-select
-            v-model="selectedTransactionType"
-            :items="transactionTypeFilterItems"
-            item-title="title"
-            item-value="value"
-            label="Transaction Type"
-            density="compact"
-            variant="outlined"
-            hide-details
-            @update:model-value="handleImmediateFilterChange"
-          />
-        </v-col>
-
-        <v-col cols="12" sm="6" md="3">
-          <v-select
-            v-model="selectedStatus"
-            :items="statusFilterItems"
-            item-title="title"
-            item-value="value"
-            label="Record Status"
-            density="compact"
-            variant="outlined"
-            hide-details
-            @update:model-value="handleImmediateFilterChange"
-          />
-        </v-col>
-
-        <v-col cols="12" sm="6" md="3">
-          <v-text-field
-            v-model="paidFrom"
-            type="date"
-            label="Paid From"
-            density="compact"
-            variant="outlined"
-            hide-details
-            clearable
-            class="tabular-nums"
-            @update:model-value="handleImmediateFilterChange"
-          />
-        </v-col>
-
-        <v-col cols="12" sm="6" md="3">
-          <v-text-field
-            v-model="paidTo"
-            type="date"
-            label="Paid To"
-            density="compact"
-            variant="outlined"
-            hide-details
-            clearable
-            class="tabular-nums"
-            @update:model-value="handleImmediateFilterChange"
-          />
-        </v-col>
-      </v-row>
 
       <!-- Active Scoped Query Chips (reservation_id / guest_id) -->
       <div
@@ -228,7 +233,7 @@
             <th>Code</th>
             <th>Reservation</th>
             <th>Type</th>
-            <th>Amount</th>
+            <th class="text-right">Amount</th>
             <th>Method</th>
             <th>Status</th>
             <th>Paid At</th>
@@ -253,20 +258,12 @@
                 {{ pay.payment_code }}
               </td>
 
-              <td>
-                <div class="font-weight-medium tabular-nums">
+              <td class="text-no-wrap">
+                <div class="font-weight-semibold tabular-nums">
                   {{ pay.reservation?.reservation_code || `#${pay.reservation_id}` }}
                 </div>
                 <div v-if="pay.guest?.full_name" class="text-caption text-medium-emphasis">
                   {{ pay.guest.full_name }}
-                </div>
-                <div
-                  v-if="pay.notes"
-                  class="text-caption text-medium-emphasis text-truncate"
-                  style="max-width: 240px"
-                  :title="pay.notes"
-                >
-                  {{ pay.notes }}
                 </div>
               </td>
 
@@ -287,19 +284,40 @@
               </td>
 
               <td
-                class="font-weight-semibold tabular-nums text-no-wrap"
+                class="text-right font-weight-semibold tabular-nums text-no-wrap"
                 :class="getRowAmountClass(pay)"
               >
                 {{ pay.transaction_type === 'refund' ? '-' : '' }}{{ formatPaymentCurrency(pay.amount) }}
               </td>
 
-              <td>
-                <div class="text-capitalize">{{ pay.method_label || pay.method }}</div>
+              <td class="text-no-wrap">
+                <div class="font-weight-bold text-capitalize">
+                  {{ pay.method_label || pay.method }}
+                </div>
                 <div
                   v-if="pay.reference_number"
-                  class="text-caption text-medium-emphasis tabular-nums"
+                  class="d-inline-flex align-center ga-1 text-caption text-medium-emphasis tabular-nums"
+                  @click.stop
                 >
-                  {{ pay.reference_number }}
+                  <v-tooltip location="top" :text="pay.reference_number">
+                    <template #activator="{ props: tipProps }">
+                      <span v-bind="tipProps" class="payment-ref-text">
+                        {{ shortenPaymentReference(pay.reference_number) }}
+                      </span>
+                    </template>
+                  </v-tooltip>
+
+                  <v-btn
+                    :icon="copiedPaymentId === pay.id ? 'mdi-check' : 'mdi-content-copy'"
+                    variant="text"
+                    density="compact"
+                    size="x-small"
+                    :color="copiedPaymentId === pay.id ? 'success' : 'medium-emphasis'"
+                    class="payment-copy-btn"
+                    :aria-label="`Copy full reference ${pay.reference_number}`"
+                    title="Copy full reference"
+                    @click="copyReference(pay)"
+                  />
                 </div>
               </td>
 
@@ -367,6 +385,7 @@
                     </v-card>
                   </v-menu>
                 </span>
+                <span v-else class="action-menu-spacer d-inline-block" aria-hidden="true" />
               </td>
             </tr>
           </template>
@@ -452,7 +471,7 @@
               density="compact"
               variant="outlined"
               hide-details
-              style="width: 78px"
+              style="width: 96px"
               @update:model-value="handlePerPageChange"
             />
           </div>
@@ -603,8 +622,67 @@ const snackbar = ref({
   text: '',
 })
 
+const copiedPaymentId = ref(null)
+let copyFeedbackTimer = null
 let searchDebounceTimer = null
 let isHydratingFromRoute = false
+
+function clearCopyTimer() {
+  if (copyFeedbackTimer !== null) {
+    clearTimeout(copyFeedbackTimer)
+    copyFeedbackTimer = null
+  }
+}
+
+function shortenPaymentReference(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  if (raw.length <= 16) return raw
+  return `${raw.slice(0, 8)}…${raw.slice(-4)}`
+}
+
+async function copyReference(payment) {
+  const fullRef = String(payment?.reference_number || '').trim()
+  if (!fullRef) return
+
+  let copied = false
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(fullRef)
+      copied = true
+    } catch {
+      copied = false
+    }
+  }
+
+  if (!copied && typeof document !== 'undefined') {
+    const textarea = document.createElement('textarea')
+    textarea.value = fullRef
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      copied = document.execCommand('copy')
+    } catch {
+      copied = false
+    }
+    document.body.removeChild(textarea)
+  }
+
+  if (copied) {
+    clearCopyTimer()
+    copiedPaymentId.value = payment.id
+    copyFeedbackTimer = setTimeout(() => {
+      copiedPaymentId.value = null
+      copyFeedbackTimer = null
+    }, 1800)
+    showSnackbar('Reference number copied to clipboard.')
+  } else {
+    showSnackbar('Unable to copy reference number.')
+  }
+}
 
 function clearSearchTimer() {
   if (searchDebounceTimer !== null) {
@@ -871,6 +949,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearSearchTimer()
+  clearCopyTimer()
 })
 
 // Dialog handlers
@@ -978,16 +1057,106 @@ async function handlePaymentVoided(response) {
 }
 
 .payment-search-field {
-  min-width: 280px;
+  min-width: 290px;
+}
+
+.payment-filters-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.payment-filters-grid--with-reset {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+
+.payment-filter-item {
+  min-width: 0;
+}
+
+.payment-filter-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(20, 34, 71, 0.72);
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.v-theme--resotelDark .payment-filter-label {
+  color: rgba(244, 245, 248, 0.72);
+}
+
+.payment-filter-reset {
+  display: flex;
+  align-items: flex-end;
+  min-height: 40px;
+}
+
+.payment-reset-btn {
+  height: 40px;
 }
 
 .payment-row {
   cursor: pointer;
 }
 
+.payment-ref-text {
+  cursor: default;
+}
+
+.payment-copy-btn {
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+
+.payment-copy-btn:hover {
+  opacity: 1;
+}
+
+.action-menu-spacer {
+  width: 28px;
+}
+
+/* Keep active pagination page numeral crisp in both themes, including single-page disabled state */
+:deep(.v-pagination__item--is-active .v-btn__overlay) {
+  opacity: 0 !important;
+}
+
+:deep(.v-pagination__item--is-active .v-btn--disabled),
+:deep(.v-pagination__item--is-active .v-btn--disabled .v-btn__content) {
+  opacity: 1 !important;
+}
+
+@media (max-width: 1100px) {
+  .payment-filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .payment-filter-reset {
+    grid-column: span 2;
+    min-height: auto;
+    justify-content: flex-end;
+  }
+
+  .payment-reset-btn {
+    height: 32px;
+  }
+}
+
 @media (max-width: 600px) {
   .payment-search-field {
     min-width: 100%;
+  }
+
+  .payment-filters-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-filter-reset {
+    grid-column: span 1;
   }
 }
 </style>

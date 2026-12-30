@@ -1,44 +1,38 @@
 <template>
   <v-dialog
     :model-value="modelValue"
-    max-width="660"
+    max-width="580"
     persistent
     @update:model-value="handleDialogModelUpdate"
   >
     <v-card v-if="reservation" class="resotel-card checkout-modal-card">
-      <!-- Header -->
-      <div class="d-flex align-center justify-space-between px-5 py-3 flex-shrink-0">
-        <div>
+      <!-- Compact Header -->
+      <div class="d-flex align-center justify-space-between px-5 py-2 flex-shrink-0">
+        <div class="d-flex align-center flex-wrap ga-2">
           <h3 class="text-subtitle-1 font-weight-bold mb-0">
             Confirm Check-Out
           </h3>
-          <div class="d-flex align-center flex-wrap ga-2 mt-1">
-            <span class="text-caption text-medium-emphasis tabular-nums">
-              {{ reservation.reservation_code }}
-            </span>
-            <StatusChip
-              :status="reservation.status || 'checked_in'"
-              :label="reservation.status_label"
-            />
-            <v-chip
-              v-if="isOverdue"
-              size="x-small"
-              color="error"
-              variant="tonal"
-              class="font-weight-semibold"
-            >
-              Overdue
-            </v-chip>
-            <v-chip
-              v-else-if="isDueOutToday"
-              size="x-small"
-              color="warning"
-              variant="tonal"
-              class="font-weight-semibold"
-            >
-              Due Today
-            </v-chip>
-          </div>
+          <span class="text-caption text-medium-emphasis tabular-nums">
+            {{ reservation.reservation_code }}
+          </span>
+          <v-chip
+            v-if="isOverdue"
+            size="x-small"
+            color="error"
+            variant="tonal"
+            class="font-weight-semibold"
+          >
+            Overdue
+          </v-chip>
+          <v-chip
+            v-else-if="isDueOutToday"
+            size="x-small"
+            color="warning"
+            variant="tonal"
+            class="font-weight-semibold"
+          >
+            Due Today
+          </v-chip>
         </div>
 
         <v-btn
@@ -54,13 +48,13 @@
 
       <v-divider class="flex-shrink-0" />
 
-      <div class="px-5 py-4 checkout-modal-body">
+      <div class="px-5 py-3 checkout-modal-body">
         <v-progress-linear
           v-if="isLoadingFolio"
           indeterminate
           color="secondary"
           height="2"
-          class="mb-3 rounded"
+          class="mb-2 rounded"
         />
 
         <v-alert
@@ -68,7 +62,7 @@
           type="warning"
           variant="tonal"
           density="compact"
-          class="mb-3 text-caption"
+          class="mb-2 text-caption"
         >
           <div class="d-flex align-center justify-space-between ga-2">
             <span>{{ folioError }}</span>
@@ -89,7 +83,7 @@
           type="error"
           variant="tonal"
           density="compact"
-          class="mb-3 text-body-2"
+          class="mb-2 text-body-2"
           closable
           @click:close="submitError = ''"
         >
@@ -101,65 +95,55 @@
           type="error"
           variant="tonal"
           density="compact"
-          class="mb-3 text-body-2"
+          class="mb-2 text-body-2"
         >
           Only currently checked-in reservations can be checked out.
         </v-alert>
 
-        <!-- Guest, Stay & Assigned Room(s) Summary -->
+        <!-- Compact Guest, Room & Stay Summary -->
         <div class="detail-box px-4 py-3 rounded-lg mb-3 tabular-nums">
           <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
             <div>
-              <div class="text-caption text-medium-emphasis">Primary Guest</div>
+              <div class="text-caption text-medium-emphasis">Guest</div>
               <div class="text-body-1 font-weight-bold">{{ primaryGuestName }}</div>
             </div>
-            <div class="text-right">
-              <div class="text-caption text-medium-emphasis">Assigned Room(s)</div>
-              <div class="d-flex flex-wrap justify-end ga-1 mt-0.5">
-                <v-chip
-                  v-for="line in checkedInLines"
-                  :key="line.id"
-                  size="x-small"
-                  color="info"
-                  variant="tonal"
-                  class="font-weight-semibold tabular-nums"
-                >
-                  {{ line.room ? `Room ${line.room.room_number}` : `Line #${line.id}` }}
-                </v-chip>
-                <span v-if="checkedInLines.length === 0" class="text-body-2 text-medium-emphasis">
-                  —
-                </span>
-              </div>
+            <div class="d-flex flex-wrap justify-end ga-1">
+              <v-chip
+                v-for="line in checkedInLines"
+                :key="line.id"
+                size="x-small"
+                color="info"
+                variant="tonal"
+                class="font-weight-semibold tabular-nums"
+              >
+                {{ line.room ? `Room ${line.room.room_number}` : `Line #${line.id}` }}
+              </v-chip>
             </div>
           </div>
 
           <v-divider class="my-2" />
 
           <v-row dense class="text-body-2">
-            <v-col cols="6">
-              <span class="text-caption text-medium-emphasis d-block">Room Type(s)</span>
-              <span class="font-weight-semibold">{{ roomTypesLabel }}</span>
+            <v-col cols="12" sm="5">
+              <span class="text-caption text-medium-emphasis d-block">Room Type</span>
+              <span class="font-weight-medium">{{ roomTypesLabel }}</span>
             </v-col>
-            <v-col cols="6">
-              <span class="text-caption text-medium-emphasis d-block">Stay &amp; Guests</span>
+            <v-col cols="6" sm="4">
+              <span class="text-caption text-medium-emphasis d-block">Stay</span>
               <span class="font-weight-medium">
                 {{ stayNights }} {{ stayNights === 1 ? 'night' : 'nights' }} · {{ reservation.guests_count || 1 }}
                 {{ Number(reservation.guests_count || 1) === 1 ? 'guest' : 'guests' }}
               </span>
             </v-col>
-            <v-col cols="6" class="mt-2">
-              <span class="text-caption text-medium-emphasis d-block">Actual Check-In</span>
-              <span>{{ actualCheckInLabel }}</span>
-            </v-col>
-            <v-col cols="6" class="mt-2">
-              <span class="text-caption text-medium-emphasis d-block">Expected Check-Out</span>
-              <span>{{ formatStayDate(reservation.check_out_date) }}</span>
+            <v-col cols="6" sm="3">
+              <span class="text-caption text-medium-emphasis d-block">Check-Out</span>
+              <span class="font-weight-medium">{{ formatStayDate(reservation.check_out_date) }}</span>
             </v-col>
           </v-row>
         </div>
 
-        <!-- Authoritative Payment Summary -->
-        <div class="detail-box px-4 py-3 rounded-lg mb-3 tabular-nums">
+        <!-- Compact Authoritative Payment Summary -->
+        <div class="detail-box px-4 py-3 rounded-lg tabular-nums">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption font-weight-semibold text-uppercase text-medium-emphasis">
               Payment Summary
@@ -171,73 +155,34 @@
           </div>
 
           <div class="d-flex justify-space-between text-body-2 mb-1">
-            <span class="text-medium-emphasis">Total Reservation Amount</span>
+            <span class="text-medium-emphasis">Total</span>
             <span class="font-weight-semibold">
               {{ hasFinancialNumbers ? formatPaymentCurrency(effectiveTotalAmount) : '—' }}
             </span>
           </div>
 
           <div class="d-flex justify-space-between text-body-2 mb-2">
-            <span class="text-medium-emphasis">Net Paid</span>
+            <span class="text-medium-emphasis">Paid</span>
             <span class="font-weight-semibold">
               {{ hasFinancialNumbers ? formatPaymentCurrency(effectiveNetPaid) : '—' }}
             </span>
           </div>
 
-          <div class="d-flex align-center justify-space-between pt-2 balance-row">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2 pt-2 balance-row">
             <span class="text-body-2 font-weight-semibold">Outstanding Balance</span>
-            <span
-              class="text-subtitle-2 font-weight-bold px-2.5 py-0.5 rounded"
-              :class="hasOutstandingBalance ? 'balance-pill--warn' : 'balance-pill--settled'"
-            >
-              {{ hasFinancialNumbers ? formatPaymentCurrency(effectiveOutstandingBalance) : '—' }}
-            </span>
-          </div>
-
-          <div
-            v-if="completedFolioPayments.length > 0"
-            class="mt-2 pt-2 payments-list-divider"
-          >
-            <div class="text-caption text-medium-emphasis mb-1">
-              Completed Ledger Entries ({{ completedFolioPayments.length }})
-            </div>
-            <div
-              v-for="pay in completedFolioPayments"
-              :key="pay.id"
-              class="d-flex align-center justify-space-between text-caption py-0.5 ga-2"
-            >
-              <span class="text-truncate">
-                {{ pay.payment_code }} · {{ pay.method_label || pay.method }} · {{ formatPaymentDate(pay.paid_at) }}
-              </span>
+            <div class="d-flex align-center ga-2">
               <span
-                class="font-weight-semibold text-no-wrap"
-                :class="pay.transaction_type === 'refund' ? 'text-warning' : ''"
+                class="text-subtitle-2 font-weight-bold px-2.5 py-0.5 rounded"
+                :class="hasOutstandingBalance ? 'balance-pill--warn' : 'balance-pill--settled'"
               >
-                {{ pay.transaction_type === 'refund' ? '-' : '' }}{{ formatPaymentCurrency(pay.amount) }}
+                {{ hasFinancialNumbers ? formatPaymentCurrency(effectiveOutstandingBalance) : '—' }}
               </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Unpaid Balance Gate + Inline Payment + Permission-Gated Override -->
-        <template v-if="hasOutstandingBalance">
-          <v-alert
-            type="warning"
-            variant="tonal"
-            density="compact"
-            class="mb-3 text-body-2"
-          >
-            <div class="d-flex flex-column flex-sm-row align-start align-sm-center justify-space-between ga-2">
-              <div>
-                Outstanding balance of
-                <strong class="tabular-nums">{{ formatPaymentCurrency(effectiveOutstandingBalance) }}</strong>
-                must be settled before standard check-out.
-              </div>
               <v-btn
-                v-if="canRecordPayment"
-                size="small"
-                variant="flat"
-                class="btn-gold text-none font-weight-semibold px-3 flex-shrink-0"
+                v-if="hasOutstandingBalance && canRecordPayment"
+                size="x-small"
+                variant="tonal"
+                color="secondary"
+                class="text-none font-weight-semibold px-2.5"
                 prepend-icon="mdi-cash-plus"
                 :disabled="isSubmitting"
                 @click="openInlinePaymentDialog"
@@ -245,34 +190,27 @@
                 Record Payment
               </v-btn>
             </div>
-          </v-alert>
+          </div>
 
-          <!-- Exceptional Unpaid Checkout Override (ONLY when user has payments.void permission) -->
+          <!-- Secondary Unpaid Checkout Override (ONLY when balance remains & user has payments.void) -->
           <div
-            v-if="canAuthorizeUnpaidOverride"
-            class="override-box pa-3 rounded-lg mb-3"
+            v-if="hasOutstandingBalance && canAuthorizeUnpaidOverride"
+            class="override-row mt-2 pt-2"
           >
-            <div class="text-caption font-weight-bold text-uppercase text-error mb-1">
-              Exceptional Unpaid Checkout Override
-            </div>
-            <div class="text-caption text-medium-emphasis mb-2">
-              Authorizing check-out with an unpaid balance is an exceptional operation and will be
-              permanently recorded in the audit log under your account.
-            </div>
-
             <v-checkbox
               v-model="allowUnpaidOverride"
-              label="I authorize check-out with the remaining unpaid balance"
+              label="Authorize unpaid checkout"
               color="error"
               density="compact"
               hide-details
+              class="override-checkbox"
               :disabled="isSubmitting || !isCheckedInReservation"
             />
 
             <v-form
               v-if="allowUnpaidOverride"
               ref="overrideFormRef"
-              class="mt-3"
+              class="mt-2"
               @submit.prevent="handleConfirm"
             >
               <label class="field-label">
@@ -282,7 +220,7 @@
                 v-model="overrideReason"
                 rows="2"
                 auto-grow
-                placeholder="Explain the authorization for checking out with an unpaid balance (e.g., corporate billing approval)..."
+                placeholder="Reason for unpaid checkout authorization..."
                 density="compact"
                 variant="outlined"
                 hide-details="auto"
@@ -294,35 +232,16 @@
               />
             </v-form>
           </div>
-
-          <v-alert
-            v-else
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mb-3 text-caption"
-          >
-            Settle the remaining balance first, or ask an authorized Manager or Administrator to
-            approve an unpaid balance check-out override.
-          </v-alert>
-        </template>
-
-        <!-- Room Transition & Housekeeping Handoff Notice -->
-        <div class="handoff-note pa-3 rounded-lg text-caption text-medium-emphasis">
-          <v-icon icon="mdi-broom" size="15" class="mr-1" color="secondary" />
-          Confirming check-out will mark this reservation <strong>Checked Out</strong>, transition
-          <strong>{{ assignedRoomsText }}</strong> to <strong>Cleaning</strong>, and automatically
-          create post-checkout housekeeping task(s).
         </div>
       </div>
 
       <v-divider class="flex-shrink-0" />
 
-      <!-- Footer Actions -->
-      <div class="d-flex align-center justify-end ga-2 px-5 py-3 flex-shrink-0">
+      <!-- Compact Footer Actions -->
+      <div class="d-flex align-center justify-end ga-2 px-5 py-2 flex-shrink-0">
         <v-btn
           variant="text"
-          height="38"
+          height="36"
           class="text-none font-weight-semibold px-4"
           :disabled="isSubmitting"
           @click="closeDialog"
@@ -331,10 +250,10 @@
         </v-btn>
 
         <v-btn
-          :class="isUsingUnpaidOverride ? '' : 'btn-gold'"
-          :color="isUsingUnpaidOverride ? 'error' : undefined"
+          :class="confirmButtonClass"
+          :color="confirmButtonColor"
           variant="flat"
-          height="38"
+          height="36"
           class="text-none font-weight-semibold px-5"
           :prepend-icon="isUsingUnpaidOverride ? 'mdi-shield-alert-outline' : 'mdi-exit-run'"
           :loading="isSubmitting"
@@ -365,8 +284,6 @@ import { useFrontDeskApi, getTodayManilaIsoDate } from '@/composables/useFrontDe
 import {
   usePaymentsApi,
   formatPaymentCurrency,
-  formatPaymentDate,
-  formatPaymentDateTime,
 } from '@/composables/usePaymentsApi'
 import { formatStayDate, calculateStayNights } from '@/composables/useReservationsApi'
 import { parseApiError } from '@/services/errorUtils'
@@ -399,7 +316,6 @@ const todayManila = ref(getTodayManilaIsoDate())
 const isLoadingFolio = ref(false)
 const folioError = ref('')
 const folioSummary = ref(null)
-const folioPayments = ref([])
 
 const allowUnpaidOverride = ref(false)
 const overrideReason = ref('')
@@ -439,26 +355,9 @@ const roomTypesLabel = computed(() => {
     .join(', ')
 })
 
-const assignedRoomsText = computed(() => {
-  const nums = checkedInLines.value.map((line) => line.room?.room_number).filter(Boolean)
-  if (nums.length === 0) return 'assigned room(s)'
-  return nums.length === 1 ? `Room ${nums[0]}` : `Rooms ${nums.join(', ')}`
-})
-
 const stayNights = computed(() => {
   if (props.reservation?.nights) return Number(props.reservation.nights)
   return calculateStayNights(props.reservation?.check_in_date, props.reservation?.check_out_date)
-})
-
-const actualCheckInLabel = computed(() => {
-  const timestamps = checkedInLines.value
-    .map((line) => line.checked_in_at)
-    .filter(Boolean)
-    .sort()
-  if (timestamps.length > 0) {
-    return formatPaymentDateTime(timestamps[0])
-  }
-  return formatStayDate(props.reservation?.check_in_date)
 })
 
 const checkOutIso = computed(() => String(props.reservation?.check_out_date || '').slice(0, 10))
@@ -519,10 +418,6 @@ const effectivePaymentStatusLabel = computed(
   () => folioSummary.value?.payment_status_label || props.reservation?.payment_status_label || ''
 )
 
-const completedFolioPayments = computed(() =>
-  folioPayments.value.filter((pay) => pay && pay.status === 'completed')
-)
-
 const isUsingUnpaidOverride = computed(
   () =>
     hasOutstandingBalance.value &&
@@ -549,6 +444,16 @@ const isSubmitDisabled = computed(() => {
   return false
 })
 
+const confirmButtonClass = computed(() => {
+  if (isSubmitDisabled.value) return 'btn-checkout-disabled'
+  return isUsingUnpaidOverride.value ? '' : 'btn-gold'
+})
+
+const confirmButtonColor = computed(() => {
+  if (isSubmitDisabled.value) return undefined
+  return isUsingUnpaidOverride.value ? 'error' : undefined
+})
+
 function clearFieldError(field) {
   if (fieldErrors.value[field]) {
     const next = { ...fieldErrors.value }
@@ -573,7 +478,6 @@ async function loadAuthoritativeFolio() {
     if (requestId !== latestFolioRequestId || result === null) return
 
     folioSummary.value = result.summary || null
-    folioPayments.value = Array.isArray(result.payments) ? result.payments : []
 
     // If balance is now settled, clear any stale override state
     if (result.summary && Number(result.summary.outstanding_balance) <= 0) {
@@ -601,7 +505,6 @@ watch(
 
     todayManila.value = getTodayManilaIsoDate()
     folioSummary.value = null
-    folioPayments.value = []
     folioError.value = ''
     submitError.value = ''
     fieldErrors.value = {}
@@ -684,7 +587,7 @@ async function handleConfirm() {
 .checkout-modal-card {
   display: flex;
   flex-direction: column;
-  max-height: 92vh;
+  max-height: min(92vh, calc(100vh - 48px));
   overflow: hidden !important;
 }
 
@@ -692,28 +595,48 @@ async function handleConfirm() {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  background-color: rgb(var(--v-theme-surface));
 }
 
-.detail-box,
-.handoff-note {
+.detail-box {
   background-color: rgba(20, 34, 71, 0.035);
   border: 1px solid rgba(148, 163, 184, 0.18);
 }
 
-.v-theme--resotelDark .detail-box,
-.v-theme--resotelDark .handoff-note {
+.v-theme--resotelDark .detail-box {
   background-color: rgba(255, 255, 255, 0.035);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
-.override-box {
-  background-color: rgba(211, 47, 47, 0.045);
-  border: 1px solid rgba(211, 47, 47, 0.28);
+.override-row {
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
 
-.v-theme--resotelDark .override-box {
-  background-color: rgba(239, 83, 80, 0.08);
-  border-color: rgba(239, 83, 80, 0.32);
+.v-theme--resotelDark .override-row {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.override-checkbox :deep(.v-label) {
+  font-size: 0.8rem;
+  opacity: 0.88;
+}
+
+.btn-checkout-disabled {
+  background-color: #E2E8F0 !important;
+  color: #64748B !important;
+  border: 1px solid #CBD5E1 !important;
+  opacity: 1 !important;
+}
+
+.btn-checkout-disabled :deep(.v-btn__overlay) {
+  opacity: 0 !important;
+}
+
+.v-theme--resotelDark .btn-checkout-disabled {
+  background-color: #243350 !important;
+  color: #8A98B3 !important;
+  border: 1px solid #2C3B56 !important;
+  opacity: 1 !important;
 }
 
 .field-label {
@@ -726,10 +649,6 @@ async function handleConfirm() {
 
 .balance-row {
   border-top: 1px dashed rgba(148, 163, 184, 0.22);
-}
-
-.payments-list-divider {
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .balance-pill--warn {

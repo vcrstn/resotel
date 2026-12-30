@@ -1128,4 +1128,142 @@ class FrontDeskOperationsApiTest extends TestCase
                 'total_outstanding_balance' => 7000,
             ]);
     }
+
+    public function test_flexible_payment_workflow_allows_unpaid_partial_and_paid_check_in_and_enforces_checkout_settlement_or_authorized_override(): void
+    {
+        $frontDesk = User::factory()->create();
+        $manager = User::factory()->manager()->create();
+        $fx = $this->seedHotelFixture();
+
+        $r103 = Room::query()->create([
+            'room_type_id' => $fx['deluxe']->id,
+            'room_number' => '103',
+            'floor' => 1,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+
+        // 1) Unpaid reservation -> check-in succeeds with zero payment records created
+        $unpaidBooking = $this->createReservationWithLines($fx['guest'], [
+            ['room_type' => $fx['deluxe'], 'room_id' => $fx['r101']->id],
+        ]);
+        $unpaidRes = $unpaidBooking['reservation'];
+
+        Sanctum::actingAs($frontDesk);
+        $this->postJson("/api/reservations/{$unpaidRes->id}/check-in", [])
+            ->assertOk()
+            ->assertJsonPath('data.status', ReservationStatus::CHECKED_IN->value)
+            ->assertJsonPath('data.payment_status', PaymentStatus::UNPAID->value);
+        $this->assertDatabaseMissing('payments', ['reservation_id' => $unpaidRes->id]);
+
+        // 2) Partially paid reservation -> check-in succeeds
+        $partialBooking = $this->createReservationWithLines($fx['guest'], [
+            ['room_type' => $fx['deluxe'], 'room_id' => $fx['r102']->id],
+        ]);
+        $partialRes = $partialBooking['reservation'];
+        $this->postJson("/api/reservations/{$partialRes->id}/payments", [
+            'amount' => 3500.00,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $this->postJson("/api/reservations/{$partialRes->id}/check-in", [])
+            ->assertOk()
+            ->assertJsonPath('data.status', ReservationStatus::CHECKED_IN->value)
+            ->assertJsonPath('data.payment_status', PaymentStatus::PARTIAL->value);
+
+        // 3) Paid reservation -> check-in succeeds
+        $paidBooking = $this->createReservationWithLines($fx['guest'], [
+            ['room_type' => $fx['deluxe'], 'room_id' => $r103->id],
+        ]);
+        $paidRes = $paidBooking['reservation'];
+        $this->postJson("/api/reservations/{$paidRes->id}/payments", [
+            'amount' => 7000.00,
+            'method' => PaymentMethod::CASH->value,
+        ])->assertCreated();
+
+        $this->postJson("/api/reservations/{$paidRes->id}/check-in", [])
+            ->assertOk()
+            ->assertJsonPath('data.status', ReservationStatus::CHECKED_IN->value)
+            ->assertJsonPath('data.payment_status', PaymentStatus::PAID->value);
+
+        // 4) Unpaid & partially paid reservations -> standard check-out is blocked (422)
+        $this->postJson("/api/reservations/{$unpaidRes->id}/check-out", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['payment']);
+        $this->postJson("/api/reservations/{$partialRes->id}/check-out", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['payment']);
+
+        // 5) Unauthorized user (Front Desk) -> cannot override unpaid checkout (403)
+        $this->postJson("/api/reservations/{$unpaidRes->id}/check-out", [
+            'allow_unpaid_override' => true,
+            'override_reason' => 'Front desk attempt without permission',
+        ])->assertForbidden();
+        $this->assertSame(ReservationStatus::CHECKED_IN, $unpaidRes->fresh()->status);
+
+        // 6) Partial payment during stay -> balance updates correctly (7000 -> 3500)
+        $this->postJson("/api/reservations/{$unpaidRes->id}/payments", [
+            'amount' => 3500.00,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'DEMO-ONLINE-GCASH-20261220-STAY01',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('summary.payment_status', PaymentStatus::PARTIAL->value)
+            ->assertJsonPath('summary.outstanding_balance', 3500);
+
+        // 7) Full settlement before checkout -> normal checkout succeeds
+        $this->postJson("/api/reservations/{$unpaidRes->id}/payments", [
+            'amount' => 3500.00,
+            'method' => PaymentMethod::CASH->value,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('summary.payment_status', PaymentStatus::PAID->value)
+            ->assertJsonPath('summary.outstanding_balance', 0);
+
+        $this->postJson("/api/reservations/{$unpaidRes->id}/check-out", [])
+            ->assertOk()
+            ->assertJsonPath('data.status', ReservationStatus::CHECKED_OUT->value)
+            ->assertJsonPath('unpaid_override', false);
+
+        // 8) Authorized unpaid checkout override (Manager with payments.void) -> succeeds and is audit-logged
+        Sanctum::actingAs($manager);
+        $this->postJson("/api/reservations/{$partialRes->id}/check-out", [
+            'allow_unpaid_override' => true,
+            'override_reason' => 'Approved corporate billing settlement',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', ReservationStatus::CHECKED_OUT->value)
+            ->assertJsonPath('unpaid_override', true);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => Reservation::class,
+            'subject_id' => $partialRes->id,
+            'event' => 'unpaid_checkout_override',
+            'causer_id' => $manager->id,
+        ]);
+
+        // 9) Staff user with front_desk.check_in but WITHOUT payments.view can still list arrivals and check in unpaid stays cleanly
+        $r104 = Room::query()->create([
+            'room_type_id' => $fx['deluxe']->id,
+            'room_number' => '104',
+            'floor' => 1,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+        $noPayViewBooking = $this->createReservationWithLines($fx['guest'], [
+            ['room_type' => $fx['deluxe'], 'room_id' => $r104->id],
+        ]);
+        $noPayViewRes = $noPayViewBooking['reservation'];
+
+        $fdRole = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
+        $payViewPerm = Permission::query()->where('name', 'payments.view')->firstOrFail();
+        $fdRole->permissions()->detach($payViewPerm->id);
+        $frontDesk->flushPermissionCache();
+
+        Sanctum::actingAs($frontDesk);
+        $this->getJson("/api/reservations/{$noPayViewRes->id}/payments")->assertForbidden();
+        $this->getJson('/api/front-desk/arrivals')->assertOk();
+        $this->postJson("/api/reservations/{$noPayViewRes->id}/check-in", [])
+            ->assertOk()
+            ->assertJsonPath('data.status', ReservationStatus::CHECKED_IN->value)
+            ->assertJsonPath('data.payment_status', PaymentStatus::UNPAID->value);
+    }
 }

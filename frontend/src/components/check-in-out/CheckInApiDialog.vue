@@ -106,10 +106,23 @@
               <div class="text-caption text-medium-emphasis">Primary Guest</div>
               <div class="text-body-1 font-weight-bold">{{ primaryGuestName }}</div>
             </div>
-            <StatusChip
-              :status="reservation.payment_status || 'unpaid'"
-              :label="reservation.payment_status_label"
-            />
+            <div class="d-flex align-center ga-2">
+              <div v-if="displayOutstandingBalance !== null" class="text-right">
+                <div class="text-caption text-medium-emphasis" style="font-size: 0.7rem; line-height: 1.1">
+                  Balance
+                </div>
+                <div
+                  class="text-caption font-weight-bold tabular-nums"
+                  :class="displayOutstandingBalance > 0 ? 'text-warning' : 'text-success'"
+                >
+                  {{ formatPaymentCurrency(displayOutstandingBalance) }}
+                </div>
+              </div>
+              <StatusChip
+                :status="effectivePaymentStatus"
+                :label="effectivePaymentStatusLabel"
+              />
+            </div>
           </div>
 
           <v-divider class="my-2" />
@@ -282,11 +295,13 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import StatusChip from '@/components/common/StatusChip.vue'
+import { useAuth } from '@/composables/useAuth'
 import {
   useFrontDeskApi,
   getTodayManilaIsoDate,
   getCheckInEligibility,
 } from '@/composables/useFrontDeskApi'
+import { usePaymentsApi, formatPaymentCurrency } from '@/composables/usePaymentsApi'
 import { formatStayDate, calculateStayNights } from '@/composables/useReservationsApi'
 import { searchAvailability } from '@/services/reservationsService'
 import { listRooms } from '@/services/roomsService'
@@ -305,7 +320,11 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'checked-in'])
 
+const { can } = useAuth()
 const { checkInReservation } = useFrontDeskApi()
+const { fetchReservationPayments } = usePaymentsApi()
+
+const canViewPayments = computed(() => can('payments.view'))
 
 const formRef = ref(null)
 const isLoadingRooms = ref(false)
@@ -313,6 +332,7 @@ const roomsLoadError = ref('')
 const isSubmitting = ref(false)
 const submitError = ref('')
 const fieldErrors = ref({})
+const paymentSummary = ref(null)
 
 const availableRoomsByType = ref({})
 const selectedRoomByLineId = ref({})
@@ -320,6 +340,7 @@ const originalRoomIdByLineId = ref({})
 const todayManila = ref(getTodayManilaIsoDate())
 let lastSubmittedLineOrder = []
 let latestLoadRequestId = 0
+let latestPaymentRequestId = 0
 
 const activeLines = computed(() =>
   Array.isArray(props.reservation?.reservation_rooms)
@@ -339,6 +360,51 @@ const stayNights = computed(() => {
   if (props.reservation?.nights) return Number(props.reservation.nights)
   return calculateStayNights(props.reservation?.check_in_date, props.reservation?.check_out_date)
 })
+
+const effectivePaymentStatus = computed(
+  () => paymentSummary.value?.payment_status || props.reservation?.payment_status || 'unpaid'
+)
+
+const effectivePaymentStatusLabel = computed(
+  () => paymentSummary.value?.payment_status_label || props.reservation?.payment_status_label || ''
+)
+
+const displayOutstandingBalance = computed(() => {
+  if (paymentSummary.value && typeof paymentSummary.value.outstanding_balance === 'number') {
+    return paymentSummary.value.outstanding_balance
+  }
+  if (typeof props.reservation?.outstanding_balance === 'number') {
+    return props.reservation.outstanding_balance
+  }
+  if (
+    props.reservation?.payment_status === 'unpaid' &&
+    typeof props.reservation?.total_amount === 'number'
+  ) {
+    return props.reservation.total_amount
+  }
+  if (props.reservation?.payment_status === 'paid') {
+    return 0
+  }
+  return null
+})
+
+async function loadAuthoritativePaymentSummary() {
+  const resId = props.reservation?.id
+  if (!resId || !canViewPayments.value) {
+    paymentSummary.value = null
+    return
+  }
+
+  const requestId = ++latestPaymentRequestId
+  try {
+    const result = await fetchReservationPayments(resId)
+    if (requestId === latestPaymentRequestId && result?.summary) {
+      paymentSummary.value = result.summary
+    }
+  } catch {
+    // Non-blocking advisory balance display; check-in never depends on payment fetch
+  }
+}
 
 function isLinePreassignedUnavailable(line) {
   return Boolean(line?.room && line.room.status && line.room.status !== 'available')
@@ -578,6 +644,7 @@ watch(
   async ([isOpen]) => {
     if (!isOpen) {
       latestLoadRequestId++
+      latestPaymentRequestId++
       return
     }
 
@@ -585,6 +652,7 @@ watch(
     submitError.value = ''
     roomsLoadError.value = ''
     fieldErrors.value = {}
+    paymentSummary.value = null
     isSubmitting.value = false
     lastSubmittedLineOrder = []
 
@@ -603,7 +671,7 @@ watch(
 
     await nextTick()
     formRef.value?.resetValidation()
-    await loadCandidateRooms()
+    await Promise.all([loadCandidateRooms(), loadAuthoritativePaymentSummary()])
   }
 )
 

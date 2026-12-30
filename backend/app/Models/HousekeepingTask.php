@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'task_code',
@@ -34,6 +35,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 ])]
 class HousekeepingTask extends Model
 {
+    use SoftDeletes;
+
     /**
      * @return array<string, string>
      */

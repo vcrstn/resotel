@@ -9,6 +9,7 @@ import {
   confirmHousekeepingReadiness as apiConfirmHousekeepingReadiness,
   updateHousekeepingTaskStatus as apiUpdateHousekeepingTaskStatus,
   cancelHousekeepingTask as apiCancelHousekeepingTask,
+  deleteHousekeepingTask as apiDeleteHousekeepingTask,
 } from '@/services/housekeepingService'
 import { parseApiError } from '@/services/errorUtils'
 import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
@@ -107,6 +108,10 @@ export function canConfirmHousekeepingReadiness(task) {
 
 export function canCancelHousekeepingTask(task) {
   return Boolean(task && isOpenHousekeepingStatus(task.status))
+}
+
+export function canDeleteHousekeepingTask(task) {
+  return Boolean(task && task.status === 'pending')
 }
 
 export function getHousekeepingPriorityColor(priority) {
@@ -383,6 +388,18 @@ export function useHousekeepingApi() {
     }
   }
 
+  async function deleteTask(taskId) {
+    const sessionGen = getSessionGeneration()
+    isSubmitting.value = true
+    try {
+      return await apiDeleteHousekeepingTask(taskId)
+    } finally {
+      if (sessionGen === getSessionGeneration()) {
+        isSubmitting.value = false
+      }
+    }
+  }
+
   return {
     tasks,
     meta,
@@ -404,5 +421,6 @@ export function useHousekeepingApi() {
     confirmReadiness,
     updateTaskStatus,
     cancelTask,
+    deleteTask,
   }
 }

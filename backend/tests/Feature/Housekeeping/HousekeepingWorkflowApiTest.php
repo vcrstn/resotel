@@ -637,4 +637,239 @@ class HousekeepingWorkflowApiTest extends TestCase
         $this->assertArrayHasKey('room', $serialized);
         $this->assertArrayNotHasKey('room_type', $serialized['room']);
     }
+
+    public function test_cancellation_requires_reason_respects_permissions_preserves_audit_and_blocks_terminal_states(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $manager = User::factory()->manager()->create();
+        $frontDesk = User::factory()->create();
+        $fx = $this->seedFixture();
+
+        $pending = HousekeepingTask::query()->create([
+            'task_code' => 'HK-950001',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::PENDING,
+            'notes' => 'Original cleaning note',
+        ]);
+
+        $inProgress = HousekeepingTask::query()->create([
+            'task_code' => 'HK-950002',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::ROOM_PREPARATION,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::IN_PROGRESS,
+            'assigned_staff_id' => $fx['hkStaff']->id,
+            'started_at' => now()->subMinutes(15),
+        ]);
+
+        $awaiting = HousekeepingTask::query()->create([
+            'task_code' => 'HK-950003',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::INSPECTION,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::AWAITING_INSPECTION,
+            'assigned_staff_id' => $fx['hkStaff']->id,
+            'started_at' => now()->subHour(),
+            'completed_at' => now()->subMinutes(5),
+        ]);
+
+        $completed = HousekeepingTask::query()->create([
+            'task_code' => 'HK-950004',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::LOW,
+            'status' => HousekeepingTaskStatus::COMPLETED,
+            'completed_at' => now()->subDay(),
+            'verified_at' => now()->subDay(),
+        ]);
+
+        // Unauthenticated rejected
+        $this->postJson("/api/housekeeping-tasks/{$pending->id}/cancel", ['reason' => 'Wrong task'])
+            ->assertUnauthorized();
+
+        // Front desk cannot cancel
+        Sanctum::actingAs($frontDesk);
+        $this->postJson("/api/housekeeping-tasks/{$pending->id}/cancel", ['reason' => 'Not allowed'])
+            ->assertForbidden();
+
+        // Admin cannot cancel without reason (missing or whitespace-only)
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/housekeeping-tasks/{$pending->id}/cancel", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['reason']);
+
+        $this->postJson("/api/housekeeping-tasks/{$pending->id}/cancel", ['reason' => '   '])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['reason']);
+
+        // Admin cancels Pending task with reason -> preserves original note & writes ActivityLog
+        $this->postJson("/api/housekeeping-tasks/{$pending->id}/cancel", [
+            'reason' => 'Created by mistake',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', HousekeepingTaskStatus::CANCELLED->value);
+
+        $this->assertDatabaseHas('housekeeping_tasks', [
+            'id' => $pending->id,
+            'status' => HousekeepingTaskStatus::CANCELLED->value,
+            'notes' => "Original cleaning note\nCancelled: Created by mistake",
+            'deleted_at' => null,
+        ]);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => HousekeepingTask::class,
+            'subject_id' => $pending->id,
+            'event' => 'cancelled',
+            'causer_id' => $admin->id,
+        ]);
+
+        // Manager can cancel In Progress & Awaiting Inspection tasks
+        Sanctum::actingAs($manager);
+        $this->postJson("/api/housekeeping-tasks/{$inProgress->id}/cancel", [
+            'reason' => 'Guest extended stay',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', HousekeepingTaskStatus::CANCELLED->value);
+
+        $this->postJson("/api/housekeeping-tasks/{$awaiting->id}/cancel", [
+            'reason' => 'Duplicate inspection task',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', HousekeepingTaskStatus::CANCELLED->value);
+
+        // Cannot cancel already-cancelled or completed task
+        $this->postJson("/api/housekeeping-tasks/{$pending->id}/cancel", ['reason' => 'Again'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+
+        $this->postJson("/api/housekeeping-tasks/{$completed->id}/cancel", ['reason' => 'Undo'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+
+        // Unified PATCH /status endpoint with cancelled also requires reason
+        $pendingForPatch = HousekeepingTask::query()->create([
+            'task_code' => 'HK-950005',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::PENDING,
+        ]);
+
+        $this->patchJson("/api/housekeeping-tasks/{$pendingForPatch->id}/status", [
+            'status' => HousekeepingTaskStatus::CANCELLED->value,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['reason']);
+
+        // Cancelled tasks remain visible in Cancelled filter
+        $this->getJson('/api/housekeeping-tasks?status=cancelled')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 3);
+    }
+
+    public function test_restricted_soft_deletion_allows_only_admin_on_pending_tasks_and_preserves_audit_and_codes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $manager = User::factory()->manager()->create();
+        $frontDesk = User::factory()->create();
+        $fx = $this->seedFixture();
+
+        $pending = HousekeepingTask::query()->create([
+            'task_code' => 'HK-960001',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::HIGH,
+            'status' => HousekeepingTaskStatus::PENDING,
+        ]);
+
+        $inProgress = HousekeepingTask::query()->create([
+            'task_code' => 'HK-960002',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::ROOM_PREPARATION,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::IN_PROGRESS,
+            'assigned_staff_id' => $fx['hkStaff']->id,
+            'started_at' => now()->subMinutes(10),
+        ]);
+
+        $awaiting = HousekeepingTask::query()->create([
+            'task_code' => 'HK-960003',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::INSPECTION,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::AWAITING_INSPECTION,
+            'started_at' => now()->subHour(),
+            'completed_at' => now()->subMinutes(5),
+        ]);
+
+        $completed = HousekeepingTask::query()->create([
+            'task_code' => 'HK-960004',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::COMPLETED,
+            'completed_at' => now()->subDay(),
+            'verified_at' => now()->subDay(),
+        ]);
+
+        $cancelled = HousekeepingTask::query()->create([
+            'task_code' => 'HK-960005',
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING,
+            'priority' => HousekeepingPriority::NORMAL,
+            'status' => HousekeepingTaskStatus::CANCELLED,
+        ]);
+
+        // Unauthenticated rejected
+        $this->deleteJson("/api/housekeeping-tasks/{$pending->id}")->assertUnauthorized();
+
+        // Front Desk and Manager CANNOT delete even Pending tasks
+        Sanctum::actingAs($frontDesk);
+        $this->deleteJson("/api/housekeeping-tasks/{$pending->id}")->assertForbidden();
+
+        Sanctum::actingAs($manager);
+        $this->deleteJson("/api/housekeeping-tasks/{$pending->id}")->assertForbidden();
+
+        // Admin CANNOT delete non-pending tasks
+        Sanctum::actingAs($admin);
+        foreach ([$inProgress, $awaiting, $completed, $cancelled] as $nonPending) {
+            $this->deleteJson("/api/housekeeping-tasks/{$nonPending->id}")
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['status']);
+            $this->assertNotSoftDeleted('housekeeping_tasks', ['id' => $nonPending->id]);
+        }
+
+        // Admin deletes Pending task -> soft-deleted, excluded from index & KPI counts, audit logged
+        $this->deleteJson("/api/housekeeping-tasks/{$pending->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Housekeeping task HK-960001 deleted successfully.');
+
+        $this->assertSoftDeleted('housekeeping_tasks', ['id' => $pending->id]);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => HousekeepingTask::class,
+            'subject_id' => $pending->id,
+            'event' => 'deleted',
+            'causer_id' => $admin->id,
+        ]);
+
+        // Deleted task is excluded from active list and KPI summary counts
+        $this->getJson('/api/housekeeping-tasks')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 4)
+            ->assertJsonPath('summary.total', 4)
+            ->assertJsonPath('summary.pending', 0)
+            ->assertJsonPath('summary.unassigned_open', 1)
+            ->assertJsonPath('summary.high_priority_open', 0);
+
+        // Creating a new task after deletion does NOT collide on HK-960005 / soft-deleted codes
+        $created = $this->postJson('/api/housekeeping-tasks', [
+            'room_id' => $fx['room']->id,
+            'task_type' => HousekeepingTaskType::CLEANING->value,
+        ])->assertCreated();
+
+        $this->assertSame('HK-960006', $created->json('data.task_code'));
+    }
 }

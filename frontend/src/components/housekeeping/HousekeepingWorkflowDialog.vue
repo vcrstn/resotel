@@ -128,7 +128,7 @@
 
           <!-- Cancel Task -->
           <template v-else-if="mode === 'cancel'">
-            <label class="field-label">Cancellation Reason (Optional)</label>
+            <label class="field-label">Cancellation Reason *</label>
             <v-textarea
               v-model="cancelReason"
               rows="2"
@@ -172,7 +172,7 @@
         </v-btn>
         <v-btn
           :class="mode === 'cancel' ? '' : 'btn-gold'"
-          :color="mode === 'cancel' ? 'error' : undefined"
+          :color="mode === 'cancel' ? 'warning' : undefined"
           variant="flat"
           height="38"
           class="text-none font-weight-semibold px-5"
@@ -237,6 +237,7 @@ const notesMaxRule = [
 ]
 
 const cancelReasonRules = [
+  (v) => Boolean(v && String(v).trim()) || 'A cancellation reason is required.',
   (v) => String(v || '').trim().length <= 500 || 'Reason must be at most 500 characters',
 ]
 
@@ -336,8 +337,7 @@ async function handleSubmit() {
         : {}
       response = await confirmReadiness(props.task.id, payload)
     } else if (props.mode === 'cancel') {
-      const payload = cancelReason.value.trim() ? { reason: cancelReason.value } : {}
-      response = await cancelTask(props.task.id, payload)
+      response = await cancelTask(props.task.id, { reason: cancelReason.value.trim() })
     }
 
     emit('completed', { mode: props.mode, response })

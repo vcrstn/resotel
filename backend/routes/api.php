@@ -259,6 +259,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('/{housekeepingTask}/cancel', [HousekeepingController::class, 'cancel'])
             ->middleware('permission:housekeeping.cancel')
             ->name('cancel');
+        Route::delete('/{housekeepingTask}', [HousekeepingController::class, 'destroy'])
+            ->middleware('permission:housekeeping.delete')
+            ->name('destroy');
     });
 
     Route::prefix('maintenance-requests')->name('api.maintenance-requests.')->group(function (): void {

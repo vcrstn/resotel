@@ -517,13 +517,17 @@ class HousekeepingService
             }
 
             $previousStatus = $lockedTask->status->value;
-            $cleanReason = $reason !== null && trim($reason) !== '' ? trim($reason) : null;
+            $cleanReason = $reason !== null ? trim($reason) : '';
+
+            if ($cleanReason === '') {
+                throw ValidationException::withMessages([
+                    'reason' => ['A cancellation reason is required.'],
+                ]);
+            }
 
             $lockedTask->forceFill([
                 'status' => HousekeepingTaskStatus::CANCELLED,
-                'notes' => $cleanReason !== null
-                    ? trim(implode("\n", array_filter([$lockedTask->notes, "Cancelled: {$cleanReason}"])))
-                    : $lockedTask->notes,
+                'notes' => trim(implode("\n", array_filter([$lockedTask->notes, "Cancelled: {$cleanReason}"]))),
             ])->save();
 
             ActivityLog::query()->create([
@@ -536,6 +540,60 @@ class HousekeepingService
                     'from_status' => $previousStatus,
                     'to_status' => HousekeepingTaskStatus::CANCELLED->value,
                     'reason' => $cleanReason,
+                ],
+                'causer_id' => $actor->id,
+            ]);
+
+            return $lockedTask;
+        });
+    }
+
+    /**
+     * Soft-delete an eligible pending housekeeping task while preserving its audit trail.
+     * Restricted to users holding housekeeping.delete (System Admin only).
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function deleteTask(HousekeepingTask $task, User $actor): HousekeepingTask
+    {
+        if (! $actor->can('housekeeping.delete')) {
+            throw new AuthorizationException(
+                'You do not have permission to delete housekeeping tasks.'
+            );
+        }
+
+        return DB::transaction(function () use ($task, $actor): HousekeepingTask {
+            /** @var Room|null $lockedRoom */
+            $lockedRoom = Room::query()->whereKey($task->room_id)->lockForUpdate()->first();
+
+            /** @var HousekeepingTask $lockedTask */
+            $lockedTask = HousekeepingTask::query()
+                ->whereKey($task->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedTask->status !== HousekeepingTaskStatus::PENDING) {
+                throw ValidationException::withMessages([
+                    'status' => ["Only pending housekeeping tasks can be deleted. Current status is '{$lockedTask->status->value}'."],
+                ]);
+            }
+
+            $lockedTask->delete();
+
+            $roomNumber = $lockedRoom?->room_number ?? "#{$lockedTask->room_id}";
+
+            ActivityLog::query()->create([
+                'subject_type' => HousekeepingTask::class,
+                'subject_id' => $lockedTask->id,
+                'event' => 'deleted',
+                'description' => "Housekeeping task {$lockedTask->task_code} deleted (archived) for Room {$roomNumber}.",
+                'properties' => [
+                    'task_code' => $lockedTask->task_code,
+                    'room_id' => $lockedTask->room_id,
+                    'room_number' => $lockedRoom?->room_number,
+                    'status' => $lockedTask->status->value,
+                    'assigned_staff_id' => $lockedTask->assigned_staff_id,
                 ],
                 'causer_id' => $actor->id,
             ]);
@@ -598,7 +656,7 @@ class HousekeepingService
                 }
 
                 return [
-                    'task' => $this->cancelTask($task, $actor, $data['notes'] ?? null),
+                    'task' => $this->cancelTask($task, $actor, $data['reason'] ?? $data['notes'] ?? null),
                     'room_marked_available' => false,
                 ];
             })(),
@@ -688,7 +746,7 @@ class HousekeepingService
 
     protected function generateNextTaskCode(int $minSequence = 0): string
     {
-        $existingCodes = HousekeepingTask::query()
+        $existingCodes = HousekeepingTask::withTrashed()
             ->where('task_code', 'like', 'HK-%')
             ->pluck('task_code');
 
@@ -703,7 +761,7 @@ class HousekeepingService
         do {
             $max++;
             $candidate = sprintf('HK-%06d', $max);
-        } while (HousekeepingTask::query()->where('task_code', $candidate)->exists());
+        } while (HousekeepingTask::withTrashed()->where('task_code', $candidate)->exists());
 
         return $candidate;
     }

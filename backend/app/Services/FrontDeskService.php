@@ -795,7 +795,7 @@ class FrontDeskService
 
     protected function generateNextTaskCode(int $minSequence = 0): string
     {
-        $existingCodes = HousekeepingTask::query()
+        $existingCodes = HousekeepingTask::withTrashed()
             ->where('task_code', 'like', 'HK-%')
             ->pluck('task_code');
 
@@ -810,7 +810,7 @@ class FrontDeskService
         do {
             $max++;
             $candidate = sprintf('HK-%06d', $max);
-        } while (HousekeepingTask::query()->where('task_code', $candidate)->exists());
+        } while (HousekeepingTask::withTrashed()->where('task_code', $candidate)->exists());
 
         return $candidate;
     }

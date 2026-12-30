@@ -181,7 +181,7 @@ class DemoUserSeederTest extends TestCase
         $this->seed(DemoUserSeeder::class);
 
         $cases = [
-            ['email' => 'admin@resotel.test', 'role' => UserRole::ADMIN->value, 'permCount' => 46],
+            ['email' => 'admin@resotel.test', 'role' => UserRole::ADMIN->value, 'permCount' => 47],
             ['email' => 'manager@resotel.test', 'role' => UserRole::MANAGER->value, 'permCount' => 40],
             ['email' => 'frontdesk@resotel.test', 'role' => UserRole::FRONT_DESK->value, 'permCount' => 25],
         ];

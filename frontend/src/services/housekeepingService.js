@@ -320,3 +320,8 @@ export async function cancelHousekeepingTask(id, payload = {}) {
   )
   return response.data
 }
+
+export async function deleteHousekeepingTask(id) {
+  const response = await api.delete(`/housekeeping-tasks/${id}`)
+  return response.data
+}

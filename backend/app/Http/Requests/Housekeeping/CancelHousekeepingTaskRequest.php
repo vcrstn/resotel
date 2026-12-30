@@ -14,12 +14,10 @@ class CancelHousekeepingTaskRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $reason = $this->input('reason', $this->input('notes'));
-        if (is_string($reason)) {
-            $trimmed = trim($reason);
-            $this->merge([
-                'reason' => $trimmed === '' ? null : $trimmed,
-            ]);
-        }
+        $trimmed = is_string($reason) ? trim($reason) : '';
+        $this->merge([
+            'reason' => $trimmed,
+        ]);
     }
 
     /**
@@ -28,7 +26,17 @@ class CancelHousekeepingTaskRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'reason.required' => 'A cancellation reason is required.',
         ];
     }
 }

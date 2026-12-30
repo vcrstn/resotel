@@ -78,7 +78,7 @@
         <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center ga-2">
           <v-text-field
             v-model="searchQuery"
-            placeholder="Search code, room, staff, or notes..."
+            placeholder="Search code, room, staff..."
             prepend-inner-icon="mdi-magnify"
             density="compact"
             variant="outlined"
@@ -121,12 +121,13 @@
         <div v-show="showAdvancedFilters" class="advanced-filters-bar pt-3 mb-4">
           <v-row dense>
             <v-col cols="12" sm="6" md="3">
+              <label class="hk-filter-label" for="hk-filter-type">Task Type</label>
               <v-select
+                id="hk-filter-type"
                 v-model="selectedTaskType"
                 :items="taskTypeFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Task Type"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -135,12 +136,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="hk-filter-label" for="hk-filter-priority">Priority</label>
               <v-select
+                id="hk-filter-priority"
                 v-model="selectedPriority"
                 :items="priorityFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Priority"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -149,12 +151,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="hk-filter-label" for="hk-filter-room">Room</label>
               <v-autocomplete
+                id="hk-filter-room"
                 v-model="selectedRoomId"
                 :items="roomFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Room"
                 placeholder="All Rooms"
                 density="compact"
                 variant="outlined"
@@ -165,12 +168,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="hk-filter-label" for="hk-filter-staff">Assigned Staff</label>
               <v-select
+                id="hk-filter-staff"
                 v-model="selectedStaffFilter"
                 :items="staffFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Assigned Staff"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -179,10 +183,11 @@
             </v-col>
 
             <v-col cols="12" sm="4" md="4">
+              <label class="hk-filter-label" for="hk-filter-scheduled-for">Scheduled Date</label>
               <v-text-field
+                id="hk-filter-scheduled-for"
                 v-model="scheduledForFilter"
                 type="date"
-                label="Scheduled Date"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -193,10 +198,11 @@
             </v-col>
 
             <v-col cols="12" sm="4" md="4">
+              <label class="hk-filter-label" for="hk-filter-date-from">Scheduled From</label>
               <v-text-field
+                id="hk-filter-date-from"
                 v-model="dateFromFilter"
                 type="date"
-                label="Scheduled From"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -207,10 +213,11 @@
             </v-col>
 
             <v-col cols="12" sm="4" md="4">
+              <label class="hk-filter-label" for="hk-filter-date-to">Scheduled To</label>
               <v-text-field
+                id="hk-filter-date-to"
                 v-model="dateToFilter"
                 type="date"
-                label="Scheduled To"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -299,7 +306,11 @@
           </tr>
 
           <template v-else-if="tasks.length > 0">
-            <tr v-for="task in tasks" :key="task.id">
+            <tr
+              v-for="task in tasks"
+              :key="task.id"
+              :class="{ 'hk-row--completed': task.status === 'completed' }"
+            >
               <td class="font-weight-semibold text-no-wrap tabular-nums">
                 <button
                   type="button"
@@ -329,30 +340,29 @@
                 </div>
               </td>
 
-              <td class="text-no-wrap">
+              <td class="text-no-wrap hk-secondary-cell">
                 {{ task.room?.room_type?.name || '—' }}
               </td>
 
-              <td>
-                <div class="font-weight-medium">
+              <td class="text-no-wrap">
+                <v-tooltip v-if="task.notes" location="top" max-width="320" :text="task.notes">
+                  <template #activator="{ props: noteTipProps }">
+                    <div v-bind="noteTipProps" class="font-weight-medium hk-secondary-cell hk-task-type-label">
+                      {{ task.task_type_label || task.task_type }}
+                    </div>
+                  </template>
+                </v-tooltip>
+                <div v-else class="font-weight-medium hk-secondary-cell">
                   {{ task.task_type_label || task.task_type }}
                 </div>
                 <div class="text-caption text-medium-emphasis tabular-nums">
                   {{ formatPaymentDate(task.scheduled_for) }}
                 </div>
-                <div
-                  v-if="task.notes"
-                  class="text-caption text-medium-emphasis text-truncate"
-                  style="max-width: 220px"
-                  :title="task.notes"
-                >
-                  {{ task.notes }}
-                </div>
               </td>
 
-              <td>
+              <td class="text-no-wrap">
                 <template v-if="task.assigned_staff">
-                  <div class="font-weight-medium">
+                  <div class="font-weight-medium hk-secondary-cell">
                     {{ task.assigned_staff.full_name }}
                   </div>
                   <div class="text-caption text-medium-emphasis tabular-nums">
@@ -362,9 +372,8 @@
                 <v-chip
                   v-else
                   size="x-small"
-                  color="warning"
-                  variant="tonal"
-                  class="font-weight-semibold"
+                  variant="outlined"
+                  class="hk-unassigned-chip font-weight-medium px-2"
                 >
                   Unassigned
                 </v-chip>
@@ -495,13 +504,21 @@
                           @click="openWorkflowDialog('confirm_readiness', task)"
                         />
 
-                        <template v-if="canCancel && canCancelHousekeepingTask(task)">
+                        <template v-if="(canCancel && canCancelHousekeepingTask(task)) || (canDelete && canDeleteHousekeepingTask(task))">
                           <v-divider class="my-1" />
                           <v-list-item
+                            v-if="canCancel && canCancelHousekeepingTask(task)"
                             prepend-icon="mdi-close-circle-outline"
                             title="Cancel Task"
-                            base-color="error"
+                            base-color="warning"
                             @click="openWorkflowDialog('cancel', task)"
+                          />
+                          <v-list-item
+                            v-if="canDelete && canDeleteHousekeepingTask(task)"
+                            prepend-icon="mdi-trash-can-outline"
+                            title="Delete Task"
+                            base-color="error"
+                            @click="promptDeleteTask(task)"
                           />
                         </template>
                       </v-list>
@@ -576,7 +593,7 @@
               density="compact"
               variant="outlined"
               hide-details
-              style="width: 78px"
+              style="width: 96px"
               @update:model-value="handlePerPageChange"
             />
           </div>
@@ -626,6 +643,78 @@
       @confirm-readiness="switchFromDetailsToWorkflow('confirm_readiness', $event)"
     />
 
+    <!-- Delete Pending Task Confirmation Dialog (Admin only) -->
+    <v-dialog v-model="confirmDeleteDialog" max-width="460" persistent>
+      <v-card v-if="pendingDeleteTarget" class="resotel-card pa-5">
+        <div class="d-flex align-center justify-space-between mb-3">
+          <h3 class="text-subtitle-1 font-weight-bold mb-0">
+            Delete {{ pendingDeleteTarget.task_code }}?
+          </h3>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            density="comfortable"
+            aria-label="Close"
+            :disabled="isDeleting"
+            @click="cancelDeleteTask"
+          />
+        </div>
+
+        <v-divider class="mb-4" />
+
+        <v-alert
+          v-if="deleteDialogError"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mb-3 text-body-2"
+        >
+          {{ deleteDialogError }}
+        </v-alert>
+
+        <p class="text-body-2 mb-3">
+          You are about to delete pending housekeeping task
+          <strong class="tabular-nums">{{ pendingDeleteTarget.task_code }}</strong>
+          for
+          <strong>Room {{ pendingDeleteTarget.room?.room_number || `#${pendingDeleteTarget.room_id}` }}</strong>.
+        </p>
+
+        <v-alert
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="text-caption mb-0"
+        >
+          This removes the task from the active management list and KPI counts. Historical audit
+          records are preserved via soft deletion.
+        </v-alert>
+
+        <v-divider class="my-4" />
+
+        <div class="d-flex align-center justify-end ga-2">
+          <v-btn
+            variant="text"
+            class="text-none font-weight-semibold"
+            :disabled="isDeleting"
+            @click="cancelDeleteTask"
+          >
+            Back
+          </v-btn>
+          <v-btn
+            color="error"
+            variant="flat"
+            prepend-icon="mdi-trash-can-outline"
+            class="text-none font-weight-semibold px-4"
+            :loading="isDeleting"
+            @click="confirmDeleteTask"
+          >
+            Delete Task
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
     <v-snackbar
       v-model="snackbar.visible"
       :timeout="4500"
@@ -662,6 +751,7 @@ import {
   canReportHousekeepingCompletion,
   canConfirmHousekeepingReadiness,
   canCancelHousekeepingTask,
+  canDeleteHousekeepingTask,
   getHousekeepingPriorityColor,
   getHousekeepingOriginLabel,
 } from '@/composables/useHousekeepingApi'
@@ -682,6 +772,7 @@ const {
   fetchTasks,
   refreshTasks,
   startTask,
+  deleteTask,
 } = useHousekeepingApi()
 
 // Database-driven RBAC permissions
@@ -691,6 +782,7 @@ const canAssign = computed(() => can('housekeeping.assign'))
 const canUpdateStatus = computed(() => can('housekeeping.update_status'))
 const canConfirmReadiness = computed(() => can('housekeeping.confirm_readiness'))
 const canCancel = computed(() => can('housekeeping.cancel'))
+const canDelete = computed(() => can('housekeeping.delete'))
 const canViewRooms = computed(() => can('rooms.view'))
 const canViewStaff = computed(() => can('staff_profiles.view'))
 
@@ -725,6 +817,12 @@ const viewingTask = ref(null)
 
 const startingTaskId = ref(null)
 const actionError = ref('')
+
+// Delete confirmation dialog state (Admin only, pending tasks only)
+const confirmDeleteDialog = ref(false)
+const pendingDeleteTarget = ref(null)
+const deleteDialogError = ref('')
+const isDeleting = ref(false)
 
 const snackbar = ref({
   visible: false,
@@ -1105,6 +1203,39 @@ async function handleWorkflowCompleted({ mode, response }) {
     showFeedback(`${code} cancelled.`)
   }
 }
+
+function promptDeleteTask(task) {
+  if (!canDelete.value || !canDeleteHousekeepingTask(task)) return
+  pendingDeleteTarget.value = task
+  deleteDialogError.value = ''
+  confirmDeleteDialog.value = true
+}
+
+function cancelDeleteTask() {
+  if (isDeleting.value) return
+  confirmDeleteDialog.value = false
+  pendingDeleteTarget.value = null
+  deleteDialogError.value = ''
+}
+
+async function confirmDeleteTask() {
+  if (!pendingDeleteTarget.value || isDeleting.value) return
+  deleteDialogError.value = ''
+  isDeleting.value = true
+
+  try {
+    const task = pendingDeleteTarget.value
+    await deleteTask(task.id)
+    confirmDeleteDialog.value = false
+    pendingDeleteTarget.value = null
+    await refreshWithPageRecovery()
+    showFeedback(`${task.task_code} deleted from active housekeeping queue.`)
+  } catch (error) {
+    deleteDialogError.value = parseApiError(error, 'Unable to delete housekeeping task.').message
+  } finally {
+    isDeleting.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -1114,7 +1245,64 @@ async function handleWorkflowCompleted({ mode, response }) {
 }
 
 .hk-search-field {
-  min-width: 270px;
+  min-width: 280px;
+}
+
+.hk-filter-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(20, 34, 71, 0.72);
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.v-theme--resotelDark .hk-filter-label {
+  color: rgba(244, 245, 248, 0.72);
+}
+
+.hk-task-type-label {
+  display: inline-block;
+  cursor: default;
+}
+
+.hk-unassigned-chip {
+  color: #475569 !important;
+  border-color: #cbd5e1 !important;
+  background-color: #f8fafc !important;
+}
+
+.v-theme--resotelDark .hk-unassigned-chip {
+  color: #aab5cc !important;
+  border-color: #3a4b68 !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+.hk-row--completed {
+  background-color: rgba(248, 250, 252, 0.72);
+}
+
+.v-theme--resotelDark .hk-row--completed {
+  background-color: rgba(11, 19, 43, 0.22);
+}
+
+.hk-row--completed .hk-secondary-cell {
+  color: rgba(20, 34, 71, 0.64);
+}
+
+.v-theme--resotelDark .hk-row--completed .hk-secondary-cell {
+  color: rgba(244, 245, 248, 0.64);
+}
+
+/* Keep active pagination page numeral crisp in both themes, including single-page disabled state */
+:deep(.v-pagination__item--is-active .v-btn__overlay) {
+  opacity: 0 !important;
+}
+
+:deep(.v-pagination__item--is-active .v-btn--disabled),
+:deep(.v-pagination__item--is-active .v-btn--disabled .v-btn__content) {
+  opacity: 1 !important;
 }
 
 .advanced-filters-bar {

@@ -21,7 +21,7 @@ class UpdateHousekeepingStatusRequest extends FormRequest
             $normalized['status'] = strtolower(trim($this->input('status')));
         }
 
-        foreach (['notes', 'completion_notes', 'verification_notes'] as $field) {
+        foreach (['notes', 'reason', 'completion_notes', 'verification_notes'] as $field) {
             if ($this->has($field) && is_string($this->input($field))) {
                 $trimmed = trim($this->input($field));
                 $normalized[$field] = $trimmed === '' ? null : $trimmed;
@@ -41,6 +41,7 @@ class UpdateHousekeepingStatusRequest extends FormRequest
         return [
             'status' => ['required', 'string', Rule::enum(HousekeepingTaskStatus::class)],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'completion_notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'verification_notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];

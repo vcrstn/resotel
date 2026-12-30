@@ -151,21 +151,21 @@ class AuthorizationTest extends TestCase
         $cases = [
             [
                 'user' => $admin,
-                'expectedCount' => 46,
-                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage'],
+                'expectedCount' => 47,
+                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage', 'housekeeping.delete'],
                 'mustExclude' => [],
             ],
             [
                 'user' => $manager,
                 'expectedCount' => 40,
                 'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
-                'mustExclude' => ['settings.update', 'users.create', 'roles.manage'],
+                'mustExclude' => ['settings.update', 'users.create', 'roles.manage', 'housekeeping.delete'],
             ],
             [
                 'user' => $frontDesk,
                 'expectedCount' => 25,
                 'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'front_desk.check_in', 'front_desk.check_out', 'payments.record', 'housekeeping.confirm_readiness'],
-                'mustExclude' => ['reports.view', 'settings.view', 'settings.update', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
+                'mustExclude' => ['reports.view', 'settings.view', 'settings.update', 'payments.void', 'housekeeping.assign', 'housekeeping.cancel', 'housekeeping.delete', 'maintenance.verify_close'],
             ],
         ];
 

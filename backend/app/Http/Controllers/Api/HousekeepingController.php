@@ -112,6 +112,7 @@ class HousekeepingController extends Controller
             ->paginate($perPage);
 
         $agg = HousekeepingTask::query()
+            ->whereNull('deleted_at')
             ->toBase()
             ->selectRaw(
                 'COUNT(*) as total, '
@@ -279,7 +280,7 @@ class HousekeepingController extends Controller
         $updated = $this->housekeepingService->cancelTask(
             task: $housekeepingTask,
             actor: $request->user(),
-            reason: $request->validated()['reason'] ?? null,
+            reason: $request->validated()['reason'],
         );
 
         $this->loadRelations($updated);
@@ -287,6 +288,18 @@ class HousekeepingController extends Controller
         return response()->json([
             'message' => 'Housekeeping task cancelled successfully.',
             'data' => new HousekeepingTaskResource($updated),
+        ]);
+    }
+
+    public function destroy(Request $request, HousekeepingTask $housekeepingTask): JsonResponse
+    {
+        $deleted = $this->housekeepingService->deleteTask(
+            task: $housekeepingTask,
+            actor: $request->user(),
+        );
+
+        return response()->json([
+            'message' => "Housekeeping task {$deleted->task_code} deleted successfully.",
         ]);
     }
 

@@ -350,13 +350,13 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
 
         $this->assertDatabaseCount('roles', 3);
-        $this->assertDatabaseCount('permissions', 46);
+        $this->assertDatabaseCount('permissions', 47);
 
         $admin = Role::query()->where('slug', UserRole::ADMIN->value)->firstOrFail();
         $manager = Role::query()->where('slug', UserRole::MANAGER->value)->firstOrFail();
         $frontDesk = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
 
-        $this->assertCount(46, $admin->permissions);
+        $this->assertCount(47, $admin->permissions);
         $this->assertCount(40, $manager->permissions);
         $this->assertCount(25, $frontDesk->permissions);
 
@@ -368,6 +368,10 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->assertTrue($frontDesk->permissions->contains('name', 'housekeeping.confirm_readiness'));
         // Confirm separation of duties: Front Desk cannot assign staff, verify/close maintenance, or void payments
         $this->assertFalse($frontDesk->permissions->contains('name', 'housekeeping.assign'));
+        // Confirm restricted housekeeping.delete is Admin-only
+        $this->assertTrue($admin->permissions->contains('name', 'housekeeping.delete'));
+        $this->assertFalse($manager->permissions->contains('name', 'housekeeping.delete'));
+        $this->assertFalse($frontDesk->permissions->contains('name', 'housekeeping.delete'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'maintenance.assign'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'maintenance.verify_close'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'payments.void'));

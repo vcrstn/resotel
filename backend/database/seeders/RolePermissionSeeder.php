@@ -87,6 +87,7 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'housekeeping.update_status', 'module' => 'housekeeping', 'action' => 'update_status', 'label' => 'Update Housekeeping Status', 'description' => 'Mark tasks in progress or record reported completion.'],
             ['name' => 'housekeeping.confirm_readiness', 'module' => 'housekeeping', 'action' => 'confirm_readiness', 'label' => 'Confirm Room Readiness', 'description' => 'Verify cleaning inspection and transition room status to available.'],
             ['name' => 'housekeeping.cancel', 'module' => 'housekeeping', 'action' => 'cancel', 'label' => 'Cancel Housekeeping Tasks', 'description' => 'Cancel obsolete housekeeping tasks.'],
+            ['name' => 'housekeeping.delete', 'module' => 'housekeeping', 'action' => 'delete', 'label' => 'Delete Housekeeping Tasks', 'description' => 'Soft-delete eligible pending housekeeping tasks.'],
 
             ['name' => 'maintenance.view', 'module' => 'maintenance', 'action' => 'view', 'label' => 'View Maintenance Requests', 'description' => 'View facility and guest room maintenance requests.'],
             ['name' => 'maintenance.create', 'module' => 'maintenance', 'action' => 'create', 'label' => 'Create Maintenance Requests', 'description' => 'Log new guest room or common area maintenance requests.'],

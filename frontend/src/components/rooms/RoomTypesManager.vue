@@ -250,7 +250,7 @@
             density="compact"
             variant="outlined"
             hide-details
-            style="width: 78px"
+            style="width: 96px"
             @update:model-value="handlePerPageChange"
           />
         </div>
@@ -970,3 +970,10 @@ defineExpose({
   refresh: loadRoomTypes,
 })
 </script>
+
+<style scoped>
+/* Prevent Vuetify's --v-border-opacity active overlay from washing out pagination text contrast */
+:deep(.v-pagination__item--is-active .v-btn__overlay) {
+  opacity: 0 !important;
+}
+</style>

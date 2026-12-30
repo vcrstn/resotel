@@ -297,7 +297,7 @@
             density="compact"
             variant="outlined"
             hide-details
-            style="width: 78px"
+            style="width: 96px"
             @update:model-value="handlePerPageChange"
           />
         </div>
@@ -939,7 +939,11 @@ const editStatusRequiresReason = computed(() => {
 
 const rules = {
   required: [(v) => Boolean(v) || 'This field is required.'],
-  floor: [(v) => Number.isInteger(Number(v)) || 'Please select a floor.'],
+  floor: [
+    (v) =>
+      (v !== null && v !== undefined && v !== '' && Number.isInteger(Number(v))) ||
+      'Please select a floor.',
+  ],
   roomNumber: [
     (v) => Boolean(v && String(v).trim()) || 'Room number is required.',
     (v) => String(v || '').trim().length <= 10 || 'Room number must not exceed 10 characters.',
@@ -1180,3 +1184,10 @@ defineExpose({
   refresh: loadRooms,
 })
 </script>
+
+<style scoped>
+/* Prevent Vuetify's --v-border-opacity active overlay from washing out pagination text contrast */
+:deep(.v-pagination__item--is-active .v-btn__overlay) {
+  opacity: 0 !important;
+}
+</style>

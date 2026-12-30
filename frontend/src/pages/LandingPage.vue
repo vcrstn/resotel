@@ -114,9 +114,11 @@
         <div class="landing-hero__inner">
           <div class="landing-hero__copy">
             <h1 class="landing-hero__headline hero-reveal hero-reveal--headline">
-              <span class="hero-reveal--line">Stay. Relax.</span>
               <span class="hero-reveal--line">
-                <em class="landing-hero__accent">Reconnect.</em>
+                <span class="hero-reveal--word">Stay.</span>{{ ' ' }}<span class="hero-reveal--word">Relax.</span>
+              </span>
+              <span class="hero-reveal--line">
+                <em class="landing-hero__accent hero-reveal--word">Reconnect.</em>
               </span>
             </h1>
 
@@ -1392,7 +1394,7 @@ const isSlideHovered = ref(false)
 const isAutoplayPausedByUser = ref(false)
 let slideTimerId = null
 const aboutSlideIndex = ref(0)
-useLandingAnimations(landingPageRef, { aboutSlideIndex })
+const { replaySection } = useLandingAnimations(landingPageRef, { aboutSlideIndex })
 const infoDialogOpen = ref(false)
 const activeInfoKey = ref('')
 const expandedFaqIndex = ref(0)
@@ -1638,11 +1640,13 @@ onBeforeUnmount(() => {
 function scrollToSection(id) {
   if (id === 'top') {
     window.scrollTo({ top: 0, behavior: 'smooth' })
+    replaySection('top')
     return
   }
   const el = document.getElementById(id)
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    replaySection(id)
   }
 }
 
@@ -2195,6 +2199,10 @@ function resetInquiryForm() {
 
 .hero-reveal--line {
   display: block;
+}
+
+.hero-reveal--word {
+  display: inline-block;
 }
 
 .landing-hero__accent {
@@ -3009,14 +3017,14 @@ function resetInquiryForm() {
   padding: 11px 24px;
   border-radius: 9999px;
   background-color: transparent;
-  border: 1px solid rgba(239, 191, 4, 0.6);
+  border: 1px solid rgba(229, 180, 92, 0.6);
   color: #f7f3eb;
   font-family: var(--font-sans);
   font-size: 0.84rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, gap 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, gap 0.18s ease, transform 0.18s ease;
 }
 
 .about-back-cta {
@@ -3025,9 +3033,9 @@ function resetInquiryForm() {
 }
 
 .about-story-cta:hover {
-  background-color: #efbf04;
-  border-color: #efbf04;
-  color: #142247;
+  background-color: #e5b45c;
+  border-color: #e5b45c;
+  color: #080d1a;
   gap: 14px;
   transform: translateY(-1px);
 }
@@ -3044,7 +3052,7 @@ function resetInquiryForm() {
 
 .about-story-cta:focus-visible,
 .about-back-cta:focus-visible {
-  outline: 2px solid #efbf04;
+  outline: 2px solid #e5b45c;
   outline-offset: 3px;
 }
 

@@ -6,25 +6,28 @@ gsap.registerPlugin(ScrollTrigger)
 
 const LUXURY_EASE = 'power3.out'
 const SOFT_EASE = 'power2.out'
-const BI_DIRECTIONAL = 'play reverse play reverse'
 
 /**
- * Scoped GSAP bi-directional scroll animation & parallax system for the Resotel landing page.
+ * Entrance-only GSAP text animation + subtle image parallax system for the Resotel landing page.
  *
  * Behavior:
- * - Scrolling DOWN: text, media frames, cards, and footer smoothly reveal into view.
- * - Continuing DOWN past a section: elements smoothly reverse out as they leave the top.
- * - Scrolling UP: previous sections smoothly play back into view and reverse when leaving bottom.
- * - Scrubbed continuous parallax on Hero, Rooms, Amenities, About, and Contact photography.
+ * - Zero exit animation: text NEVER fades out or hides while visible or when scrolling away.
+ * - Entrance replays smoothly whenever a section enters from off-screen (scrolling down OR back up)
+ *   AND whenever the visitor clicks Home, Rooms & Suites, Experiences, About, or Contact in the navbar.
+ * - Top navbar (<header>) and Reservation Inquiry form (.inquiry-card) remain 100% static.
+ * - Subtle scrubbed image parallax is preserved on Hero, Rooms, Amenities, About, and Contact photos.
  * - Zero carousel conflicts: preserves .landing-hero__bg CSS slideshow and .about-carousel__track.
- * - Accessibility-first: gated by gsap.matchMedia('(prefers-reduced-motion: no-preference)') with
- *   full unmount cleanup and fail-safe visibility if JS/GSAP fails.
  */
 export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
   let mm = null
+  let observer = null
   let refreshRafId = null
   let aboutSlideTween = null
+  let navReplayTimer = null
   let isDisposed = false
+  let playHeroEntranceFn = null
+  const revealStates = new WeakMap()
+  const sectionReplayers = new Map()
 
   function prefersReducedMotion() {
     return (
@@ -40,16 +43,93 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
   }
 
   /**
-   * Bi-directional editorial media frame reveal (opacity + subtle clip-path + rise)
-   * paired with independent scrubbed continuous parallax on the inner <img>.
+   * Register a re-arming entrance-only reveal:
+   * - Plays smoothly when entering from off-screen (never plays an exit animation).
+   * - Re-arms silently ONLY after the trigger has completely left the viewport,
+   *   so text stays 100% visible and readable at all times while on screen.
+   */
+  function registerEntranceReveal(triggerEl, playFn, { sectionKey = null, playOnMountIfVisible = true } = {}) {
+    if (!triggerEl || !observer) return
+
+    const state = {
+      armed: true,
+      lastPlayedAt: 0,
+      play: () => {
+        const now = performance.now()
+        if (now - state.lastPlayedAt < 350) return
+        state.lastPlayedAt = now
+        state.armed = false
+        playFn()
+      },
+    }
+
+    revealStates.set(triggerEl, state)
+
+    if (sectionKey) {
+      const list = sectionReplayers.get(sectionKey) || []
+      list.push(state)
+      sectionReplayers.set(sectionKey, list)
+    }
+
+    // If initially off-screen, keep hidden before first entrance so scroll-in is crisp
+    const rect = triggerEl.getBoundingClientRect()
+    const isCurrentlyVisible = rect.top < window.innerHeight && rect.bottom > 0
+    if (!isCurrentlyVisible) {
+      state.armed = true
+    } else if (!playOnMountIfVisible) {
+      state.armed = false
+    }
+
+    observer.observe(triggerEl)
+  }
+
+  /**
+   * Entrance-only staggered text sequence reveal (no exit animation).
+   */
+  function animateTextSequence(targets, triggerEl, options = {}) {
+    const elements = gsap.utils.toArray(targets).filter(Boolean)
+    if (!elements.length) return
+
+    const {
+      y = 34,
+      duration = 0.85,
+      stagger = 0.11,
+      delay = 0,
+      sectionKey = null,
+    } = options
+
+    const trigger = triggerEl || elements[0]
+
+    registerEntranceReveal(
+      trigger,
+      () => {
+        gsap.fromTo(
+          elements,
+          { opacity: 0, y },
+          {
+            opacity: 1,
+            y: 0,
+            duration,
+            stagger,
+            delay,
+            ease: LUXURY_EASE,
+            overwrite: 'auto',
+            clearProps: 'transform,opacity',
+          }
+        )
+      },
+      { sectionKey }
+    )
+  }
+
+  /**
+   * Subtle continuous scrubbed parallax on editorial photography (without hiding/exiting images).
    */
   function animateMediaAndParallax(
     container,
     imgSelector,
     {
       rounded = false,
-      start = 'top 86%',
-      end = 'bottom 10%',
       parallaxDistance = 6,
       scaleFrom = 1.12,
       scaleTo = 1.04,
@@ -58,33 +138,32 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
     if (!container) return
 
     const initialClip = rounded
-      ? 'inset(8% 0% 0% 0% round 14px)'
-      : 'inset(8% 0% 0% 0%)'
+      ? 'inset(6% 0% 0% 0% round 14px)'
+      : 'inset(6% 0% 0% 0%)'
     const finalClip = rounded
       ? 'inset(0% 0% 0% 0% round 14px)'
       : 'inset(0% 0% 0% 0%)'
 
-    gsap.fromTo(
-      container,
-      {
-        opacity: 0,
-        y: 26,
-        clipPath: initialClip,
-      },
-      {
-        opacity: 1,
-        y: 0,
-        clipPath: finalClip,
-        duration: 0.9,
-        ease: LUXURY_EASE,
-        scrollTrigger: {
-          trigger: container,
-          start,
-          end,
-          toggleActions: BI_DIRECTIONAL,
+    // Reveal photo frame once on initial scroll down; never fade out photos
+    const rect = container.getBoundingClientRect()
+    if (rect.top >= window.innerHeight) {
+      gsap.set(container, { opacity: 0, y: 24, clipPath: initialClip })
+      ScrollTrigger.create({
+        trigger: container,
+        start: 'top 86%',
+        once: true,
+        onEnter: () => {
+          gsap.to(container, {
+            opacity: 1,
+            y: 0,
+            clipPath: finalClip,
+            duration: 0.9,
+            ease: LUXURY_EASE,
+            clearProps: 'transform,opacity,clipPath',
+          })
         },
-      }
-    )
+      })
+    }
 
     const img = imgSelector ? container.querySelector(imgSelector) : null
     if (img) {
@@ -110,48 +189,7 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
   }
 
   /**
-   * Bi-directional staggered text sequence reveal (plays on enter & enterBack,
-   * reverses cleanly on leave & leaveBack).
-   */
-  function animateTextSequence(targets, triggerEl, options = {}) {
-    const elements = gsap.utils.toArray(targets).filter(Boolean)
-    if (!elements.length) return
-
-    const {
-      y = 30,
-      duration = 0.82,
-      stagger = 0.11,
-      start = 'top 84%',
-      end = 'bottom 12%',
-      delay = 0,
-    } = options
-
-    gsap.fromTo(
-      elements,
-      {
-        opacity: 0,
-        y,
-      },
-      {
-        opacity: 1,
-        y: 0,
-        duration,
-        stagger,
-        delay,
-        ease: LUXURY_EASE,
-        scrollTrigger: {
-          trigger: triggerEl || elements[0],
-          start,
-          end,
-          toggleActions: BI_DIRECTIONAL,
-        },
-      }
-    )
-  }
-
-  /**
-   * One-shot editorial text reveal whenever the user switches between
-   * About Resotel Slide 1 and Slide 2 without interfering with the CSS carousel track.
+   * Editorial text reveal when switching between About Resotel Slide 1 and Slide 2.
    */
   function animateAboutSlide(slideIndex) {
     const root = rootRef.value
@@ -178,20 +216,64 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
       targets,
       {
         opacity: 0,
-        y: 28,
+        y: 30,
       },
       {
         opacity: 1,
         y: 0,
-        duration: 0.82,
+        duration: 0.85,
         stagger: 0.11,
-        delay: 0.18,
+        delay: 0.12,
         ease: LUXURY_EASE,
+        overwrite: 'auto',
+        clearProps: 'transform,opacity',
         onComplete: () => {
           aboutSlideTween = null
         },
       }
     )
+  }
+
+  /**
+   * Replay the entrance animation for a specific section when navigated via navbar or CTA buttons.
+   */
+  function replaySection(targetId) {
+    if (isDisposed || prefersReducedMotion()) return
+
+    const normalized = targetId === 'inquiry' ? 'contact' : targetId
+
+    if (navReplayTimer) {
+      window.clearTimeout(navReplayTimer)
+      navReplayTimer = null
+    }
+
+    const triggerReplay = () => {
+      if (isDisposed) return
+
+      if (normalized === 'top') {
+        playHeroEntranceFn?.()
+        return
+      }
+
+      if (normalized === 'about' && aboutSlideIndex?.value === 1) {
+        animateAboutSlide(1)
+        return
+      }
+
+      const states = sectionReplayers.get(normalized)
+      if (states?.length) {
+        states.forEach((state) => {
+          state.lastPlayedAt = 0
+          state.play()
+        })
+      }
+    }
+
+    // Small delay lets smooth scrolling bring the section into view before the entrance plays
+    navReplayTimer = window.setTimeout(() => {
+      navReplayTimer = null
+      triggerReplay()
+    }, 220)
   }
 
   function initAnimations() {
@@ -206,102 +288,151 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         const q = gsap.utils.selector(root)
 
+        observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              const state = revealStates.get(entry.target)
+              if (!state) return
+
+              if (entry.isIntersecting) {
+                if (state.armed) {
+                  state.play()
+                }
+              } else {
+                // Re-arm silently only after completely off-screen (ZERO exit animation)
+                state.armed = true
+              }
+            })
+          },
+          {
+            threshold: 0.12,
+          }
+        )
+
         // ------------------------------------------------------------------
-        // 1. Hero Entrance + Scrubbed Scroll-Out & Background Parallax
-        //    (animates .landing-hero__slides wrapper & .landing-hero__copy parent
-        //    so CSS carousel on .landing-hero__bg stays 100% conflict-free)
+        // 1. Hero Entrance (Plays on load, when scrolling back to Home, or clicking Home)
+        //    + Subtle Scrubbed Background Parallax
         // ------------------------------------------------------------------
         const heroSection = root.querySelector('.landing-hero')
-        const heroTl = gsap.timeline({
-          delay: 0.12,
-          defaults: { ease: LUXURY_EASE },
-        })
+        const heroCopy = heroSection?.querySelector('.landing-hero__copy')
 
-        const heroScrim = q('.landing-hero__scrim')
-        if (heroScrim.length) {
-          heroTl.from(
-            heroScrim,
-            {
-              opacity: 0.35,
-              duration: 0.95,
-              ease: SOFT_EASE,
-              clearProps: 'opacity',
-            },
-            0
-          )
+        const playHeroEntrance = () => {
+          const heroTl = gsap.timeline({
+            defaults: { ease: LUXURY_EASE },
+          })
+
+          const heroWords = q('.hero-reveal--word')
+          if (heroWords.length) {
+            heroTl.fromTo(
+              heroWords,
+              { opacity: 0, y: 26, filter: 'blur(10px)' },
+              {
+                opacity: 1,
+                y: 0,
+                filter: 'blur(0px)',
+                duration: 1.05,
+                stagger: 0.28,
+                ease: LUXURY_EASE,
+                overwrite: 'auto',
+                clearProps: 'transform,opacity,filter',
+              },
+              0.08
+            )
+          }
+
+          const heroRule = q('.hero-reveal--rule')
+          if (heroRule.length) {
+            heroTl.fromTo(
+              heroRule,
+              { scaleX: 0, transformOrigin: 'left center' },
+              {
+                scaleX: 1,
+                duration: 0.72,
+                ease: SOFT_EASE,
+                overwrite: 'auto',
+                clearProps: 'transform,transformOrigin',
+              },
+              0.82
+            )
+          }
+
+          const heroSubtext = q('.hero-reveal--subtext')
+          if (heroSubtext.length) {
+            heroTl.fromTo(
+              heroSubtext,
+              { opacity: 0, y: 22, filter: 'blur(6px)' },
+              {
+                opacity: 1,
+                y: 0,
+                filter: 'blur(0px)',
+                duration: 0.9,
+                overwrite: 'auto',
+                clearProps: 'transform,opacity,filter',
+              },
+              0.94
+            )
+          }
+
+          const heroButtons = q('.hero-reveal--actions > *')
+          if (heroButtons.length) {
+            heroTl.fromTo(
+              heroButtons,
+              { opacity: 0, y: 20 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.8,
+                stagger: 0.13,
+                overwrite: 'auto',
+                clearProps: 'transform,opacity',
+              },
+              1.1
+            )
+          }
         }
 
-        const heroLines = q('.hero-reveal--line')
-        if (heroLines.length) {
-          heroTl.from(
-            heroLines,
-            {
-              opacity: 0,
-              y: 35,
-              duration: 0.9,
-              stagger: 0.15,
-              clearProps: 'transform,opacity',
-            },
-            0.1
-          )
-        }
+        playHeroEntranceFn = playHeroEntrance
 
-        const heroRule = q('.hero-reveal--rule')
-        if (heroRule.length) {
-          heroTl.from(
-            heroRule,
-            {
-              scaleX: 0,
-              transformOrigin: 'left center',
-              duration: 0.72,
-              ease: SOFT_EASE,
-              clearProps: 'transform,transformOrigin',
-            },
-            0.42
-          )
-        }
+        if (heroCopy) {
+          registerEntranceReveal(heroCopy, playHeroEntrance, {
+            sectionKey: 'top',
+            playOnMountIfVisible: false,
+          })
 
-        const heroSubtext = q('.hero-reveal--subtext')
-        if (heroSubtext.length) {
-          heroTl.from(
-            heroSubtext,
-            {
-              opacity: 0,
-              y: 28,
-              duration: 0.85,
-              clearProps: 'transform,opacity',
-            },
-            0.52
-          )
-        }
+          // Always play the Soft Blur Fade-Up immediately when the landing page opens at the Hero
+          const heroRect = heroCopy.getBoundingClientRect()
+          if (heroRect.top < window.innerHeight && heroRect.bottom > 0) {
+            const heroWords = q('.hero-reveal--word')
+            const heroRule = q('.hero-reveal--rule')
+            const heroSubtext = q('.hero-reveal--subtext')
+            const heroButtons = q('.hero-reveal--actions > *')
 
-        const heroButtons = q('.hero-reveal--actions > *')
-        if (heroButtons.length) {
-          heroTl.from(
-            heroButtons,
-            {
-              opacity: 0,
-              y: 24,
-              duration: 0.78,
-              stagger: 0.13,
-              clearProps: 'transform,opacity',
-            },
-            0.66
-          )
+            if (heroWords.length) gsap.set(heroWords, { opacity: 0, y: 26, filter: 'blur(10px)' })
+            if (heroRule.length) gsap.set(heroRule, { scaleX: 0, transformOrigin: 'left center' })
+            if (heroSubtext.length) gsap.set(heroSubtext, { opacity: 0, y: 22, filter: 'blur(6px)' })
+            if (heroButtons.length) gsap.set(heroButtons, { opacity: 0, y: 20 })
+
+            window.requestAnimationFrame(() => {
+              if (!isDisposed) {
+                playHeroEntrance()
+              }
+            })
+          }
         }
 
         const heroControls = q('.hero-next-btn, .hero-scroll-indicator, .hero-slide-indicators')
         if (heroControls.length) {
-          heroTl.from(
+          gsap.fromTo(
             heroControls,
+            { opacity: 0, y: 12 },
             {
-              opacity: 0,
-              y: 12,
+              opacity: 1,
+              y: 0,
               duration: 0.65,
+              delay: 0.75,
               ease: SOFT_EASE,
               clearProps: 'transform,opacity',
-            },
-            0.84
+            }
           )
         }
 
@@ -324,29 +455,10 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
               }
             )
           }
-
-          const heroCopy = heroSection.querySelector('.landing-hero__copy')
-          if (heroCopy) {
-            gsap.fromTo(
-              heroCopy,
-              { y: 0, opacity: 1 },
-              {
-                y: -52,
-                opacity: 0.15,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: heroSection,
-                  start: 'top top',
-                  end: 'bottom top',
-                  scrub: 0.6,
-                },
-              }
-            )
-          }
         }
 
         // ------------------------------------------------------------------
-        // 2. Rooms & Suites (Bi-Directional Text + Media Reveal + Parallax)
+        // 2. Rooms & Suites (Header + All 3 Rooms + Subtle Photo Parallax)
         // ------------------------------------------------------------------
         const roomsHeader = root.querySelector('.rooms-editorial-header')
         if (roomsHeader) {
@@ -355,18 +467,14 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
               '.section-eyebrow, .rooms-editorial-header__title, .rooms-editorial-header__lead'
             ),
             roomsHeader,
-            { y: 30, duration: 0.85, stagger: 0.13, start: 'top 84%', end: 'bottom 12%' }
+            { y: 34, duration: 0.88, stagger: 0.12, sectionKey: 'rooms' }
           )
         }
 
         const roomArticles = root.querySelectorAll('.room-feature')
-        roomArticles.forEach((article) => {
+        roomArticles.forEach((article, idx) => {
           const media = article.querySelector('.room-feature__media')
-          animateMediaAndParallax(media, '.room-feature__img', {
-            rounded: true,
-            start: 'top 86%',
-            end: 'bottom 10%',
-          })
+          animateMediaAndParallax(media, '.room-feature__img', { rounded: true })
 
           const textContainer =
             article.querySelector('.room-feature__content') ||
@@ -376,16 +484,15 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
             '.room-feature__meta-row, .room-feature__title, .room-feature__desc, .room-feature__action'
           )
           animateTextSequence(textTargets, textContainer, {
-            y: 30,
-            duration: 0.82,
-            stagger: 0.12,
-            start: 'top 84%',
-            end: 'bottom 12%',
+            y: 34,
+            duration: 0.86,
+            stagger: 0.11,
+            sectionKey: idx === 0 ? 'rooms' : null,
           })
         })
 
         // ------------------------------------------------------------------
-        // 3. Amenities & Experiences (Bi-Directional Text + Media + Parallax)
+        // 3. Amenities & Experiences (Header + Pool + Dining/Spa + 04–06 + Parallax)
         // ------------------------------------------------------------------
         const expHeader = root.querySelector('.experiences-header')
         if (expHeader) {
@@ -394,17 +501,14 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
               '.experiences-eyebrow, .experiences-heading, .experiences-header__lead'
             ),
             expHeader,
-            { y: 30, duration: 0.85, stagger: 0.13, start: 'top 84%', end: 'bottom 12%' }
+            { y: 34, duration: 0.88, stagger: 0.12, sectionKey: 'amenities' }
           )
         }
 
         const poolFeature = root.querySelector('.experience-hero-feature')
         if (poolFeature) {
           const poolMedia = poolFeature.querySelector('.experience-media--hero')
-          animateMediaAndParallax(poolMedia, '.experience-media__img', {
-            start: 'top 86%',
-            end: 'bottom 10%',
-          })
+          animateMediaAndParallax(poolMedia, '.experience-media__img')
 
           const poolCaption = poolFeature.querySelector('.experience-hero-feature__caption')
           if (poolCaption) {
@@ -413,7 +517,7 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
                 '.experience-meta-row, .experience-feature-title, .experience-feature-desc'
               ),
               poolCaption,
-              { y: 30, duration: 0.82, stagger: 0.12, start: 'top 86%', end: 'bottom 12%' }
+              { y: 32, duration: 0.85, stagger: 0.11 }
             )
           }
         }
@@ -421,10 +525,7 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
         const secondaryAmenities = root.querySelectorAll('.experience-secondary')
         secondaryAmenities.forEach((card) => {
           const media = card.querySelector('.experience-media')
-          animateMediaAndParallax(media, '.experience-media__img', {
-            start: 'top 86%',
-            end: 'bottom 10%',
-          })
+          animateMediaAndParallax(media, '.experience-media__img')
 
           const body = card.querySelector('.experience-secondary__body')
           if (body) {
@@ -433,111 +534,89 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
                 '.experience-meta-row, .experience-feature-title, .experience-feature-desc'
               ),
               body,
-              { y: 28, duration: 0.8, stagger: 0.11, start: 'top 86%', end: 'bottom 12%' }
+              { y: 32, duration: 0.84, stagger: 0.11 }
             )
           }
         })
 
         const essentialsWrap = root.querySelector('.experience-essentials')
         if (essentialsWrap) {
-          const essentialItems = essentialsWrap.querySelectorAll('.experience-essential')
-          essentialItems.forEach((item, index) => {
-            const textTargets = item.querySelectorAll(
-              '.experience-essential__index, .experience-essential__title, .experience-essential__desc'
-            )
-            animateTextSequence(textTargets, essentialsWrap, {
-              y: 28,
-              duration: 0.8,
-              stagger: 0.1,
-              delay: index * 0.11,
-              start: 'top 86%',
-              end: 'bottom 12%',
-            })
+          const essentialTargets = essentialsWrap.querySelectorAll(
+            '.experience-essential__top, .experience-essential__title, .experience-essential__desc'
+          )
+          animateTextSequence(essentialTargets, essentialsWrap, {
+            y: 28,
+            duration: 0.8,
+            stagger: 0.08,
           })
         }
 
         // ------------------------------------------------------------------
-        // 4. About Resotel (Bi-Directional Slide 1 + Parallax; Carousel Intact)
+        // 4. About Resotel (Slide 1 Full Text + Rule + Indicators + Parallax)
         // ------------------------------------------------------------------
         const aboutSection = root.querySelector('#about')
         const aboutSlide1 = root.querySelector('.about-slide:first-child')
         if (aboutSection && aboutSlide1) {
           const aboutMedia = aboutSlide1.querySelector('.about-media')
-          animateMediaAndParallax(aboutMedia, '.about-media__img', {
-            start: 'top 84%',
-            end: 'bottom 10%',
-          })
+          animateMediaAndParallax(aboutMedia, '.about-media__img')
 
           const aboutCol = aboutSlide1.querySelector('.about-col') || aboutSection
           const aboutRule = aboutSlide1.querySelector('.about-col__rule')
-          if (aboutRule) {
-            gsap.fromTo(
-              aboutRule,
-              { scaleX: 0, transformOrigin: 'left center' },
-              {
-                scaleX: 1,
-                duration: 0.72,
-                delay: 0.2,
-                ease: SOFT_EASE,
-                scrollTrigger: {
-                  trigger: aboutCol,
-                  start: 'top 84%',
-                  end: 'bottom 12%',
-                  toggleActions: BI_DIRECTIONAL,
-                },
-              }
-            )
-          }
-
           const aboutCopy = aboutSlide1.querySelectorAll(
             '.about-eyebrow, .about-col__heading, .about-col__text, .about-story-cta'
           )
-          animateTextSequence(aboutCopy, aboutCol, {
-            y: 30,
-            duration: 0.84,
-            stagger: 0.12,
-            start: 'top 84%',
-            end: 'bottom 12%',
-          })
 
-          const aboutIndicators = aboutSection.querySelector('.about-carousel__indicators')
-          if (aboutIndicators) {
-            gsap.fromTo(
-              aboutIndicators,
-              { opacity: 0, y: 14 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.65,
-                delay: 0.25,
-                ease: SOFT_EASE,
-                scrollTrigger: {
-                  trigger: aboutSection,
-                  start: 'top 84%',
-                  end: 'bottom 10%',
-                  toggleActions: BI_DIRECTIONAL,
-                },
+          registerEntranceReveal(
+            aboutCol,
+            () => {
+              gsap.fromTo(
+                aboutCopy,
+                { opacity: 0, y: 34 },
+                {
+                  opacity: 1,
+                  y: 0,
+                  duration: 0.86,
+                  stagger: 0.12,
+                  ease: LUXURY_EASE,
+                  overwrite: 'auto',
+                  clearProps: 'transform,opacity',
+                }
+              )
+              if (aboutRule) {
+                gsap.fromTo(
+                  aboutRule,
+                  { scaleX: 0, transformOrigin: 'left center' },
+                  {
+                    scaleX: 1,
+                    duration: 0.7,
+                    delay: 0.18,
+                    ease: SOFT_EASE,
+                    overwrite: 'auto',
+                    clearProps: 'transform,transformOrigin',
+                  }
+                )
               }
-            )
-          }
+            },
+            { sectionKey: 'about' }
+          )
         }
 
         // ------------------------------------------------------------------
-        // 5. Contact & Reservation Inquiry (Bi-Directional + Backdrop Parallax)
-        //    (Card animates as one unified element; form fields stay immediate)
+        // 5. Contact & Reservation Inquiry
+        //    - Left: CONTACT US, Get in Touch, and 4 contact rows animate in.
+        //    - Right: Reservation Inquiry form (.inquiry-card) stays 100% static.
         // ------------------------------------------------------------------
         const contactSection = root.querySelector('#contact')
         if (contactSection) {
           const contactInfoCol = contactSection.querySelector('.contact-info-col') || contactSection
-          const contactTextItems = contactInfoCol.querySelectorAll(
+          const contactTargets = contactInfoCol.querySelectorAll(
             '.section-eyebrow, .section-heading, .contact-list__item'
           )
-          animateTextSequence(contactTextItems, contactInfoCol, {
-            y: 30,
-            duration: 0.82,
-            stagger: 0.11,
-            start: 'top 84%',
-            end: 'bottom 8%',
+          animateTextSequence(contactTargets, contactInfoCol, {
+            y: 32,
+            duration: 0.85,
+            stagger: 0.1,
+            sectionKey: 'contact',
           })
 
           const contactPhotoHalf = contactSection.querySelector('.contact-half--photo')
@@ -559,52 +638,34 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
               }
             )
           }
-
-          const inquiryCard = contactSection.querySelector('.inquiry-card')
-          if (inquiryCard) {
-            gsap.fromTo(
-              inquiryCard,
-              {
-                opacity: 0,
-                y: 45,
-                scale: 0.96,
-              },
-              {
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                duration: 0.9,
-                ease: LUXURY_EASE,
-                scrollTrigger: {
-                  trigger: inquiryCard,
-                  start: 'top 84%',
-                  end: 'bottom 8%',
-                  toggleActions: BI_DIRECTIONAL,
-                },
-              }
-            )
-          }
         }
 
         // ------------------------------------------------------------------
-        // 6. Footer Bi-Directional Stagger
+        // 6. Footer (Brand, Tagline, Column Headings, Links & Copyright)
         // ------------------------------------------------------------------
         const footer = root.querySelector('.landing-footer')
         if (footer) {
           const footerTargets = footer.querySelectorAll(
-            '.landing-footer__brand .landing-brand__wordmark, .landing-footer__tagline, .landing-footer__heading, .landing-footer__list li, .landing-footer__copy'
+            '.landing-footer__brand, .landing-footer__tagline, .landing-footer__heading, .landing-footer__list li, .landing-footer__copy'
           )
           animateTextSequence(footerTargets, footer, {
             y: 24,
             duration: 0.78,
             stagger: 0.05,
-            start: 'top 95%',
-            end: 'bottom top',
           })
+        }
+
+        return () => {
+          sectionReplayers.clear()
+          playHeroEntranceFn = null
+          if (observer) {
+            observer.disconnect()
+            observer = null
+          }
         }
       }, root)
 
-      // Recalculate trigger offsets after fonts/initial paint settle
+      // Recalculate parallax offsets after fonts/initial paint settle
       refreshRafId = window.requestAnimationFrame(() => {
         if (!isDisposed) {
           ScrollTrigger.refresh()
@@ -619,7 +680,6 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
         })
       }
     } catch {
-      // Fail-safe: revert any partial inline styles so all page content stays visible
       cleanup()
     }
   }
@@ -629,9 +689,19 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
       window.cancelAnimationFrame(refreshRafId)
       refreshRafId = null
     }
+    if (navReplayTimer) {
+      window.clearTimeout(navReplayTimer)
+      navReplayTimer = null
+    }
     if (aboutSlideTween) {
       aboutSlideTween.kill()
       aboutSlideTween = null
+    }
+    sectionReplayers.clear()
+    playHeroEntranceFn = null
+    if (observer) {
+      observer.disconnect()
+      observer = null
     }
     if (mm) {
       mm.revert()
@@ -659,4 +729,8 @@ export function useLandingAnimations(rootRef, { aboutSlideIndex } = {}) {
     window.removeEventListener('load', handleWindowLoadRefresh)
     cleanup()
   })
+
+  return {
+    replaySection,
+  }
 }

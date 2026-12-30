@@ -10,6 +10,13 @@ import {
 import { parseApiError } from '@/services/errorUtils'
 import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
+import {
+  calculateStayNights,
+  formatReservationCurrency,
+} from '@/utils/bookingSummary'
+
+export { calculateStayNights, formatReservationCurrency }
+
 export const RESERVATION_STATUS_OPTIONS = [
   { title: 'Pending', value: 'pending' },
   { title: 'Confirmed', value: 'confirmed' },
@@ -66,20 +73,6 @@ export function addDaysToIsoDate(isoDate, days = 1) {
   return `${y}-${m}-${d}`
 }
 
-export function calculateStayNights(checkInIso, checkOutIso) {
-  if (!checkInIso || !checkOutIso) return 0
-  const inParts = String(checkInIso).slice(0, 10).split('-').map(Number)
-  const outParts = String(checkOutIso).slice(0, 10).split('-').map(Number)
-  if (inParts.length !== 3 || outParts.length !== 3) return 0
-
-  const startUtc = Date.UTC(inParts[0], inParts[1] - 1, inParts[2])
-  const endUtc = Date.UTC(outParts[0], outParts[1] - 1, outParts[2])
-  if (Number.isNaN(startUtc) || Number.isNaN(endUtc)) return 0
-
-  const diffDays = Math.round((endUtc - startUtc) / (1000 * 60 * 60 * 24))
-  return diffDays > 0 ? diffDays : 0
-}
-
 export function formatStayDate(isoDate) {
   if (!isoDate) return '—'
   const parts = String(isoDate).slice(0, 10).split('-')
@@ -91,14 +84,6 @@ export function formatStayDate(isoDate) {
     day: 'numeric',
     year: 'numeric',
   })
-}
-
-export function formatReservationCurrency(amount) {
-  const num = Number(amount) || 0
-  return `₱${num.toLocaleString('en-PH', {
-    minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`
 }
 
 export function canEditReservation(reservation) {

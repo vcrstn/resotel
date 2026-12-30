@@ -873,4 +873,119 @@ class ReservationApiTest extends TestCase
         $this->assertSame($newPrimary->id, $reservationModel->fresh()->primary_guest_id);
         $this->assertSame($logsBefore, ActivityLog::query()->count());
     }
+
+    public function test_preferred_payment_method_never_creates_payment_records_and_keeps_new_reservation_unpaid(): void
+    {
+        $frontDesk = User::factory()->create();
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Isabel', 'Cruz', 'isabel.cruz@email.com');
+
+        Sanctum::actingAs($frontDesk);
+
+        foreach ([PaymentMethod::CASH, PaymentMethod::CARD, PaymentMethod::ONLINE] as $index => $method) {
+            $checkInDay = 10 + ($index * 3);
+            $checkOutDay = $checkInDay + 2;
+
+            $response = $this->postJson('/api/reservations', [
+                'primary_guest_id' => $guest->id,
+                'check_in_date' => sprintf('2026-11-%02d', $checkInDay),
+                'check_out_date' => sprintf('2026-11-%02d', $checkOutDay),
+                'guests_count' => 2,
+                'preferred_payment_method' => $method->value,
+                'rooms' => [
+                    ['room_type_id' => $inv['deluxe']->id, 'quantity' => 1],
+                ],
+            ]);
+
+            $response->assertCreated()
+                ->assertJsonPath('data.preferred_payment_method', $method->value)
+                ->assertJsonPath('data.preferred_payment_method_label', $method->label())
+                ->assertJsonPath('data.payment_status', PaymentStatus::UNPAID->value)
+                ->assertJsonPath('data.payment_status_label', PaymentStatus::UNPAID->label())
+                ->assertJsonPath('data.nights', 2)
+                ->assertJsonPath('data.total_amount', 7000);
+
+            $reservationId = (int) $response->json('data.id');
+            $this->assertDatabaseMissing('payments', ['reservation_id' => $reservationId]);
+        }
+
+        // Frontend cannot arbitrarily assign payment_status during reservation creation
+        $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-29',
+            'check_out_date' => '2026-12-31',
+            'guests_count' => 1,
+            'preferred_payment_method' => PaymentMethod::CASH->value,
+            'payment_status' => PaymentStatus::PAID->value,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'quantity' => 1],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['payment_status']);
+    }
+
+    public function test_reservation_totals_scale_with_quantity_reject_invalid_quantities_and_transition_payment_status_only_via_payments_module(): void
+    {
+        $frontDesk = User::factory()->create();
+        $inv = $this->seedInventory();
+        $guest = $this->createGuest('Gabriel', 'Ramos', 'gabriel.ramos@email.com');
+
+        Sanctum::actingAs($frontDesk);
+
+        // Zero and negative quantities are rejected
+        foreach ([0, -1] as $badQuantity) {
+            $this->postJson('/api/reservations', [
+                'primary_guest_id' => $guest->id,
+                'check_in_date' => '2026-12-29',
+                'check_out_date' => '2026-12-31',
+                'guests_count' => 1,
+                'rooms' => [
+                    ['room_type_id' => $inv['deluxe']->id, 'quantity' => $badQuantity],
+                ],
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['rooms.0.quantity']);
+        }
+
+        // Quantity 2 at ₱3,500/night for 2 nights (Dec 29-31, 2026) = ₱14,000, remains Unpaid
+        $created = $this->postJson('/api/reservations', [
+            'primary_guest_id' => $guest->id,
+            'check_in_date' => '2026-12-29',
+            'check_out_date' => '2026-12-31',
+            'guests_count' => 2,
+            'preferred_payment_method' => PaymentMethod::ONLINE->value,
+            'rooms' => [
+                ['room_type_id' => $inv['deluxe']->id, 'quantity' => 2],
+            ],
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.nights', 2)
+            ->assertJsonPath('data.rooms_count', 2)
+            ->assertJsonPath('data.total_amount', 14000)
+            ->assertJsonPath('data.payment_status', PaymentStatus::UNPAID->value);
+
+        $reservationId = (int) $created->json('data.id');
+        $this->assertDatabaseMissing('payments', ['reservation_id' => $reservationId]);
+
+        // Recording a partial payment via Payments module transitions status to Partial
+        $this->postJson("/api/reservations/{$reservationId}/payments", [
+            'amount' => 7000,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'GCASH-2026-99001',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('summary.payment_status', PaymentStatus::PARTIAL->value)
+            ->assertJsonPath('summary.outstanding_balance', 7000);
+
+        // Recording the remaining balance transitions status to Paid
+        $this->postJson("/api/reservations/{$reservationId}/payments", [
+            'amount' => 7000,
+            'method' => PaymentMethod::CASH->value,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('summary.payment_status', PaymentStatus::PAID->value)
+            ->assertJsonPath('summary.outstanding_balance', 0);
+    }
 }

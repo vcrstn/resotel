@@ -1754,4 +1754,72 @@ class PaymentApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['search', 'paid_from', 'paid_to']);
     }
+
+    public function test_demo_simulator_card_and_online_payments_preserve_partial_payments_overpayment_guard_and_block_raw_card_credentials(): void
+    {
+        $ctx = $this->createBookedReservation(ratePerNight: 3500.00, nights: 2); // total = 7000
+        $reservation = $ctx['reservation'];
+        $frontDesk = User::factory()->create();
+
+        Sanctum::actingAs($frontDesk);
+
+        // 1) Raw card & bank account credentials are strictly prohibited and never persisted
+        $this->postJson("/api/reservations/{$reservation->id}/payments", [
+            'amount' => 3500,
+            'method' => PaymentMethod::CARD->value,
+            'reference_number' => 'DEMO-CARD-VISA-20261230-0001ABCD',
+            'card_number' => '4242424242424242',
+            'cvv' => '123',
+            'expiry_date' => '12/28',
+            'sender_account_number' => '001234561234',
+            'account_number' => '009876545678',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['card_number', 'cvv', 'expiry_date', 'sender_account_number', 'account_number']);
+
+        $this->assertDatabaseMissing('payments', ['reservation_id' => $reservation->id]);
+        $this->assertSame(PaymentStatus::UNPAID, $reservation->fresh()->payment_status);
+
+        // 2) Successful simulated Card partial payment records cleanly with masked demo note and updates status to Partial
+        $cardResp = $this->postJson("/api/reservations/{$reservation->id}/payments", [
+            'amount' => 3500,
+            'method' => PaymentMethod::CARD->value,
+            'reference_number' => 'DEMO-CARD-VISA-20261230-0002EFGH',
+            'notes' => '[DEMO] Card (Visa • BDO • •••• 4242)',
+        ]);
+
+        $cardResp->assertCreated()
+            ->assertJsonPath('data.method', PaymentMethod::CARD->value)
+            ->assertJsonPath('data.reference_number', 'DEMO-CARD-VISA-20261230-0002EFGH')
+            ->assertJsonPath('summary.payment_status', PaymentStatus::PARTIAL->value)
+            ->assertJsonPath('summary.net_paid', 3500)
+            ->assertJsonPath('summary.outstanding_balance', 3500);
+
+        // 3) Overpayment on remaining balance is still blocked by server validation
+        $this->postJson("/api/reservations/{$reservation->id}/payments", [
+            'amount' => 4000,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'DEMO-ONLINE-GCASH-20261230-0003IJKL',
+            'notes' => '[DEMO] Online (GCash • •••••••5678)',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['amount']);
+
+        // 4) Successful simulated Online payment settles the remaining balance -> Paid
+        $onlineResp = $this->postJson("/api/reservations/{$reservation->id}/payments", [
+            'amount' => 3500,
+            'method' => PaymentMethod::ONLINE->value,
+            'reference_number' => 'DEMO-ONLINE-GCASH-20261230-0004MNOP',
+            'notes' => '[DEMO] Online (GCash • •••••••5678)',
+        ]);
+
+        $onlineResp->assertCreated()
+            ->assertJsonPath('data.method', PaymentMethod::ONLINE->value)
+            ->assertJsonPath('data.reference_number', 'DEMO-ONLINE-GCASH-20261230-0004MNOP')
+            ->assertJsonPath('summary.payment_status', PaymentStatus::PAID->value)
+            ->assertJsonPath('summary.net_paid', 7000)
+            ->assertJsonPath('summary.outstanding_balance', 0);
+
+        $this->assertSame(PaymentStatus::PAID, $reservation->fresh()->payment_status);
+    }
 }

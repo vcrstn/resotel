@@ -65,6 +65,11 @@ class StorePaymentRequest extends FormRequest
             'paid_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'payment_status' => ['prohibited'],
+            'card_number' => ['prohibited'],
+            'cvv' => ['prohibited'],
+            'expiry_date' => ['prohibited'],
+            'sender_account_number' => ['prohibited'],
+            'account_number' => ['prohibited'],
         ];
     }
 
@@ -77,6 +82,11 @@ class StorePaymentRequest extends FormRequest
             'amount.regex' => 'Payment amount may have at most 2 decimal places.',
             'reference_number.required' => 'Reference number is required for Card and Online payments.',
             'payment_status.prohibited' => 'Reservation payment status is automatically derived from recorded payments and cannot be set manually.',
+            'card_number.prohibited' => 'Card numbers must never be submitted to or stored by the server.',
+            'cvv.prohibited' => 'Card security codes (CVV) must never be submitted to or stored by the server.',
+            'expiry_date.prohibited' => 'Card expiry dates must never be submitted to or stored by the server.',
+            'sender_account_number.prohibited' => 'Raw sender account numbers must never be submitted to or stored by the server.',
+            'account_number.prohibited' => 'Raw account numbers must never be submitted to or stored by the server.',
         ];
     }
 

@@ -7,7 +7,7 @@
   >
     <v-card class="resotel-card reservation-modal-card">
       <!-- Header -->
-      <div class="d-flex align-center justify-space-between px-5 py-3">
+      <div class="d-flex align-center justify-space-between px-5 py-2 flex-shrink-0">
         <div>
           <h3 class="text-subtitle-1 font-weight-bold mb-0">
             {{ isEditMode ? `Edit Reservation` : 'Add Reservation' }}
@@ -30,16 +30,21 @@
         />
       </div>
 
-      <v-divider />
+      <v-divider class="flex-shrink-0" />
 
-      <!-- Scrollable Form Body -->
-      <v-form ref="formRef" class="px-5 py-4 reservation-modal-body" @submit.prevent="handleSubmit">
+      <!-- Form Body -->
+      <v-form
+        id="reservation-api-form"
+        ref="formRef"
+        class="px-5 py-3 reservation-modal-body"
+        @submit.prevent="handleSubmit"
+      >
         <v-alert
           v-if="formError"
           type="error"
           variant="tonal"
           density="compact"
-          class="mb-4 text-body-2"
+          class="mb-3 text-body-2"
           closable
           @click:close="formError = ''"
         >
@@ -51,7 +56,7 @@
           type="info"
           variant="tonal"
           density="compact"
-          class="mb-4 text-body-2"
+          class="mb-3 text-body-2"
           closable
           @click:close="inlineGuestSuccessNote = ''"
         >
@@ -62,7 +67,7 @@
           <!-- LEFT COLUMN: Guest, Stay Dates & Room Lines -->
           <v-col cols="12" md="7" class="pr-md-4">
             <!-- 1. GUEST SECTION -->
-            <div class="d-flex align-center justify-space-between mb-2">
+            <div class="d-flex align-center justify-space-between mb-1">
               <span class="section-heading">Guest</span>
               <button
                 v-if="!isEditMode && canCreateGuest"
@@ -75,7 +80,7 @@
               </button>
             </div>
 
-            <div class="mb-3">
+            <div class="mb-2">
               <template v-if="!form.isNewGuest">
                 <label class="field-label">Primary Guest *</label>
                 <v-autocomplete
@@ -85,7 +90,7 @@
                   :loading="isLoadingGuestOptions"
                   item-title="displayLabel"
                   item-value="id"
-                  placeholder="Search registered guest by name, email, or phone..."
+                  placeholder="Search guest..."
                   density="compact"
                   variant="outlined"
                   hide-details="auto"
@@ -127,7 +132,7 @@
                 </v-autocomplete>
 
                 <!-- Optional Additional Guests (Companions) -->
-                <div class="mt-2">
+                <div class="mt-1">
                   <label class="field-label">Additional Guests (Optional)</label>
                   <v-autocomplete
                     v-model="form.additional_guest_ids"
@@ -136,7 +141,7 @@
                     :loading="isLoadingGuestOptions"
                     item-title="displayLabel"
                     item-value="id"
-                    placeholder="Add companion guests if any..."
+                    placeholder="Add companion guests..."
                     density="compact"
                     variant="outlined"
                     hide-details="auto"
@@ -232,20 +237,26 @@
               </template>
             </div>
 
-            <v-divider class="mb-3" />
+            <v-divider class="mb-2" />
 
             <!-- 2. STAY DATES & GUESTS COUNT -->
-            <div class="d-flex align-center justify-space-between mb-2">
+            <div class="d-flex align-center justify-space-between mb-1">
               <span class="section-heading">Stay Dates &amp; Guests</span>
               <span
-                v-if="computedNights > 0"
+                v-if="hasValidDateRange"
                 class="text-caption text-medium-emphasis tabular-nums font-weight-medium"
               >
                 {{ computedNights }} {{ computedNights === 1 ? 'night' : 'nights' }}
               </span>
+              <span
+                v-else-if="form.check_in_date && form.check_out_date"
+                class="text-caption text-error font-weight-medium"
+              >
+                Invalid date range
+              </span>
             </div>
 
-            <v-row dense class="mb-3">
+            <v-row dense class="mb-2">
               <v-col cols="12" sm="4">
                 <label class="field-label">Check-in *</label>
                 <v-text-field
@@ -254,6 +265,7 @@
                   density="compact"
                   variant="outlined"
                   hide-details="auto"
+                  validate-on="input"
                   class="tabular-nums"
                   :rules="rules.check_in_date"
                   :error-messages="fieldErrors.check_in_date"
@@ -271,6 +283,7 @@
                   density="compact"
                   variant="outlined"
                   hide-details="auto"
+                  validate-on="input"
                   class="tabular-nums"
                   :rules="rules.check_out_date"
                   :error-messages="fieldErrors.check_out_date"
@@ -284,7 +297,8 @@
                   <label class="field-label">Guests *</label>
                   <span
                     v-if="totalMaxOccupancy > 0"
-                    class="text-caption text-medium-emphasis tabular-nums"
+                    class="text-caption tabular-nums"
+                    :class="bookingSummary.exceedsMaxOccupancy ? 'text-error font-weight-semibold' : 'text-medium-emphasis'"
                     style="font-size: 0.7rem"
                   >
                     Max {{ totalMaxOccupancy }}
@@ -294,10 +308,12 @@
                   v-model.number="form.guests_count"
                   type="number"
                   min="1"
+                  step="1"
                   :max="totalMaxOccupancy > 0 ? totalMaxOccupancy : 255"
                   density="compact"
                   variant="outlined"
                   hide-details="auto"
+                  validate-on="input"
                   class="tabular-nums"
                   :rules="rules.guests_count"
                   :error-messages="fieldErrors.guests_count"
@@ -307,21 +323,21 @@
               </v-col>
             </v-row>
 
-            <v-divider class="mb-3" />
+            <v-divider class="mb-2" />
 
             <!-- 3. ROOM TYPES & LIVE AVAILABILITY -->
-            <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
+            <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-1">
               <div class="d-flex align-center ga-2">
                 <span class="section-heading">Rooms</span>
                 <span
-                  v-if="isLoadingAvailability"
+                  v-if="isAvailabilityBusy"
                   class="text-caption text-medium-emphasis d-inline-flex align-center ga-1"
                 >
                   <v-progress-circular indeterminate size="12" width="2" color="secondary" />
                   Checking availability...
                 </span>
                 <span
-                  v-else-if="hasValidDateRange && availability"
+                  v-else-if="hasValidDateRange && isAvailabilityCurrent"
                   class="availability-pill tabular-nums"
                   :class="totalAvailableAcrossAllTypes > 0 ? 'availability-pill--ok' : 'availability-pill--none'"
                 >
@@ -385,9 +401,9 @@
             <v-alert
               v-else-if="
                 !roomsLocked &&
-                !isLoadingAvailability &&
+                !isAvailabilityBusy &&
                 hasValidDateRange &&
-                availability &&
+                isAvailabilityCurrent &&
                 totalAvailableAcrossAllTypes === 0
               "
               type="warning"
@@ -417,7 +433,7 @@
               <div
                 v-for="(line, index) in form.room_lines"
                 :key="line.key"
-                class="room-line-card pa-3 rounded-lg"
+                class="room-line-card pa-2 rounded-lg"
               >
                 <v-row dense align="start">
                   <v-col cols="12" sm="8">
@@ -444,10 +460,12 @@
                       v-model.number="line.quantity"
                       type="number"
                       min="1"
+                      step="1"
                       :max="getLineMaxSelectableQuantity(line)"
                       density="compact"
                       variant="outlined"
                       hide-details="auto"
+                      validate-on="input"
                       class="tabular-nums"
                       :rules="getQuantityRules(line)"
                       :error-messages="getLineFieldError(line.key, 'quantity')"
@@ -473,7 +491,7 @@
                 <!-- Contextual Availability & Rate Line Summary -->
                 <div
                   v-if="line.room_type_id"
-                  class="d-flex flex-wrap align-center justify-space-between ga-2 mt-2 pt-2 room-line-meta text-caption tabular-nums"
+                  class="d-flex flex-wrap align-center justify-space-between ga-2 mt-1 pt-1 room-line-meta text-caption tabular-nums"
                 >
                   <div>
                     <template v-if="roomsLocked">
@@ -482,14 +500,15 @@
                     <template v-else-if="!hasValidDateRange">
                       <span class="text-medium-emphasis">Select valid stay dates to check availability</span>
                     </template>
-                    <template v-else-if="isLoadingAvailability">
+                    <template v-else-if="isAvailabilityBusy">
                       <span class="text-medium-emphasis">Checking availability...</span>
                     </template>
                     <template v-else-if="getLineAvailability(line) !== null">
                       <span
                         class="font-weight-semibold"
                         :class="
-                          getLineAvailability(line).available_rooms_count > 0
+                          getLineAvailability(line).available_rooms_count > 0 &&
+                          !getLineEstimate(line).exceedsAvailability
                             ? 'text-success'
                             : 'text-error'
                         "
@@ -502,6 +521,12 @@
                       </span>
                       <span class="text-medium-emphasis ml-1">
                         (of {{ getLineAvailability(line).total_reservable_rooms }})
+                      </span>
+                      <span
+                        v-if="getLineEstimate(line).exceedsAvailability"
+                        class="text-error font-weight-medium ml-1"
+                      >
+                        • exceeds available
                       </span>
                     </template>
                     <template v-else>
@@ -537,11 +562,11 @@
             class="pl-md-4 right-column-divider d-flex flex-column justify-space-between"
           >
             <div>
-              <div class="mb-2">
+              <div class="mb-1">
                 <span class="section-heading">Reservation Details</span>
               </div>
 
-              <v-row dense class="mb-2">
+              <v-row dense class="mb-1">
                 <v-col cols="12" sm="6">
                   <label class="field-label">Reservation Status</label>
                   <template v-if="isCheckedInEdit">
@@ -568,7 +593,26 @@
                 </v-col>
 
                 <v-col cols="12" sm="6">
-                  <label class="field-label">Preferred Payment</label>
+                  <div class="d-flex align-center ga-1 field-label-row">
+                    <label class="field-label mb-0">Preferred Payment</label>
+                    <v-tooltip
+                      text="Guest's intended payment method. Payments are recorded separately in the Payments module."
+                      location="top"
+                      max-width="240"
+                      content-class="resotel-nav-tooltip"
+                    >
+                      <template #activator="{ props: tooltipProps }">
+                        <v-icon
+                          v-bind="tooltipProps"
+                          icon="mdi-help-circle-outline"
+                          size="14"
+                          class="text-medium-emphasis cursor-pointer"
+                          tabindex="0"
+                          aria-label="Preferred payment information"
+                        />
+                      </template>
+                    </v-tooltip>
+                  </div>
                   <v-select
                     v-model="form.preferred_payment_method"
                     :items="PAYMENT_METHOD_OPTIONS"
@@ -585,27 +629,11 @@
                   />
                 </v-col>
 
-                <!-- Read-Only Payment Status Indicator (Edit Mode) -->
-                <v-col v-if="isEditMode && editingReservation" cols="12" class="mt-1">
-                  <div class="d-flex align-center justify-space-between readonly-payment-box px-3 py-2 rounded-lg">
-                    <div>
-                      <div class="text-caption font-weight-semibold">Payment Status</div>
-                      <div class="text-caption text-medium-emphasis" style="font-size: 0.7rem">
-                        Managed via Payments module
-                      </div>
-                    </div>
-                    <StatusChip
-                      :status="editingReservation.payment_status || 'unpaid'"
-                      :label="editingReservation.payment_status_label"
-                    />
-                  </div>
-                </v-col>
-
                 <v-col cols="12" class="mt-1">
                   <label class="field-label">Special Requests (Optional)</label>
                   <v-textarea
                     v-model="form.special_requests"
-                    placeholder="Late arrival, high floor preference, extra pillows..."
+                    placeholder="Late arrival, extra pillows..."
                     rows="2"
                     maxlength="2000"
                     density="compact"
@@ -620,56 +648,73 @@
               </v-row>
             </div>
 
-            <!-- Estimated Pricing Summary Card -->
-            <div class="pricing-summary-card pa-4 rounded-lg tabular-nums mt-3">
-              <div class="text-caption font-weight-semibold text-uppercase text-medium-emphasis mb-2">
+            <!-- Compact Reactive Booking Summary Card -->
+            <div class="pricing-summary-card pa-3 rounded-lg tabular-nums mt-2">
+              <div class="text-caption font-weight-semibold text-uppercase text-medium-emphasis mb-1">
                 Booking Summary
               </div>
 
-              <div class="d-flex justify-space-between text-caption mb-1">
-                <span class="text-medium-emphasis">Length of Stay</span>
-                <span class="font-weight-medium">
-                  {{ computedNights }} {{ computedNights === 1 ? 'night' : 'nights' }}
-                </span>
-              </div>
-
-              <div class="d-flex justify-space-between text-caption mb-1">
-                <span class="text-medium-emphasis">Total Rooms</span>
-                <span class="font-weight-medium">{{ totalRequestedRooms }}</span>
-              </div>
-
-              <div class="d-flex justify-space-between text-caption mb-2">
-                <span class="text-medium-emphasis">Total Guests</span>
-                <span class="font-weight-medium">
-                  {{ Number(form.guests_count) || 1 }}
-                  <span v-if="totalMaxOccupancy > 0" class="text-medium-emphasis">
-                    / {{ totalMaxOccupancy }} max
-                  </span>
-                </span>
-              </div>
-
-              <div v-if="summaryLineItems.length > 0" class="pt-2 formula-row">
-                <div
-                  v-for="item in summaryLineItems"
-                  :key="item.key"
-                  class="d-flex justify-space-between text-caption py-1 ga-2"
-                >
-                  <span class="text-medium-emphasis text-truncate">
-                    {{ item.name }} × {{ item.quantity }}
-                  </span>
-                  <span class="font-weight-semibold text-no-wrap">
-                    {{
-                      item.subtotal !== null
-                        ? formatReservationCurrency(item.subtotal)
-                        : '—'
-                    }}
-                  </span>
+              <div>
+                <template v-if="summaryLineItems.length > 0">
+                  <div
+                    v-for="item in summaryLineItems"
+                    :key="item.key"
+                    class="py-1"
+                  >
+                    <div class="d-flex justify-space-between text-caption ga-2">
+                      <span class="font-weight-medium text-truncate">
+                        {{ item.name }} × {{ item.isValidQuantity ? item.quantity : '—' }}
+                      </span>
+                      <span class="font-weight-semibold text-no-wrap">
+                        {{
+                          item.subtotal !== null
+                            ? formatReservationCurrency(item.subtotal)
+                            : '—'
+                        }}
+                      </span>
+                    </div>
+                    <div
+                      v-if="item.isUnavailable"
+                      class="summary-subline text-error"
+                    >
+                      Unavailable for selected dates
+                    </div>
+                    <div
+                      v-else-if="item.exceedsAvailability"
+                      class="summary-subline text-error"
+                    >
+                      Only {{ item.availableRoomsCount }}
+                      {{ item.availableRoomsCount === 1 ? 'room' : 'rooms' }} available
+                    </div>
+                    <div
+                      v-else-if="!item.isValidQuantity"
+                      class="summary-subline text-error"
+                    >
+                      Enter a valid room quantity (min 1)
+                    </div>
+                    <div
+                      v-else-if="!hasValidDateRange"
+                      class="summary-subline text-error"
+                    >
+                      Select valid check-in and check-out dates
+                    </div>
+                    <div
+                      v-else-if="item.breakdownText"
+                      class="summary-subline text-medium-emphasis"
+                    >
+                      {{ item.breakdownText }}
+                      <span v-if="item.hasSavedSnapshot"> (saved rate)</span>
+                    </div>
+                  </div>
+                </template>
+                <div v-else class="text-caption text-medium-emphasis py-1">
+                  Select a room type to see pricing.
                 </div>
               </div>
 
               <v-divider class="my-2" />
 
-              <div class="d-flex align-baseline justify-space-between pt-1">
+              <div class="d-flex align-baseline justify-space-between">
                 <span class="text-body-2 font-weight-bold">Estimated Total</span>
                 <span class="text-h5 font-weight-bold total-gold">
                   {{
@@ -680,37 +725,44 @@
                 </span>
               </div>
 
-              <div class="text-caption text-medium-emphasis mt-1" style="font-size: 0.7rem">
-                Final rate snapshots and total amount are calculated and verified by the server.
+              <div class="payment-status-row d-flex align-center justify-space-between ga-2 mt-2 pt-2">
+                <span class="text-caption font-weight-semibold text-medium-emphasis">
+                  Payment Status
+                </span>
+                <StatusChip
+                  :status="paymentStatusDisplay.status"
+                  :label="paymentStatusDisplay.label"
+                />
               </div>
             </div>
           </v-col>
         </v-row>
-
-        <v-divider class="mt-4 mb-3" />
-
-        <!-- Footer -->
-        <div class="d-flex align-center justify-end ga-2">
-          <v-btn
-            variant="text"
-            size="small"
-            class="text-none font-weight-semibold px-3"
-            :disabled="isBusy"
-            @click="closeDialog"
-          >
-            Cancel
-          </v-btn>
-          <v-btn
-            type="submit"
-            class="btn-gold px-5"
-            height="38"
-            :loading="isBusy"
-            :disabled="isBusy || isAvailabilityBusy"
-          >
-            {{ isEditMode ? 'Save Changes' : 'Create Reservation' }}
-          </v-btn>
-        </div>
       </v-form>
+
+      <v-divider class="flex-shrink-0" />
+
+      <!-- Compact Pinned Footer -->
+      <div class="d-flex align-center justify-end ga-2 px-5 py-2 flex-shrink-0">
+        <v-btn
+          variant="text"
+          size="small"
+          class="text-none font-weight-semibold px-3"
+          :disabled="isBusy"
+          @click="closeDialog"
+        >
+          Cancel
+        </v-btn>
+        <v-btn
+          type="submit"
+          form="reservation-api-form"
+          class="btn-gold px-5"
+          height="36"
+          :loading="isBusy"
+          :disabled="isBusy || isAvailabilityBusy || hasUnavailableRoomSelection"
+        >
+          {{ isEditMode ? 'Save Changes' : 'Create Reservation' }}
+        </v-btn>
+      </div>
     </v-card>
   </v-dialog>
 </template>
@@ -732,6 +784,11 @@ import {
   formatStayDate,
   formatReservationCurrency,
 } from '@/composables/useReservationsApi'
+import {
+  computeBookingSummary,
+  parsePositiveInteger,
+  resolveReservationPaymentStatus,
+} from '@/utils/bookingSummary'
 import { parseApiError } from '@/services/errorUtils'
 
 const props = defineProps({
@@ -789,6 +846,8 @@ const inlineGuestSuccessNote = ref('')
 const guestSearchInput = ref('')
 const companionSearchInput = ref('')
 const knownGuestsById = ref({})
+const isAvailabilityPending = ref(false)
+const previousNamedGuestsCount = ref(0)
 
 let lineKeySeq = 0
 let guestSearchTimer = null
@@ -809,7 +868,9 @@ const roomsLocked = computed(() => {
   return existing.some((rr) => rr?.status && rr.status !== 'reserved')
 })
 const isBusy = computed(() => isSubmittingReservation.value || isSubmittingGuest.value)
-const isAvailabilityBusy = computed(() => !roomsLocked.value && isLoadingAvailability.value)
+const isAvailabilityBusy = computed(
+  () => !roomsLocked.value && (isLoadingAvailability.value || isAvailabilityPending.value)
+)
 
 // Immutable source of truth for preserved reservation_room metadata keyed by room_type_id
 const existingUnitsByRoomTypeId = computed(() => {
@@ -953,46 +1014,20 @@ const companionAutocompleteItems = computed(() => {
   )
 })
 
-const computedNights = computed(() =>
-  calculateStayNights(form.value.check_in_date, form.value.check_out_date)
-)
-
-const hasValidDateRange = computed(
-  () =>
-    Boolean(form.value.check_in_date) &&
-    Boolean(form.value.check_out_date) &&
-    computedNights.value >= 1
-)
-
 const minCheckOutDate = computed(() =>
   form.value.check_in_date ? addDaysToIsoDate(form.value.check_in_date, 1) : undefined
 )
 
-// Map availability entries returned by GET /api/reservations/availability keyed by room_type.id
-const availabilityByRoomTypeId = computed(() => {
-  const map = new Map()
-  const list = Array.isArray(availability.value?.room_types) ? availability.value.room_types : []
-  for (const entry of list) {
-    const rtId = Number(entry?.room_type?.id)
-    if (Number.isInteger(rtId) && rtId > 0) {
-      map.set(rtId, entry)
-    }
-  }
-  return map
-})
-
-const totalAvailableAcrossAllTypes = computed(() => {
-  const list = Array.isArray(availability.value?.room_types) ? availability.value.room_types : []
-  return list.reduce((sum, entry) => sum + (Number(entry?.available_rooms_count) || 0), 0)
-})
-
-// Catalog of room types: active room types + any room types already referenced by the edited reservation
+// Catalog of room types: active room types + availability catalog + any room types referenced by edited reservation
 const allKnownRoomTypesMap = computed(() => {
   const map = new Map()
   for (const rt of roomTypeOptions.value) {
     if (rt?.id) map.set(Number(rt.id), rt)
   }
-  for (const entry of availabilityByRoomTypeId.value.values()) {
+  const availabilityRoomTypes = Array.isArray(availability.value?.room_types)
+    ? availability.value.room_types
+    : []
+  for (const entry of availabilityRoomTypes) {
     if (entry?.room_type?.id && !map.has(Number(entry.room_type.id))) {
       map.set(Number(entry.room_type.id), entry.room_type)
     }
@@ -1006,6 +1041,44 @@ const allKnownRoomTypesMap = computed(() => {
     }
   }
   return map
+})
+
+const bookingSummary = computed(() =>
+  computeBookingSummary({
+    checkInDate: form.value.check_in_date,
+    checkOutDate: form.value.check_out_date,
+    roomLines: form.value.room_lines,
+    guestsCount: form.value.guests_count,
+    roomTypesById: allKnownRoomTypesMap.value,
+    availability: availability.value,
+    existingUnitsByRoomTypeId: existingUnitsByRoomTypeId.value,
+    roomsLocked: roomsLocked.value,
+  })
+)
+
+const computedNights = computed(() => bookingSummary.value.nights)
+const hasValidDateRange = computed(() => bookingSummary.value.hasValidDateRange)
+const isAvailabilityCurrent = computed(() => bookingSummary.value.isAvailabilityCurrent)
+const availabilityByRoomTypeId = computed(() => bookingSummary.value.currentAvailabilityByRoomTypeId)
+const totalMaxOccupancy = computed(() => bookingSummary.value.totalMaxOccupancy)
+const summaryLineItems = computed(() => bookingSummary.value.lineItems)
+const estimatedGrandTotal = computed(() => bookingSummary.value.estimatedTotal)
+const hasUnavailableRoomSelection = computed(() => bookingSummary.value.hasUnavailableSelection)
+const hasInvalidRoomQuantity = computed(() => bookingSummary.value.hasInvalidQuantity)
+
+const paymentStatusDisplay = computed(() =>
+  resolveReservationPaymentStatus({
+    isEditMode: isEditMode.value,
+    editingReservation: props.editingReservation,
+  })
+)
+
+const totalAvailableAcrossAllTypes = computed(() => {
+  let sum = 0
+  for (const entry of availabilityByRoomTypeId.value.values()) {
+    sum += Number(entry?.available_rooms_count) || 0
+  }
+  return sum
 })
 
 const selectableRoomTypes = computed(() => {
@@ -1069,7 +1142,7 @@ function getRoomTypeOptionsForLine(currentLine) {
           ? ` — ${formatReservationCurrency(rt.base_price)}/night`
           : ''
       const availText =
-        avail && hasValidDateRange.value && !isLoadingAvailability.value
+        avail && hasValidDateRange.value && !isAvailabilityBusy.value
           ? ` (${avail.available_rooms_count} avail.)`
           : ''
       return {
@@ -1092,88 +1165,23 @@ function isLineInactiveRoomType(line) {
 
 function getLineMaxSelectableQuantity(line) {
   const avail = getLineAvailability(line)
-  if (avail && hasValidDateRange.value && !isLoadingAvailability.value) {
+  if (avail && hasValidDateRange.value && !isAvailabilityBusy.value) {
     return Math.max(1, Math.min(20, Number(avail.available_rooms_count) || 0))
   }
   return 20
 }
 
 function getLineEstimate(line) {
-  const rtId = Number(line?.room_type_id)
-  const qty = Math.max(0, Number(line?.quantity) || 0)
-  const nights = computedNights.value
-  if (!rtId || qty < 1 || nights < 1) {
-    return { subtotal: null, hasSavedSnapshot: false }
-  }
-
-  const matchingExisting = existingUnitsByRoomTypeId.value.get(rtId) || []
-  const preservedCount = Math.min(qty, matchingExisting.length)
-  const addedCount = Math.max(0, qty - preservedCount)
-
-  let subtotal = 0
-  let hasAnyValue = false
-
-  for (let i = 0; i < preservedCount; i++) {
-    subtotal += Number(matchingExisting[i].rate_per_night) * nights
-    hasAnyValue = true
-  }
-
-  if (addedCount > 0) {
-    const avail = getLineAvailability(line)
-    if (avail && typeof avail.estimated_room_total === 'number') {
-      subtotal += Number(avail.estimated_room_total) * addedCount
-      hasAnyValue = true
-    } else {
-      const rt = allKnownRoomTypesMap.value.get(rtId)
-      if (rt && rt.base_price !== undefined && rt.base_price !== null) {
-        subtotal += Number(rt.base_price) * nights * addedCount
-        hasAnyValue = true
-      } else {
-        return { subtotal: null, hasSavedSnapshot: preservedCount > 0 }
-      }
+  return (
+    bookingSummary.value.lineEstimatesByKey.get(line?.key) || {
+      subtotal: null,
+      hasSavedSnapshot: false,
+      isValidQuantity: false,
+      isUnavailable: false,
+      exceedsAvailability: false,
     }
-  }
-
-  return {
-    subtotal: hasAnyValue ? Math.round(subtotal * 100) / 100 : null,
-    hasSavedSnapshot: preservedCount > 0 && addedCount === 0,
-  }
+  )
 }
-
-const totalRequestedRooms = computed(() =>
-  form.value.room_lines.reduce((sum, l) => sum + Math.max(0, Number(l.quantity) || 0), 0)
-)
-
-const totalMaxOccupancy = computed(() =>
-  form.value.room_lines.reduce((sum, l) => {
-    const rt = allKnownRoomTypesMap.value.get(Number(l.room_type_id))
-    const perRoom = Number(rt?.max_occupancy) || 0
-    const qty = Math.max(0, Number(l.quantity) || 0)
-    return sum + perRoom * qty
-  }, 0)
-)
-
-const summaryLineItems = computed(() =>
-  form.value.room_lines
-    .filter((l) => Number(l.room_type_id) > 0)
-    .map((l) => {
-      const rt = allKnownRoomTypesMap.value.get(Number(l.room_type_id))
-      const estimate = getLineEstimate(l)
-      return {
-        key: l.key,
-        name: rt?.name || `Room Type #${l.room_type_id}`,
-        quantity: Math.max(1, Number(l.quantity) || 1),
-        subtotal: estimate.subtotal,
-      }
-    })
-)
-
-const estimatedGrandTotal = computed(() => {
-  if (summaryLineItems.value.length === 0 || !hasValidDateRange.value) return null
-  if (summaryLineItems.value.some((item) => item.subtotal === null)) return null
-  const total = summaryLineItems.value.reduce((sum, item) => sum + item.subtotal, 0)
-  return Math.round(total * 100) / 100
-})
 
 function clearFieldError(field) {
   if (fieldErrors.value[field]) {
@@ -1214,10 +1222,44 @@ function clearAvailabilityTimer() {
     clearTimeout(availabilityTimer)
     availabilityTimer = null
   }
+  isAvailabilityPending.value = false
+}
+
+function getCurrentNamedGuestsCount() {
+  if (form.value.isNewGuest) return 1
+  const primaryId = parsePositiveInteger(form.value.primary_guest_id)
+  const companionIds = new Set(
+    (Array.isArray(form.value.additional_guest_ids) ? form.value.additional_guest_ids : [])
+      .map((id) => parsePositiveInteger(id))
+      .filter((id) => id !== null && id !== primaryId)
+  )
+  return (primaryId !== null ? 1 : 0) + companionIds.size
+}
+
+function syncGuestsCountWithNamedGuests() {
+  const nextNamed = getCurrentNamedGuestsCount()
+  const prevNamed = previousNamedGuestsCount.value
+  const currentCount = parsePositiveInteger(form.value.guests_count)
+
+  if (nextNamed > 0) {
+    if (currentCount === null || currentCount < nextNamed) {
+      form.value.guests_count = nextNamed
+      clearFieldError('guests_count')
+    } else if (nextNamed < prevNamed && currentCount === prevNamed) {
+      form.value.guests_count = Math.max(1, nextNamed)
+      clearFieldError('guests_count')
+    }
+  }
+
+  previousNamedGuestsCount.value = nextNamed
 }
 
 function toggleNewGuestMode() {
   form.value.isNewGuest = !form.value.isNewGuest
+  if (form.value.isNewGuest) {
+    form.value.additional_guest_ids = []
+  }
+  syncGuestsCountWithNamedGuests()
   formError.value = ''
   inlineGuestSuccessNote.value = ''
   fieldErrors.value = {}
@@ -1237,19 +1279,22 @@ function handlePrimaryGuestChange(newPrimaryId) {
       (id) => Number(id) !== parsedId
     )
   }
+  syncGuestsCountWithNamedGuests()
 }
 
 function handleAdditionalGuestsChange(newCompanionIds) {
   clearFieldError('guest_ids')
-  if (!Array.isArray(newCompanionIds)) return
-  for (const rawId of newCompanionIds) {
-    const parsedId = Number(rawId)
-    if (!Number.isInteger(parsedId) || parsedId <= 0) continue
-    const matched =
-      companionAutocompleteItems.value.find((g) => g.id === parsedId) ||
-      guestOptions.value.find((g) => Number(g.id) === parsedId)
-    if (matched) rememberGuest(matched)
+  if (Array.isArray(newCompanionIds)) {
+    for (const rawId of newCompanionIds) {
+      const parsedId = Number(rawId)
+      if (!Number.isInteger(parsedId) || parsedId <= 0) continue
+      const matched =
+        companionAutocompleteItems.value.find((g) => g.id === parsedId) ||
+        guestOptions.value.find((g) => Number(g.id) === parsedId)
+      if (matched) rememberGuest(matched)
+    }
   }
+  syncGuestsCountWithNamedGuests()
 }
 
 function addRoomLine() {
@@ -1304,8 +1349,10 @@ function scheduleAvailabilityRefresh() {
     resetAvailability()
     return
   }
+  isAvailabilityPending.value = true
   availabilityTimer = setTimeout(() => {
     availabilityTimer = null
+    isAvailabilityPending.value = false
     refreshAvailabilityNow()
   }, 180)
 }
@@ -1421,6 +1468,8 @@ watch(
       }
     }
 
+    previousNamedGuestsCount.value = getCurrentNamedGuestsCount()
+
     await nextTick()
     if (!props.modelValue || hydrationSeq !== dialogHydrationSeq) return
     formRef.value?.resetValidation()
@@ -1452,7 +1501,8 @@ watch(
   [() => form.value.check_in_date, () => form.value.check_out_date],
   ([checkIn, checkOut]) => {
     if (!props.modelValue) return
-    if (checkIn && checkOut && calculateStayNights(checkIn, checkOut) < 1) {
+    if (!checkIn || !checkOut || calculateStayNights(checkIn, checkOut) < 1) {
+      clearAvailabilityTimer()
       resetAvailability()
       return
     }
@@ -1524,14 +1574,20 @@ const rules = {
     () => computedNights.value >= 1 || 'Check-out must be after check-in.',
   ],
   guests_count: [
-    (v) =>
-      (v !== null && v !== '' && Number.isInteger(Number(v)) && Number(v) >= 1) ||
-      'Min 1 guest.',
-    (v) => Number(v) <= 255 || 'Max 255 guests.',
-    (v) =>
-      totalMaxOccupancy.value === 0 ||
-      Number(v) <= totalMaxOccupancy.value ||
-      `Max ${totalMaxOccupancy.value} guests for selected rooms.`,
+    (v) => parsePositiveInteger(v) !== null || 'Min 1 guest.',
+    (v) => {
+      const parsed = parsePositiveInteger(v)
+      return parsed === null || parsed <= 255 || 'Max 255 guests.'
+    },
+    (v) => {
+      const parsed = parsePositiveInteger(v)
+      return (
+        parsed === null ||
+        totalMaxOccupancy.value === 0 ||
+        parsed <= totalMaxOccupancy.value ||
+        `Max ${totalMaxOccupancy.value} guests for selected rooms.`
+      )
+    },
   ],
   special_requests: [
     (v) => !v || String(v).trim().length <= 2000 || 'Max 2,000 characters.',
@@ -1542,7 +1598,7 @@ function getRoomTypeRules(line) {
   return [
     (v) => Boolean(v) || 'Select a room type.',
     (v) => {
-      if (roomsLocked.value || !v || isLoadingAvailability.value || !hasValidDateRange.value) {
+      if (roomsLocked.value || !v || isAvailabilityBusy.value || !hasValidDateRange.value) {
         return true
       }
       const avail = getLineAvailability(line)
@@ -1556,16 +1612,20 @@ function getRoomTypeRules(line) {
 
 function getQuantityRules(line) {
   return [
-    (v) =>
-      (v !== null && v !== '' && Number.isInteger(Number(v)) && Number(v) >= 1) ||
-      'Min 1.',
-    (v) => Number(v) <= 20 || 'Max 20 per line.',
+    (v) => parsePositiveInteger(v) !== null || 'Min 1.',
     (v) => {
-      if (roomsLocked.value || isLoadingAvailability.value || !hasValidDateRange.value) return true
+      const parsed = parsePositiveInteger(v)
+      return parsed === null || parsed <= 20 || 'Max 20 per line.'
+    },
+    (v) => {
+      if (roomsLocked.value || isAvailabilityBusy.value || !hasValidDateRange.value) return true
       const avail = getLineAvailability(line)
       if (!avail) return true
       const maxAvail = Number(avail.available_rooms_count) || 0
-      return Number(v) <= maxAvail || `Only ${maxAvail} available.`
+      const parsed = parsePositiveInteger(v)
+      if (parsed === null) return true
+      if (maxAvail <= 0) return 'No rooms available.'
+      return parsed <= maxAvail || `Only ${maxAvail} available.`
     },
   ]
 }
@@ -1699,6 +1759,21 @@ async function handleSubmit() {
 
   const { valid } = await formRef.value.validate()
   if (!valid) return
+
+  if (!hasValidDateRange.value) {
+    formError.value = 'Check-out date must be after the check-in date.'
+    return
+  }
+
+  if (hasInvalidRoomQuantity.value) {
+    formError.value = 'Each room line must have a valid whole-number quantity of at least 1.'
+    return
+  }
+
+  if (!roomsLocked.value && hasUnavailableRoomSelection.value) {
+    formError.value = 'One or more selected rooms are unavailable for the chosen dates.'
+    return
+  }
 
   let createdInlineGuest = null
 
@@ -1835,7 +1910,24 @@ async function handleSubmit() {
   font-size: 0.76rem;
   font-weight: 500;
   opacity: 0.78;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
+}
+
+.field-label-row {
+  margin-bottom: 3px;
+}
+
+.summary-subline {
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.payment-status-row {
+  border-top: 1px dashed rgba(148, 163, 184, 0.22);
+}
+
+.v-theme--resotelDark .payment-status-row {
+  border-top-color: rgba(255, 255, 255, 0.1);
 }
 
 .new-guest-link {
@@ -1853,15 +1945,13 @@ async function handleSubmit() {
 }
 
 .inline-guest-box,
-.room-line-card,
-.readonly-payment-box {
+.room-line-card {
   background-color: rgba(20, 34, 71, 0.03);
   border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .v-theme--resotelDark .inline-guest-box,
-.v-theme--resotelDark .room-line-card,
-.v-theme--resotelDark .readonly-payment-box {
+.v-theme--resotelDark .room-line-card {
   background-color: rgba(255, 255, 255, 0.03);
   border-color: rgba(255, 255, 255, 0.08);
 }

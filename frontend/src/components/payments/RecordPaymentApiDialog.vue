@@ -7,10 +7,21 @@
   >
     <v-card class="resotel-card payment-modal-card">
       <!-- Compact Header -->
-      <div class="d-flex align-center justify-space-between px-5 py-3 flex-shrink-0">
-        <h3 class="text-subtitle-1 font-weight-bold mb-0">
-          Record Payment
-        </h3>
+      <div class="d-flex align-center justify-space-between px-5 py-2 flex-shrink-0">
+        <div class="d-flex align-center ga-2">
+          <h3 class="text-subtitle-1 font-weight-bold mb-0">
+            Record Payment
+          </h3>
+          <v-chip
+            v-if="isDemoMethod"
+            size="x-small"
+            color="warning"
+            variant="tonal"
+            class="font-weight-bold text-uppercase"
+          >
+            Demo Mode
+          </v-chip>
+        </div>
 
         <v-btn
           icon="mdi-close"
@@ -18,7 +29,7 @@
           size="small"
           density="comfortable"
           aria-label="Close"
-          :disabled="isSubmitting"
+          :disabled="isSubmitting || isSimulating"
           @click="closeDialog"
         />
       </div>
@@ -26,7 +37,7 @@
       <v-divider class="flex-shrink-0" />
 
       <!-- Modal Body -->
-      <div class="payment-modal-body px-5 py-4">
+      <div class="payment-modal-body px-5 py-3">
         <v-form
           id="record-payment-api-form"
           ref="formRef"
@@ -263,74 +274,548 @@
                     density="compact"
                     variant="outlined"
                     hide-details="auto"
-                    :disabled="isSubmitting"
+                    :disabled="isSubmitting || isSimulating"
                     :rules="rules.method"
                     :error-messages="fieldErrors.method"
                     @update:model-value="clearFieldError('method')"
                   />
                 </v-col>
 
-                <!-- Row 2: Payment Date & Reference Number -->
-                <v-col cols="12" sm="6" class="mt-2">
-                  <label class="field-label">Payment Date</label>
-                  <v-text-field
-                    ref="dateFieldRef"
-                    v-model="form.paymentDate"
-                    type="date"
-                    density="compact"
-                    variant="outlined"
-                    hide-details="auto"
-                    append-inner-icon="mdi-calendar-blank-outline"
-                    class="tabular-nums date-field-clean"
-                    :disabled="isSubmitting"
-                    :rules="rules.paymentDate"
-                    :error-messages="fieldErrors.paid_at"
-                    @update:model-value="clearFieldError('paid_at')"
-                    @click:append-inner="openDatePicker"
-                  />
-                  <div class="text-caption text-medium-emphasis mt-1">
-                    {{
-                      isUsingDefaultTodayDate
-                        ? 'Uses authoritative server timestamp when left on today.'
-                        : 'Custom date will be submitted to the server.'
-                    }}
-                  </div>
-                </v-col>
+                <!-- CONDITIONAL: CASH PAYMENT WORKFLOW (Unchanged) -->
+                <template v-if="!isDemoMethod">
+                  <v-col cols="12" sm="6" class="mt-2">
+                    <label class="field-label">Payment Date</label>
+                    <v-text-field
+                      ref="dateFieldRef"
+                      v-model="form.paymentDate"
+                      type="date"
+                      density="compact"
+                      variant="outlined"
+                      hide-details="auto"
+                      append-inner-icon="mdi-calendar-blank-outline"
+                      class="tabular-nums date-field-clean"
+                      :disabled="isSubmitting"
+                      :rules="rules.paymentDate"
+                      :error-messages="fieldErrors.paid_at"
+                      @update:model-value="clearFieldError('paid_at')"
+                      @click:append-inner="openDatePicker"
+                    />
+                  </v-col>
 
-                <v-col cols="12" sm="6" class="mt-2">
-                  <label class="field-label">
-                    {{ referenceFieldLabel }}
-                    <span v-if="isReferenceRequired" class="text-error">*</span>
-                  </label>
-                  <v-text-field
-                    ref="referenceFieldRef"
-                    v-model="form.referenceNumber"
-                    :placeholder="referenceFieldPlaceholder"
-                    density="compact"
-                    variant="outlined"
-                    hide-details="auto"
-                    validate-on="input"
-                    :disabled="isSubmitting"
-                    :rules="rules.referenceNumber"
-                    :error-messages="fieldErrors.reference_number"
-                    @update:model-value="clearFieldError('reference_number')"
-                  />
-                </v-col>
+                  <v-col cols="12" sm="6" class="mt-2">
+                    <label class="field-label">Receipt / OR Number (Optional)</label>
+                    <v-text-field
+                      ref="referenceFieldRef"
+                      v-model="form.referenceNumber"
+                      placeholder="Optional"
+                      density="compact"
+                      variant="outlined"
+                      hide-details="auto"
+                      :disabled="isSubmitting"
+                      :error-messages="fieldErrors.reference_number"
+                      @update:model-value="clearFieldError('reference_number')"
+                    />
+                  </v-col>
 
-                <!-- Row 3: Notes / Remarks -->
-                <v-col cols="12" class="mt-2">
-                  <label class="field-label">Notes / Remarks (Optional)</label>
-                  <v-text-field
-                    v-model="form.notes"
-                    placeholder="Optional notes for this payment"
-                    density="compact"
-                    variant="outlined"
-                    hide-details="auto"
-                    :disabled="isSubmitting"
-                    :error-messages="fieldErrors.notes"
-                    @update:model-value="clearFieldError('notes')"
-                  />
-                </v-col>
+                  <v-col cols="12" class="mt-2">
+                    <label class="field-label">Notes / Remarks (Optional)</label>
+                    <v-text-field
+                      v-model="form.notes"
+                      placeholder="Optional notes for this payment"
+                      density="compact"
+                      variant="outlined"
+                      hide-details="auto"
+                      :disabled="isSubmitting"
+                      :error-messages="fieldErrors.notes"
+                      @update:model-value="clearFieldError('notes')"
+                    />
+                  </v-col>
+                </template>
+
+                <!-- CONDITIONAL: CARD DEMO PAYMENT SIMULATOR -->
+                <template v-else-if="form.method === 'card'">
+                  <v-col cols="12" class="mt-2">
+                    <div class="demo-panel pa-3 rounded-lg">
+                      <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-1">
+                        <div class="d-flex align-center ga-2">
+                          <span class="text-caption font-weight-bold text-uppercase">
+                            Card Payment Details
+                          </span>
+                          <v-chip
+                            size="x-small"
+                            color="warning"
+                            variant="tonal"
+                            class="font-weight-bold text-uppercase"
+                          >
+                            Demo Mode
+                          </v-chip>
+                        </div>
+
+                        <v-select
+                          v-model="demoOutcome"
+                          :items="DEMO_OUTCOME_OPTIONS"
+                          item-title="title"
+                          item-value="value"
+                          density="compact"
+                          variant="outlined"
+                          hide-details
+                          aria-label="Demo Result"
+                          class="demo-outcome-select"
+                          :disabled="isSubmitting || isSimulating"
+                        />
+                      </div>
+
+                      <div class="demo-disclaimer text-caption text-medium-emphasis mb-2">
+                        Simulated transaction. No real payment will be processed.
+                      </div>
+
+                      <v-row dense>
+                        <v-col cols="12" sm="3">
+                          <label class="field-label">Card Network</label>
+                          <v-select
+                            v-model="demoCard.network"
+                            :items="CARD_NETWORK_OPTIONS"
+                            item-title="title"
+                            item-value="value"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            :error-messages="demoFieldErrors.network"
+                            :disabled="isSubmitting || isSimulating"
+                            @update:model-value="handleCardNetworkChange"
+                          />
+                        </v-col>
+
+                        <v-col cols="12" sm="4">
+                          <label class="field-label">Issuing Bank</label>
+                          <v-select
+                            v-model="demoCard.issuingBank"
+                            :items="CARD_ISSUING_BANKS"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            :error-messages="demoFieldErrors.issuingBank"
+                            :disabled="isSubmitting || isSimulating"
+                            @update:model-value="clearDemoFieldError('issuingBank')"
+                          />
+                        </v-col>
+
+                        <v-col cols="12" sm="5">
+                          <label class="field-label">Cardholder Name</label>
+                          <v-text-field
+                            v-model="demoCard.cardholderName"
+                            placeholder="Demo Cardholder"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            autocomplete="off"
+                            :error-messages="demoFieldErrors.cardholderName"
+                            :disabled="isSubmitting || isSimulating"
+                            @update:model-value="clearDemoFieldError('cardholderName')"
+                          />
+                        </v-col>
+
+                        <v-col cols="12" sm="6" class="mt-1">
+                          <div class="d-flex align-center justify-space-between">
+                            <label class="field-label">Test Card Number</label>
+                            <span
+                              v-if="cardLast4"
+                              class="text-caption text-medium-emphasis tabular-nums"
+                              style="font-size: 0.68rem"
+                            >
+                              •••• {{ cardLast4 }}
+                            </span>
+                          </div>
+                          <v-text-field
+                            :model-value="displayedCardNumber"
+                            placeholder="•••• •••• •••• 4242"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            autocomplete="off"
+                            inputmode="numeric"
+                            class="tabular-nums"
+                            :error-messages="demoFieldErrors.cardNumber"
+                            :disabled="isSubmitting || isSimulating"
+                            @focus="isCardNumberFocused = true"
+                            @blur="isCardNumberFocused = false"
+                            @update:model-value="handleCardNumberInput"
+                          />
+                        </v-col>
+
+                        <v-col cols="6" sm="3" class="mt-1">
+                          <label class="field-label">Expiry</label>
+                          <v-text-field
+                            :model-value="demoCard.expiryDate"
+                            placeholder="MM/YY"
+                            maxlength="5"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            autocomplete="off"
+                            inputmode="numeric"
+                            class="tabular-nums"
+                            :error-messages="demoFieldErrors.expiryDate"
+                            :disabled="isSubmitting || isSimulating"
+                            @update:model-value="handleCardExpiryInput"
+                          />
+                        </v-col>
+
+                        <v-col cols="6" sm="3" class="mt-1">
+                          <label class="field-label">CVV</label>
+                          <v-text-field
+                            :model-value="demoCard.cvv"
+                            type="password"
+                            placeholder="•••"
+                            maxlength="4"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            autocomplete="off"
+                            inputmode="numeric"
+                            class="tabular-nums"
+                            :error-messages="demoFieldErrors.cvv"
+                            :disabled="isSubmitting || isSimulating"
+                            @update:model-value="handleCardCvvInput"
+                          />
+                        </v-col>
+                      </v-row>
+                    </div>
+                  </v-col>
+
+                  <v-col cols="12" sm="6" class="mt-2">
+                    <label class="field-label">Payment Date</label>
+                    <v-text-field
+                      ref="dateFieldRef"
+                      v-model="form.paymentDate"
+                      type="date"
+                      density="compact"
+                      variant="outlined"
+                      hide-details="auto"
+                      append-inner-icon="mdi-calendar-blank-outline"
+                      class="tabular-nums date-field-clean"
+                      :disabled="isSubmitting || isSimulating"
+                      :rules="rules.paymentDate"
+                      :error-messages="fieldErrors.paid_at"
+                      @update:model-value="clearFieldError('paid_at')"
+                      @click:append-inner="openDatePicker"
+                    />
+                  </v-col>
+
+                  <v-col cols="12" sm="6" class="mt-2">
+                    <label class="field-label">Notes (Optional)</label>
+                    <v-text-field
+                      v-model="form.notes"
+                      placeholder="Optional notes"
+                      density="compact"
+                      variant="outlined"
+                      hide-details="auto"
+                      :disabled="isSubmitting || isSimulating"
+                      :error-messages="fieldErrors.notes"
+                      @update:model-value="clearFieldError('notes')"
+                    />
+                  </v-col>
+                </template>
+
+                <!-- CONDITIONAL: ONLINE DEMO PAYMENT SIMULATOR -->
+                <template v-else-if="form.method === 'online'">
+                  <v-col cols="12" class="mt-2">
+                    <div class="demo-panel pa-3 rounded-lg">
+                      <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-1">
+                        <div class="d-flex align-center ga-2">
+                          <span class="text-caption font-weight-bold text-uppercase">
+                            Online Payment Details
+                          </span>
+                          <v-chip
+                            size="x-small"
+                            color="warning"
+                            variant="tonal"
+                            class="font-weight-bold text-uppercase"
+                          >
+                            Demo Mode
+                          </v-chip>
+                        </div>
+
+                        <v-select
+                          v-model="demoOutcome"
+                          :items="DEMO_OUTCOME_OPTIONS"
+                          item-title="title"
+                          item-value="value"
+                          density="compact"
+                          variant="outlined"
+                          hide-details
+                          aria-label="Demo Result"
+                          class="demo-outcome-select"
+                          :disabled="isSubmitting || isSimulating"
+                        />
+                      </div>
+
+                      <div class="demo-disclaimer text-caption text-medium-emphasis mb-2">
+                        Simulated transaction. No real payment will be processed.
+                      </div>
+
+                      <v-row dense>
+                        <v-col cols="12" sm="6">
+                          <label class="field-label">Payment Channel</label>
+                          <v-select
+                            v-model="demoOnline.channel"
+                            :items="ONLINE_CHANNEL_OPTIONS"
+                            item-title="title"
+                            item-value="value"
+                            density="compact"
+                            variant="outlined"
+                            hide-details="auto"
+                            :error-messages="demoFieldErrors.channel"
+                            :disabled="isSubmitting || isSimulating"
+                            @update:model-value="handleOnlineChannelChange"
+                          />
+                        </v-col>
+
+                        <!-- E-Wallet (GCash / Maya) -->
+                        <template v-if="isOnlineWalletChannel">
+                          <v-col cols="12" sm="6">
+                            <label class="field-label">Demo Account Name</label>
+                            <v-text-field
+                              v-model="demoOnline.accountName"
+                              placeholder="Demo Guest"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              :error-messages="demoFieldErrors.accountName"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('accountName')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Demo Mobile Number</label>
+                            <v-text-field
+                              :model-value="displayedOnlineMobile"
+                              placeholder="09171235678"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              inputmode="numeric"
+                              class="tabular-nums"
+                              :error-messages="demoFieldErrors.mobileNumber"
+                              :disabled="isSubmitting || isSimulating"
+                              @focus="isOnlineAccountFocused = true"
+                              @blur="isOnlineAccountFocused = false"
+                              @update:model-value="handleOnlineMobileInput"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Payment Date</label>
+                            <v-text-field
+                              ref="dateFieldRef"
+                              v-model="form.paymentDate"
+                              type="date"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              append-inner-icon="mdi-calendar-blank-outline"
+                              class="tabular-nums date-field-clean"
+                              :disabled="isSubmitting || isSimulating"
+                              :rules="rules.paymentDate"
+                              :error-messages="fieldErrors.paid_at"
+                              @update:model-value="clearFieldError('paid_at')"
+                              @click:append-inner="openDatePicker"
+                            />
+                          </v-col>
+                        </template>
+
+                        <!-- Bank Transfer -->
+                        <template v-else-if="demoOnline.channel === 'bank_transfer'">
+                          <v-col cols="12" sm="6">
+                            <label class="field-label">Bank Name</label>
+                            <v-select
+                              v-model="demoOnline.bankName"
+                              :items="CARD_ISSUING_BANKS"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              :error-messages="demoFieldErrors.bankName"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('bankName')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Account Holder Name</label>
+                            <v-text-field
+                              v-model="demoOnline.accountHolderName"
+                              placeholder="Demo Account Holder"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              :error-messages="demoFieldErrors.accountHolderName"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('accountHolderName')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Sender Account Number</label>
+                            <v-text-field
+                              :model-value="displayedSenderAccount"
+                              placeholder="001234561234"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              inputmode="numeric"
+                              class="tabular-nums"
+                              :error-messages="demoFieldErrors.senderAccountNumber"
+                              :disabled="isSubmitting || isSimulating"
+                              @focus="isOnlineAccountFocused = true"
+                              @blur="isOnlineAccountFocused = false"
+                              @update:model-value="handleSenderAccountInput"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Transaction Reference Number</label>
+                            <v-text-field
+                              v-model="demoOnline.transactionReference"
+                              placeholder="BT-DEMO-1001"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              class="tabular-nums"
+                              :error-messages="demoFieldErrors.transactionReference"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('transactionReference')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Payment Date</label>
+                            <v-text-field
+                              ref="dateFieldRef"
+                              v-model="form.paymentDate"
+                              type="date"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              append-inner-icon="mdi-calendar-blank-outline"
+                              class="tabular-nums date-field-clean"
+                              :disabled="isSubmitting || isSimulating"
+                              :rules="rules.paymentDate"
+                              :error-messages="fieldErrors.paid_at"
+                              @update:model-value="clearFieldError('paid_at')"
+                              @click:append-inner="openDatePicker"
+                            />
+                          </v-col>
+                        </template>
+
+                        <!-- Online Banking -->
+                        <template v-else>
+                          <v-col cols="12" sm="6">
+                            <label class="field-label">Bank Name</label>
+                            <v-select
+                              v-model="demoOnline.bankName"
+                              :items="CARD_ISSUING_BANKS"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              :error-messages="demoFieldErrors.bankName"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('bankName')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Account Holder Name</label>
+                            <v-text-field
+                              v-model="demoOnline.accountHolderName"
+                              placeholder="Demo Account Holder"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              :error-messages="demoFieldErrors.accountHolderName"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('accountHolderName')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Demo Account Number</label>
+                            <v-text-field
+                              :model-value="displayedOnlineAccount"
+                              placeholder="009876545678"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              inputmode="numeric"
+                              class="tabular-nums"
+                              :error-messages="demoFieldErrors.accountNumber"
+                              :disabled="isSubmitting || isSimulating"
+                              @focus="isOnlineAccountFocused = true"
+                              @blur="isOnlineAccountFocused = false"
+                              @update:model-value="handleOnlineAccountInput"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Transaction Reference Number</label>
+                            <v-text-field
+                              v-model="demoOnline.transactionReference"
+                              placeholder="OB-DEMO-1001"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              autocomplete="off"
+                              class="tabular-nums"
+                              :error-messages="demoFieldErrors.transactionReference"
+                              :disabled="isSubmitting || isSimulating"
+                              @update:model-value="clearDemoFieldError('transactionReference')"
+                            />
+                          </v-col>
+
+                          <v-col cols="12" sm="6" class="mt-1">
+                            <label class="field-label">Payment Date</label>
+                            <v-text-field
+                              ref="dateFieldRef"
+                              v-model="form.paymentDate"
+                              type="date"
+                              density="compact"
+                              variant="outlined"
+                              hide-details="auto"
+                              append-inner-icon="mdi-calendar-blank-outline"
+                              class="tabular-nums date-field-clean"
+                              :disabled="isSubmitting || isSimulating"
+                              :rules="rules.paymentDate"
+                              :error-messages="fieldErrors.paid_at"
+                              @update:model-value="clearFieldError('paid_at')"
+                              @click:append-inner="openDatePicker"
+                            />
+                          </v-col>
+                        </template>
+                      </v-row>
+                    </div>
+                  </v-col>
+
+                  <v-col cols="12" class="mt-2">
+                    <label class="field-label">Notes (Optional)</label>
+                    <v-text-field
+                      v-model="form.notes"
+                      placeholder="Optional notes"
+                      density="compact"
+                      variant="outlined"
+                      hide-details="auto"
+                      :disabled="isSubmitting || isSimulating"
+                      :error-messages="fieldErrors.notes"
+                      @update:model-value="clearFieldError('notes')"
+                    />
+                  </v-col>
+                </template>
               </v-row>
             </v-col>
 
@@ -390,21 +875,77 @@
                       {{ hasAuthoritativeBalance ? formatPaymentCurrency(estimatedBalanceAfter) : '—' }}
                     </span>
                   </div>
+
+                  <!-- Demo Simulation Result State (Card / Online) -->
+                  <div v-if="isDemoMethod && isSimulating" class="demo-result-box demo-result-box--pending pa-3 rounded-lg mt-3">
+                    <div class="d-flex align-center ga-2 text-caption font-weight-semibold mb-2">
+                      <v-progress-circular indeterminate size="14" width="2" color="secondary" />
+                      <span>Simulating demo payment...</span>
+                    </div>
+                    <v-progress-linear indeterminate color="secondary" height="3" rounded />
+                  </div>
+
+                  <div
+                    v-else-if="isDemoMethod && simulationResult?.status === 'success'"
+                    class="demo-result-box demo-result-box--success pa-3 rounded-lg mt-3"
+                  >
+                    <div class="d-flex align-center justify-space-between ga-2 mb-1">
+                      <span class="text-caption font-weight-bold text-success d-inline-flex align-center ga-1">
+                        <v-icon icon="mdi-check-circle-outline" size="15" />
+                        Payment Successful
+                      </span>
+                      <span class="text-caption font-weight-semibold text-uppercase text-medium-emphasis" style="font-size: 0.65rem">
+                        Demo
+                      </span>
+                    </div>
+                    <div class="text-caption tabular-nums font-weight-semibold text-truncate" :title="simulationResult.referenceNumber">
+                      Ref: {{ simulationResult.referenceNumber }}
+                    </div>
+                    <div class="text-caption text-medium-emphasis mt-1">
+                      {{ formatPaymentCurrency(simulationResult.amount) }} • {{ simulationResult.maskedSummary }}
+                    </div>
+                  </div>
+
+                  <div
+                    v-else-if="isDemoMethod && simulationResult?.status === 'declined'"
+                    class="demo-result-box demo-result-box--declined pa-3 rounded-lg mt-3"
+                  >
+                    <div class="d-flex align-center justify-space-between ga-2 mb-1">
+                      <span class="text-caption font-weight-bold text-error d-inline-flex align-center ga-1">
+                        <v-icon icon="mdi-close-circle-outline" size="15" />
+                        Payment Declined
+                      </span>
+                      <v-btn
+                        size="x-small"
+                        variant="text"
+                        color="error"
+                        class="text-none font-weight-semibold"
+                        @click="retrySimulation"
+                      >
+                        Retry
+                      </v-btn>
+                    </div>
+                    <div class="text-caption text-medium-emphasis">
+                      {{ simulationResult.reason }}
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Card Footer Actions -->
-                <div class="d-flex align-center justify-end ga-2 mt-5 pt-3 summary-actions-row">
+                <div class="d-flex align-center justify-end ga-2 mt-4 pt-3 summary-actions-row">
                   <v-btn
                     variant="text"
                     height="38"
                     class="text-none font-weight-semibold px-4"
-                    :disabled="isSubmitting"
+                    :disabled="isSubmitting || isSimulating"
                     @click="closeDialog"
                   >
                     Cancel
                   </v-btn>
 
+                  <!-- Cash: direct existing Record Payment flow -->
                   <v-btn
+                    v-if="!isDemoMethod"
                     type="submit"
                     form="record-payment-api-form"
                     class="btn-gold px-5"
@@ -414,6 +955,34 @@
                     :disabled="isSubmitDisabled"
                   >
                     Record Payment
+                  </v-btn>
+
+                  <!-- Card / Online: Confirm & Record after successful simulation -->
+                  <v-btn
+                    v-else-if="hasSuccessfulSimulation"
+                    type="submit"
+                    form="record-payment-api-form"
+                    class="btn-gold px-5"
+                    height="38"
+                    prepend-icon="mdi-check"
+                    :loading="isSubmitting"
+                    :disabled="isSubmitDisabled"
+                  >
+                    Confirm &amp; Record
+                  </v-btn>
+
+                  <!-- Card / Online: Simulate Payment first -->
+                  <v-btn
+                    v-else
+                    type="button"
+                    class="btn-gold px-5"
+                    height="38"
+                    prepend-icon="mdi-play-circle-outline"
+                    :loading="isSimulating"
+                    :disabled="isSimulateDisabled"
+                    @click="handleSimulatePayment"
+                  >
+                    Simulate Payment
                   </v-btn>
                 </div>
               </div>
@@ -432,8 +1001,23 @@ import {
   usePaymentsApi,
   PAYMENT_METHOD_OPTIONS,
   formatPaymentCurrency,
-  isReferenceRequiredForMethod,
 } from '@/composables/usePaymentsApi'
+import {
+  CARD_NETWORK_OPTIONS,
+  CARD_ISSUING_BANKS,
+  ONLINE_CHANNEL_OPTIONS,
+  DEMO_OUTCOME_OPTIONS,
+  DEMO_TEST_CARD_PRESETS,
+  createDefaultDemoOnlineDetails,
+  isDemoSimulatedMethod,
+  sanitizeDigits,
+  getCardLast4,
+  maskCardNumber,
+  formatCardExpiry,
+  maskAccountNumber,
+  simulateDemoTransaction,
+  buildRecordPaymentPayload,
+} from '@/utils/demoPaymentSimulator'
 import { getTodayManilaIsoDate } from '@/composables/useFrontDeskApi'
 import { listReservations, getReservation } from '@/services/reservationsService'
 import { parseApiError } from '@/services/errorUtils'
@@ -481,7 +1065,33 @@ const form = ref({
   notes: '',
 })
 
+const demoOutcome = ref('success')
+const isSimulating = ref(false)
+const simulationResult = ref(null)
+const demoFieldErrors = ref({})
+const isCardNumberFocused = ref(false)
+const isOnlineAccountFocused = ref(false)
+
+function createDefaultDemoCard() {
+  return {
+    network: 'Visa',
+    issuingBank: 'BDO',
+    cardholderName: 'Demo Cardholder',
+    cardNumber: DEMO_TEST_CARD_PRESETS.Visa,
+    expiryDate: '12/28',
+    cvv: '123',
+  }
+}
+
+function createDefaultDemoOnline(channel = 'gcash') {
+  return createDefaultDemoOnlineDetails(channel)
+}
+
+const demoCard = ref(createDefaultDemoCard())
+const demoOnline = ref(createDefaultDemoOnline())
+
 let searchDebounceTimer = null
+let simulationTimer = null
 let latestOptionsRequestId = 0
 let latestBalanceRequestId = 0
 let isInitializingDialog = false
@@ -581,26 +1191,66 @@ const isHalfDepositActive = computed(
     Math.abs(parsedEnteredAmount.value - roundCurrency(authoritativeOutstandingBalance.value / 2)) < 0.005
 )
 
-const isReferenceRequired = computed(() => isReferenceRequiredForMethod(form.value.method))
+const isDemoMethod = computed(() => isDemoSimulatedMethod(form.value.method))
 
-const referenceFieldLabel = computed(() =>
-  isReferenceRequired.value ? 'Reference Number' : 'Receipt / OR Number (Optional)'
+const isOnlineWalletChannel = computed(
+  () => demoOnline.value.channel === 'gcash' || demoOnline.value.channel === 'maya'
 )
 
-const referenceFieldPlaceholder = computed(() =>
-  isReferenceRequired.value ? 'Enter reference number' : 'Optional'
+const cardLast4 = computed(() => getCardLast4(demoCard.value.cardNumber))
+
+const displayedCardNumber = computed(() => {
+  const digits = sanitizeDigits(demoCard.value.cardNumber, 16)
+  if (!digits) return ''
+  if (isCardNumberFocused.value) {
+    return digits.replace(/(.{4})/g, '$1 ').trim()
+  }
+  return maskCardNumber(digits)
+})
+
+const displayedOnlineMobile = computed(() => {
+  const digits = sanitizeDigits(demoOnline.value.mobileNumber, 16)
+  if (!digits) return ''
+  if (isOnlineAccountFocused.value) return digits
+  return maskAccountNumber(digits)
+})
+
+const displayedSenderAccount = computed(() => {
+  const digits = sanitizeDigits(demoOnline.value.senderAccountNumber, 20)
+  if (!digits) return ''
+  if (isOnlineAccountFocused.value) return digits
+  return maskAccountNumber(digits)
+})
+
+const displayedOnlineAccount = computed(() => {
+  const digits = sanitizeDigits(demoOnline.value.accountNumber, 20)
+  if (!digits) return ''
+  if (isOnlineAccountFocused.value) return digits
+  return maskAccountNumber(digits)
+})
+
+const hasSuccessfulSimulation = computed(
+  () =>
+    isDemoMethod.value &&
+    simulationResult.value?.status === 'success' &&
+    simulationResult.value?.method === form.value.method &&
+    Boolean(simulationResult.value?.referenceNumber)
 )
 
-const isUsingDefaultTodayDate = computed(
-  () => !form.value.paymentDate || form.value.paymentDate === defaultTodayDate.value
-)
+const isSimulateDisabled = computed(() => {
+  if (isSubmitting.value || isSimulating.value || isLoadingBalance.value) return true
+  if (!form.value.reservationId || !canEnterPaymentAmount.value) return true
+  if (!isAmountValid.value) return true
+  if (!form.value.paymentDate) return true
+  return false
+})
 
 const isSubmitDisabled = computed(() => {
-  if (isSubmitting.value || isLoadingBalance.value) return true
+  if (isSubmitting.value || isSimulating.value || isLoadingBalance.value) return true
   if (!form.value.reservationId || !canEnterPaymentAmount.value) return true
   if (!isAmountValid.value) return true
   if (!form.value.method || !form.value.paymentDate) return true
-  if (isReferenceRequired.value && !(form.value.referenceNumber || '').trim()) return true
+  if (isDemoMethod.value && !hasSuccessfulSimulation.value) return true
   return false
 })
 
@@ -630,12 +1280,6 @@ const rules = {
   ],
   method: [(v) => !!v || 'Payment method is required'],
   paymentDate: [(v) => !!v || 'Payment date is required'],
-  referenceNumber: [
-    (v) =>
-      !isReferenceRequired.value ||
-      !!(v && String(v).trim()) ||
-      'Reference number is required for Card and Online payments',
-  ],
 }
 
 function clearFieldError(field) {
@@ -644,6 +1288,113 @@ function clearFieldError(field) {
     delete next[field]
     fieldErrors.value = next
   }
+}
+
+function clearDemoFieldError(field) {
+  if (demoFieldErrors.value[field]) {
+    const next = { ...demoFieldErrors.value }
+    delete next[field]
+    demoFieldErrors.value = next
+  }
+  resetSimulationResult()
+}
+
+function clearSimulationTimer() {
+  if (simulationTimer !== null) {
+    clearTimeout(simulationTimer)
+    simulationTimer = null
+  }
+  isSimulating.value = false
+}
+
+function resetSimulationResult() {
+  clearSimulationTimer()
+  simulationResult.value = null
+}
+
+function handleCardNetworkChange(nextNetwork) {
+  clearDemoFieldError('network')
+  const currentDigits = sanitizeDigits(demoCard.value.cardNumber, 16)
+  const isPresetOrEmpty =
+    !currentDigits || Object.values(DEMO_TEST_CARD_PRESETS).includes(currentDigits)
+  if (isPresetOrEmpty && DEMO_TEST_CARD_PRESETS[nextNetwork]) {
+    demoCard.value.cardNumber = DEMO_TEST_CARD_PRESETS[nextNetwork]
+  }
+}
+
+function handleCardNumberInput(val) {
+  demoCard.value.cardNumber = sanitizeDigits(val, 16)
+  clearDemoFieldError('cardNumber')
+}
+
+function handleCardExpiryInput(val) {
+  demoCard.value.expiryDate = formatCardExpiry(val)
+  clearDemoFieldError('expiryDate')
+}
+
+function handleCardCvvInput(val) {
+  demoCard.value.cvv = sanitizeDigits(val, 4)
+  clearDemoFieldError('cvv')
+}
+
+function handleOnlineChannelChange(nextChannel) {
+  demoOnline.value = createDefaultDemoOnline(nextChannel)
+  isOnlineAccountFocused.value = false
+  demoFieldErrors.value = {}
+  resetSimulationResult()
+}
+
+function handleOnlineMobileInput(val) {
+  demoOnline.value.mobileNumber = sanitizeDigits(val, 16)
+  clearDemoFieldError('mobileNumber')
+}
+
+function handleSenderAccountInput(val) {
+  demoOnline.value.senderAccountNumber = sanitizeDigits(val, 20)
+  clearDemoFieldError('senderAccountNumber')
+}
+
+function handleOnlineAccountInput(val) {
+  demoOnline.value.accountNumber = sanitizeDigits(val, 20)
+  clearDemoFieldError('accountNumber')
+}
+
+function retrySimulation() {
+  resetSimulationResult()
+  submitError.value = ''
+}
+
+async function handleSimulatePayment() {
+  if (isSimulateDisabled.value || !formRef.value) return
+  submitError.value = ''
+  fieldErrors.value = {}
+  demoFieldErrors.value = {}
+
+  const { valid } = await formRef.value.validate()
+  if (!valid) return
+
+  const preview = simulateDemoTransaction({
+    method: form.value.method,
+    amount: parsedEnteredAmount.value,
+    outcome: demoOutcome.value,
+    cardDetails: demoCard.value,
+    onlineDetails: demoOnline.value,
+  })
+
+  if (preview.status === 'invalid') {
+    demoFieldErrors.value = preview.errors || {}
+    return
+  }
+
+  clearSimulationTimer()
+  simulationResult.value = null
+  isSimulating.value = true
+
+  simulationTimer = setTimeout(() => {
+    simulationTimer = null
+    isSimulating.value = false
+    simulationResult.value = preview
+  }, 450)
 }
 
 function clearSearchTimer() {
@@ -785,15 +1536,23 @@ watch(
   () => props.modelValue,
   async (isOpen) => {
     clearSearchTimer()
+    clearSimulationTimer()
     if (!isOpen) return
 
     defaultTodayDate.value = getTodayManilaIsoDate()
     submitError.value = ''
     fieldErrors.value = {}
+    demoFieldErrors.value = {}
     reservationLoadError.value = ''
     balanceError.value = ''
     reservationSummary.value = null
     isSubmitting.value = false
+    demoOutcome.value = 'success'
+    demoCard.value = createDefaultDemoCard()
+    demoOnline.value = createDefaultDemoOnline()
+    isCardNumberFocused.value = false
+    isOnlineAccountFocused.value = false
+    resetSimulationResult()
 
     const preselectedId =
       props.preselectedReservationId !== null &&
@@ -870,24 +1629,33 @@ watch(
   () => form.value.method,
   async () => {
     clearFieldError('reference_number')
+    demoFieldErrors.value = {}
+    resetSimulationResult()
     await nextTick()
-    if (!isReferenceRequired.value) {
-      referenceFieldRef.value?.resetValidation()
-    }
+    referenceFieldRef.value?.resetValidation()
+  }
+)
+
+watch(
+  () => [form.value.reservationId, form.value.amount, demoOutcome.value],
+  () => {
+    if (isInitializingDialog) return
+    resetSimulationResult()
   }
 )
 
 onBeforeUnmount(() => {
   clearSearchTimer()
+  clearSimulationTimer()
 })
 
 function handleDialogModelUpdate(val) {
-  if (!val && isSubmitting.value) return
+  if (!val && (isSubmitting.value || isSimulating.value)) return
   emit('update:modelValue', val)
 }
 
 function closeDialog() {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || isSimulating.value) return
   emit('update:modelValue', false)
 }
 
@@ -899,22 +1667,28 @@ async function handleSubmit() {
   const { valid } = await formRef.value.validate()
   if (!valid) return
 
+  const payload = buildRecordPaymentPayload({
+    amount: parsedEnteredAmount.value,
+    method: form.value.method,
+    paymentDate: form.value.paymentDate,
+    defaultTodayDate: defaultTodayDate.value,
+    referenceNumber: form.value.referenceNumber,
+    notes: form.value.notes,
+    simulationResult: simulationResult.value,
+  })
+
+  if (!payload) {
+    submitError.value = 'Please run a successful payment simulation before recording.'
+    return
+  }
+
   isSubmitting.value = true
   try {
-    const payload = {
-      amount: parsedEnteredAmount.value,
-      method: form.value.method,
-      reference_number: form.value.referenceNumber,
-      notes: form.value.notes,
-    }
-
-    // Omit paid_at when left on today's default date so backend uses its authoritative timestamp
-    if (form.value.paymentDate && form.value.paymentDate !== defaultTodayDate.value) {
-      payload.paid_at = form.value.paymentDate
-    }
-
     const response = await recordPayment(form.value.reservationId, payload)
-    emit('recorded', response)
+    emit('recorded', {
+      ...response,
+      isDemoSimulation: isDemoMethod.value,
+    })
     emit('update:modelValue', false)
   } catch (error) {
     const parsed = parseApiError(error, 'Unable to record payment. Please review your entries.')
@@ -930,7 +1704,7 @@ async function handleSubmit() {
 .payment-modal-card {
   display: flex;
   flex-direction: column;
-  max-height: 92vh;
+  max-height: min(92vh, calc(100vh - 48px));
   overflow: hidden !important;
 }
 
@@ -938,6 +1712,7 @@ async function handleSubmit() {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  background-color: rgb(var(--v-theme-surface));
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1032,5 +1807,61 @@ async function handleSubmit() {
 
 .v-theme--resotelDark .summary-actions-row {
   border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.demo-panel {
+  background-color: rgba(20, 34, 71, 0.03);
+  border: 1px solid rgba(200, 147, 64, 0.34);
+}
+
+.v-theme--resotelDark .demo-panel {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: rgba(229, 180, 92, 0.28);
+}
+
+.demo-disclaimer {
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.demo-outcome-select {
+  max-width: 185px;
+  min-width: 165px;
+}
+
+.demo-outcome-select :deep(.v-field) {
+  font-size: 0.74rem;
+}
+
+.demo-result-box {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.demo-result-box--pending {
+  background-color: rgba(20, 34, 71, 0.03);
+}
+
+.v-theme--resotelDark .demo-result-box--pending {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.demo-result-box--success {
+  background-color: rgba(21, 128, 61, 0.08);
+  border-color: rgba(21, 128, 61, 0.3);
+}
+
+.v-theme--resotelDark .demo-result-box--success {
+  background-color: rgba(92, 193, 138, 0.1);
+  border-color: rgba(92, 193, 138, 0.32);
+}
+
+.demo-result-box--declined {
+  background-color: rgba(185, 28, 28, 0.07);
+  border-color: rgba(185, 28, 28, 0.3);
+}
+
+.v-theme--resotelDark .demo-result-box--declined {
+  background-color: rgba(229, 115, 115, 0.1);
+  border-color: rgba(229, 115, 115, 0.32);
 }
 </style>

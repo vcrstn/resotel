@@ -915,6 +915,11 @@ function showSnackbar(text) {
 
 async function handlePaymentRecorded(response) {
   await refreshPayments()
+  if (response?.isDemoSimulation) {
+    showSnackbar('Demo payment recorded successfully.')
+    return
+  }
+
   const payment = response?.data
   const resSummary = response?.summary
   const code = payment?.payment_code || 'Payment'

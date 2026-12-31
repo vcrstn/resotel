@@ -64,7 +64,7 @@
         <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center ga-2">
           <v-text-field
             v-model="searchQuery"
-            placeholder="Search reference, guest, email, or room..."
+            placeholder="Search ref, guest, email, room..."
             prepend-inner-icon="mdi-magnify"
             density="compact"
             variant="outlined"
@@ -111,7 +111,7 @@
       />
 
       <!-- Server-Paginated Table -->
-      <v-table class="resotel-table">
+      <v-table class="resotel-table inquiries-table">
         <thead>
           <tr>
             <th>Reference</th>
@@ -127,34 +127,37 @@
         <tbody>
           <tr v-if="!isLoading && inquiries.length === 0">
             <td colspan="8" class="text-center py-8 text-medium-emphasis">
-              No reservation inquiries match the current filters.
+              {{ hasActiveFilters ? 'No reservation inquiries match the current filters.' : 'No reservation inquiries yet.' }}
             </td>
           </tr>
           <tr v-for="item in inquiries" :key="item.id">
-            <td class="font-weight-semibold text-no-wrap">
+            <td class="font-weight-semibold text-no-wrap tabular-nums">
               {{ item.reference }}
             </td>
             <td>
-              <div class="font-weight-medium">{{ item.full_name }}</div>
+              <div class="font-weight-medium text-no-wrap">{{ item.full_name }}</div>
               <div class="text-caption text-medium-emphasis">{{ item.email }}</div>
             </td>
             <td class="text-no-wrap">{{ item.preferred_room_type }}</td>
-            <td class="text-no-wrap">
+            <td class="text-no-wrap tabular-nums">
               <div>{{ formatDate(item.check_in_date) }} – {{ formatDate(item.check_out_date) }}</div>
               <div v-if="item.nights" class="text-caption text-medium-emphasis">
                 {{ item.nights }} {{ item.nights === 1 ? 'night' : 'nights' }}
               </div>
             </td>
             <td class="text-no-wrap">{{ item.guests_label }}</td>
-            <td class="text-no-wrap text-body-2 text-medium-emphasis">
-              {{ formatDateTime(item.created_at) }}
+            <td class="text-no-wrap text-body-2 text-medium-emphasis tabular-nums py-2">
+              <div>{{ formatDateTimeParts(item.created_at).date }}</div>
+              <div v-if="formatDateTimeParts(item.created_at).time" class="text-caption text-medium-emphasis">
+                {{ formatDateTimeParts(item.created_at).time }}
+              </div>
             </td>
             <td>
               <v-chip
                 size="small"
                 variant="tonal"
                 :color="statusColor(item.status)"
-                class="font-weight-semibold"
+                class="font-weight-semibold text-no-wrap"
               >
                 {{ item.status_label }}
               </v-chip>
@@ -163,7 +166,7 @@
               <v-btn
                 size="small"
                 variant="tonal"
-                color="primary"
+                color="secondary"
                 class="text-none font-weight-semibold"
                 @click="openDetailsDialog(item)"
               >
@@ -174,34 +177,52 @@
         </tbody>
       </v-table>
 
-      <!-- Pagination -->
-      <div
-        v-if="meta.last_page > 1"
-        class="d-flex flex-column flex-sm-row align-center justify-space-between ga-2 mt-4 pt-2"
-      >
-        <div class="text-caption text-medium-emphasis">
-          Showing {{ inquiries.length }} of {{ meta.total }} inquiries
+      <!-- Server-Side Pagination Footer -->
+      <v-divider class="mt-2 mb-3" />
+      <div class="d-flex flex-column flex-sm-row align-center justify-space-between ga-3">
+        <div class="text-caption text-medium-emphasis tabular-nums">
+          Showing <span class="font-weight-semibold">{{ paginationRangeText }}</span> of
+          <span class="font-weight-semibold">{{ meta.total }}</span>
+          {{ meta.total === 1 ? 'inquiry' : 'inquiries' }}
         </div>
-        <v-pagination
-          v-model="currentPage"
-          :length="meta.last_page"
-          :total-visible="5"
-          density="compact"
-          active-color="secondary"
-        />
+
+        <div class="d-flex align-center ga-3">
+          <div class="d-flex align-center ga-2">
+            <span class="text-caption text-medium-emphasis">Rows:</span>
+            <v-select
+              :model-value="meta.per_page"
+              :items="[10, 15, 25, 50]"
+              density="compact"
+              variant="outlined"
+              hide-details
+              style="width: 96px; min-width: 96px"
+              @update:model-value="handlePerPageChange"
+            />
+          </div>
+
+          <v-pagination
+            v-model="currentPage"
+            :length="meta.last_page"
+            :total-visible="5"
+            density="comfortable"
+            active-color="secondary"
+            size="small"
+          />
+        </div>
       </div>
     </v-card>
 
     <!-- Inquiry Details & Staff Follow-Up Dialog -->
     <v-dialog v-model="detailsDialogOpen" max-width="640" scrollable>
-      <v-card v-if="selectedInquiry" class="resotel-card">
-        <v-card-title class="d-flex align-center justify-space-between px-6 pt-5 pb-3">
-          <div>
-            <div class="text-caption text-medium-emphasis font-weight-semibold text-uppercase">
-              Reservation Inquiry
-            </div>
-            <div class="text-h6 font-weight-bold d-flex align-center ga-2 mt-1">
-              <span>{{ selectedInquiry.reference }}</span>
+      <v-card v-if="selectedInquiry" class="resotel-card inquiry-dialog-card">
+        <!-- Compact Header -->
+        <div class="d-flex align-center justify-space-between px-5 py-3 flex-shrink-0">
+          <div class="min-w-0 pr-3">
+            <div class="d-flex align-center flex-wrap ga-2">
+              <h3 class="text-subtitle-1 font-weight-bold mb-0">Inquiry Details</h3>
+              <span class="text-caption font-weight-semibold text-medium-emphasis tabular-nums">
+                {{ selectedInquiry.reference }}
+              </span>
               <v-chip
                 size="x-small"
                 variant="tonal"
@@ -212,133 +233,138 @@
               </v-chip>
             </div>
           </div>
-          <v-btn icon="mdi-close" variant="text" size="small" aria-label="Close dialog" @click="detailsDialogOpen = false" />
-        </v-card-title>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            density="comfortable"
+            aria-label="Close dialog"
+            @click="detailsDialogOpen = false"
+          />
+        </div>
 
-        <v-divider />
+        <v-divider class="flex-shrink-0" />
 
-        <v-card-text class="px-6 py-5">
-          <v-alert
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mb-5 text-body-2"
-          >
-            Inquiries are requests only. Verify room availability and create confirmed bookings manually in the Reservations module.
-          </v-alert>
+        <v-card-text class="px-5 py-4 inquiry-dialog-body">
+          <!-- Guest Information & Stay Details (Clean 2-Column Sections) -->
+          <div class="inquiry-info-panel pa-4 rounded-lg mb-3">
+            <v-row dense>
+              <v-col cols="12" sm="6">
+                <div class="inquiry-section-title mb-2">Guest Information</div>
+                <div class="text-body-2 font-weight-semibold">{{ selectedInquiry.full_name }}</div>
+                <div class="text-body-2 mt-1">
+                  <a :href="`mailto:${selectedInquiry.email}`" class="inquiry-email-link">
+                    {{ selectedInquiry.email }}
+                  </a>
+                </div>
+                <div v-if="selectedInquiry.contact_number" class="text-body-2 text-medium-emphasis tabular-nums mt-1">
+                  {{ selectedInquiry.contact_number }}
+                </div>
+              </v-col>
 
-          <v-row dense class="mb-4">
-            <v-col cols="12" sm="6">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Guest Name</div>
-              <div class="text-body-2 font-weight-semibold mt-1">{{ selectedInquiry.full_name }}</div>
-            </v-col>
-            <v-col cols="12" sm="6">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Email</div>
-              <div class="text-body-2 mt-1">
-                <a :href="`mailto:${selectedInquiry.email}`" class="text-decoration-none">
-                  {{ selectedInquiry.email }}
-                </a>
-              </div>
-            </v-col>
-            <v-col v-if="selectedInquiry.contact_number" cols="12" sm="6" class="mt-3">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Contact Number</div>
-              <div class="text-body-2 mt-1">{{ selectedInquiry.contact_number }}</div>
-            </v-col>
-            <v-col cols="12" sm="6" class="mt-3">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Preferred Room Type</div>
-              <div class="text-body-2 font-weight-medium mt-1">{{ selectedInquiry.preferred_room_type }}</div>
-            </v-col>
-            <v-col cols="12" sm="6" class="mt-3">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Preferred Stay Dates</div>
-              <div class="text-body-2 mt-1">
-                {{ formatDate(selectedInquiry.check_in_date) }} – {{ formatDate(selectedInquiry.check_out_date) }}
-                <span v-if="selectedInquiry.nights" class="text-medium-emphasis">
-                  ({{ selectedInquiry.nights }} {{ selectedInquiry.nights === 1 ? 'night' : 'nights' }})
-                </span>
-              </div>
-            </v-col>
-            <v-col cols="12" sm="6" class="mt-3">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Guests</div>
-              <div class="text-body-2 mt-1">{{ selectedInquiry.guests_label }}</div>
-            </v-col>
-            <v-col cols="12" sm="6" class="mt-3">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Submitted</div>
-              <div class="text-body-2 mt-1">{{ formatDateTime(selectedInquiry.created_at) }}</div>
-            </v-col>
-            <v-col v-if="selectedInquiry.handled_by_user" cols="12" sm="6" class="mt-3">
-              <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold">Last Updated By</div>
-              <div class="text-body-2 mt-1">
-                {{ selectedInquiry.handled_by_user.name }}
-                <span v-if="selectedInquiry.handled_at" class="text-caption text-medium-emphasis">
-                  · {{ formatDateTime(selectedInquiry.handled_at) }}
-                </span>
-              </div>
-            </v-col>
-          </v-row>
-
-          <div class="mb-5">
-            <div class="text-caption text-medium-emphasis text-uppercase font-weight-semibold mb-1">
-              Guest Special Requests
-            </div>
-            <div
-              class="inquiry-requests-box pa-3 rounded-lg text-body-2"
-              :class="{ 'text-medium-emphasis': !selectedInquiry.special_requests }"
-            >
-              {{ selectedInquiry.special_requests || 'No special requests provided.' }}
-            </div>
+              <v-col cols="12" sm="6" class="mt-3 mt-sm-0">
+                <div class="inquiry-section-title mb-2">Stay Details</div>
+                <div class="text-body-2 font-weight-semibold">{{ selectedInquiry.preferred_room_type }}</div>
+                <div class="text-body-2 tabular-nums mt-1">
+                  {{ formatDate(selectedInquiry.check_in_date) }} – {{ formatDate(selectedInquiry.check_out_date) }}
+                  <span v-if="selectedInquiry.nights" class="text-medium-emphasis">
+                    ({{ selectedInquiry.nights }} {{ selectedInquiry.nights === 1 ? 'night' : 'nights' }})
+                  </span>
+                </div>
+                <div class="text-body-2 text-medium-emphasis mt-1">
+                  {{ selectedInquiry.guests_label }}
+                </div>
+              </v-col>
+            </v-row>
           </div>
 
-          <v-divider class="mb-5" />
+          <!-- Special Requests (shown only when present) -->
+          <div v-if="selectedInquiry.special_requests" class="inquiry-requests-box px-4 py-3 rounded-lg mb-3">
+            <div class="inquiry-section-title mb-1">Special Requests</div>
+            <div class="text-body-2 inquiry-requests-text">{{ selectedInquiry.special_requests }}</div>
+          </div>
 
-          <!-- Staff Follow-Up Form -->
-          <div class="text-subtitle-2 font-weight-semibold mb-3">Staff Follow-Up</div>
+          <!-- Staff Follow-Up -->
+          <div class="inquiry-followup-panel pa-4 rounded-lg">
+            <div class="d-flex align-center justify-space-between mb-3">
+              <div class="inquiry-section-title mb-0">Staff Follow-Up</div>
+              <span class="inquiry-staff-badge">
+                <v-icon icon="mdi-lock-outline" size="12" class="mr-1" />
+                Staff only
+              </span>
+            </div>
 
-          <v-alert
-            v-if="saveError"
-            type="error"
-            variant="tonal"
-            density="compact"
-            class="mb-4 text-body-2"
-          >
-            {{ saveError }}
-          </v-alert>
+            <v-alert
+              v-if="saveError"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="mb-3 text-body-2"
+            >
+              {{ saveError }}
+            </v-alert>
 
-          <v-select
-            v-model="editForm.status"
-            :items="editableStatusOptions"
-            item-title="title"
-            item-value="value"
-            label="Inquiry Status"
-            variant="outlined"
-            density="comfortable"
-            :disabled="!canUpdateInquiries || isSaving"
-            class="mb-3"
-          />
+            <v-row dense>
+              <v-col cols="12" sm="5">
+                <label class="inquiry-field-label" for="inquiry-status-select">Status</label>
+                <v-select
+                  id="inquiry-status-select"
+                  v-model="editForm.status"
+                  :items="editableStatusOptions"
+                  item-title="title"
+                  item-value="value"
+                  variant="outlined"
+                  density="compact"
+                  hide-details="auto"
+                  :disabled="!canUpdateInquiries || isSaving"
+                />
+              </v-col>
 
-          <v-textarea
-            v-model="editForm.internal_notes"
-            label="Internal Staff Notes (Staff Only)"
-            placeholder="Record call/email follow-up notes, quoted rates, or availability check details..."
-            variant="outlined"
-            density="comfortable"
-            rows="3"
-            counter="2000"
-            maxlength="2000"
-            :disabled="!canUpdateInquiries || isSaving"
-            hint="Visible to authorized staff only. Never shared on the public website."
-            persistent-hint
-          />
+              <v-col cols="12" class="mt-2">
+                <label class="inquiry-field-label" for="inquiry-internal-notes">
+                  Internal Notes
+                </label>
+                <v-textarea
+                  id="inquiry-internal-notes"
+                  v-model="editForm.internal_notes"
+                  placeholder="Follow-up details, quoted rate, or availability notes..."
+                  variant="outlined"
+                  density="compact"
+                  rows="3"
+                  counter="2000"
+                  maxlength="2000"
+                  class="inquiry-notes-field"
+                  :disabled="!canUpdateInquiries || isSaving"
+                />
+              </v-col>
+            </v-row>
+          </div>
+
+          <!-- Subtle Secondary Audit Metadata -->
+          <div class="text-caption text-medium-emphasis mt-3 px-1 tabular-nums">
+            <span>Submitted {{ formatDateTime(selectedInquiry.created_at) }}</span>
+            <template v-if="selectedInquiry.handled_by_user">
+              <span class="mx-1">·</span>
+              <span>
+                Last updated by {{ selectedInquiry.handled_by_user.name }}
+                <template v-if="selectedInquiry.handled_at">
+                  ({{ formatDateTime(selectedInquiry.handled_at) }})
+                </template>
+              </span>
+            </template>
+          </div>
         </v-card-text>
 
-        <v-divider />
+        <v-divider class="flex-shrink-0" />
 
-        <v-card-actions class="px-6 py-4 justify-end ga-2">
-          <v-btn variant="text" class="text-none" @click="detailsDialogOpen = false">
+        <v-card-actions class="px-5 py-3 justify-end ga-2 flex-shrink-0">
+          <v-btn variant="text" height="36" class="text-none font-weight-semibold px-4" @click="detailsDialogOpen = false">
             Close
           </v-btn>
           <v-btn
             v-if="canUpdateInquiries"
             class="btn-gold text-none font-weight-semibold px-5"
+            height="36"
             :loading="isSaving"
             :disabled="isSaving"
             @click="handleSaveInquiry"
@@ -383,6 +409,8 @@ const meta = reactive({
   total: 0,
   last_page: 1,
   per_page: 15,
+  from: 0,
+  to: 0,
 })
 
 const summary = reactive({
@@ -467,6 +495,13 @@ const hasActiveFilters = computed(
   () => selectedStatus.value !== 'all' || Boolean((searchQuery.value || '').trim())
 )
 
+const paginationRangeText = computed(() => {
+  if (meta.total === 0) return '0'
+  const from = meta.from || (currentPage.value - 1) * meta.per_page + 1
+  const to = meta.to || Math.min(currentPage.value * meta.per_page, meta.total)
+  return `${from}–${to}`
+})
+
 function getStatusCount(value) {
   if (value === 'all') return summary.total
   return summary[value] ?? 0
@@ -477,9 +512,9 @@ function statusColor(status) {
     case 'new':
       return 'warning'
     case 'contacted':
-      return 'info'
+      return 'secondary'
     case 'in_progress':
-      return 'primary'
+      return 'info'
     case 'resolved':
       return 'success'
     case 'rejected':
@@ -513,6 +548,23 @@ function formatDateTime(isoString) {
   }).format(parsed)
 }
 
+function formatDateTimeParts(isoString) {
+  if (!isoString) return { date: '—', time: '' }
+  const parsed = new Date(isoString)
+  if (Number.isNaN(parsed.getTime())) return { date: isoString, time: '' }
+  return {
+    date: new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(parsed),
+    time: new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(parsed),
+  }
+}
+
 async function loadInquiries() {
   const requestId = ++listRequestSeq
   isLoading.value = true
@@ -529,7 +581,9 @@ async function loadInquiries() {
 
     inquiries.value = Array.isArray(response?.data) ? response.data : []
     meta.total = Number(response?.meta?.total ?? inquiries.value.length)
-    meta.last_page = Number(response?.meta?.last_page ?? 1)
+    meta.last_page = Math.max(1, Number(response?.meta?.last_page ?? 1))
+    meta.from = Number(response?.meta?.from ?? 0)
+    meta.to = Number(response?.meta?.to ?? 0)
 
     if (response?.summary) {
       summary.total = Number(response.summary.total ?? 0)
@@ -553,6 +607,17 @@ async function loadInquiries() {
 function selectStatus(status) {
   if (selectedStatus.value === status) return
   selectedStatus.value = status
+  if (currentPage.value !== 1) {
+    currentPage.value = 1
+  } else {
+    loadInquiries()
+  }
+}
+
+function handlePerPageChange(nextPerPage) {
+  const parsed = Number(nextPerPage)
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed === meta.per_page) return
+  meta.per_page = parsed
   if (currentPage.value !== 1) {
     currentPage.value = 1
   } else {
@@ -691,16 +756,129 @@ onBeforeUnmount(() => {
   min-width: 240px;
 }
 
+.inquiry-field-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(20, 34, 71, 0.78);
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.v-theme--resotelDark .inquiry-field-label {
+  color: rgba(244, 245, 248, 0.82);
+}
+
+.inquiries-table :deep(th) {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  white-space: normal !important;
+  line-height: 1.25;
+}
+
+.inquiries-table :deep(td) {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+
+.inquiry-dialog-card {
+  max-height: 90vh;
+}
+
+.inquiry-dialog-body {
+  overflow-y: auto;
+}
+
+.inquiry-section-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(20, 34, 71, 0.65);
+}
+
+.v-theme--resotelDark .inquiry-section-title {
+  color: #e5b45c;
+}
+
+.inquiry-info-panel {
+  background-color: #f8fafc;
+  border: 1px solid rgba(203, 213, 225, 0.7);
+}
+
+.v-theme--resotelDark .inquiry-info-panel {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.inquiry-email-link {
+  color: #142247;
+  text-decoration: none;
+}
+
+.inquiry-email-link:hover {
+  text-decoration: underline;
+}
+
+.v-theme--resotelDark .inquiry-email-link {
+  color: #cbd5e1;
+}
+
 .inquiry-requests-box {
-  background-color: rgb(var(--v-theme-surface-variant));
+  background-color: #f8fafc;
   color: rgb(var(--v-theme-on-surface));
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border: 1px solid rgba(203, 213, 225, 0.7);
   white-space: pre-wrap;
+}
+
+.v-theme--resotelDark .inquiry-requests-box {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.inquiry-requests-text {
+  max-height: 112px;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+
+.inquiry-followup-panel {
+  background-color: rgba(200, 147, 64, 0.05);
+  border: 1px solid rgba(200, 147, 64, 0.28);
+}
+
+.v-theme--resotelDark .inquiry-followup-panel {
+  background-color: rgba(229, 180, 92, 0.05);
+  border-color: rgba(229, 180, 92, 0.26);
+}
+
+.inquiry-staff-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9a6b24;
+  background-color: rgba(200, 147, 64, 0.12);
+  border: 1px solid rgba(200, 147, 64, 0.28);
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.v-theme--resotelDark .inquiry-staff-badge {
+  color: #e5b45c;
+  background-color: rgba(229, 180, 92, 0.12);
+  border-color: rgba(229, 180, 92, 0.3);
+}
+
+.inquiry-notes-field :deep(textarea) {
+  line-height: 1.45;
 }
 
 @media (min-width: 600px) {
   .inquiry-search-field {
-    min-width: 290px;
+    min-width: 280px;
   }
 }
 </style>

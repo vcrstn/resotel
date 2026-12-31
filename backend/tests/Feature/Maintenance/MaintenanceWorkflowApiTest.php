@@ -861,4 +861,199 @@ class MaintenanceWorkflowApiTest extends TestCase
         $this->assertArrayHasKey('room', $serialized);
         $this->assertArrayNotHasKey('room_type', $serialized['room']);
     }
+
+    public function test_search_filters_date_range_and_combined_queries_work_accurately(): void
+    {
+        $manager = User::factory()->manager()->create();
+        $fx = $this->seedFixture();
+
+        $tech2 = StaffProfile::query()->create([
+            'employee_number' => 'EMP-MNT-103',
+            'first_name' => 'Julio',
+            'last_name' => 'Bautista',
+            'department' => StaffDepartment::MAINTENANCE,
+            'position' => 'Plumber',
+            'employment_status' => EmploymentStatus::ACTIVE,
+        ]);
+
+        $room2 = Room::query()->create([
+            'room_type_id' => $fx['roomType']->id,
+            'room_number' => '509',
+            'floor' => 5,
+            'status' => RoomStatus::AVAILABLE,
+        ]);
+
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-QA-1001',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $fx['room']->id,
+            'category' => MaintenanceCategory::AIR_CONDITIONING,
+            'description' => 'Compressor noise in bedroom',
+            'priority' => MaintenancePriority::URGENT,
+            'status' => MaintenanceRequestStatus::PENDING,
+            'room_out_of_service' => true,
+            'assigned_staff_id' => $fx['maintStaff']->id,
+            'reported_by' => $manager->id,
+            'reported_at' => Carbon::create(2026, 12, 20, 10, 0, 0, 'Asia/Manila'),
+        ]);
+
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-QA-1002',
+            'location_type' => MaintenanceLocationType::GUEST_ROOM,
+            'room_id' => $room2->id,
+            'category' => MaintenanceCategory::PLUMBING,
+            'description' => 'Sink trap leak',
+            'priority' => MaintenancePriority::HIGH,
+            'status' => MaintenanceRequestStatus::IN_PROGRESS,
+            'room_out_of_service' => false,
+            'assigned_staff_id' => $tech2->id,
+            'reported_by' => $manager->id,
+            'reported_at' => Carbon::create(2026, 12, 10, 10, 0, 0, 'Asia/Manila'),
+            'started_at' => Carbon::create(2026, 12, 10, 11, 0, 0, 'Asia/Manila'),
+        ]);
+
+        MaintenanceRequest::query()->create([
+            'request_code' => 'MNT-QA-1003',
+            'location_type' => MaintenanceLocationType::COMMON_AREA,
+            'common_location' => 'Pool Deck',
+            'category' => MaintenanceCategory::ELECTRICAL,
+            'description' => 'Underwater pool lamp dim',
+            'priority' => MaintenancePriority::LOW,
+            'status' => MaintenanceRequestStatus::PENDING,
+            'room_out_of_service' => false,
+            'assigned_staff_id' => null,
+            'reported_by' => $manager->id,
+            'reported_at' => Carbon::create(2026, 12, 15, 10, 0, 0, 'Asia/Manila'),
+        ]);
+
+        Sanctum::actingAs($manager);
+
+        // Search by code, room number, description, common location, staff name & employee number
+        $this->getJson('/api/maintenance-requests?search=MNT-QA-1002')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1002');
+        $this->getJson('/api/maintenance-requests?search=509')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1002');
+        $this->getJson('/api/maintenance-requests?search=Compressor')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1001');
+        $this->getJson('/api/maintenance-requests?search=Pool+Deck')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1003');
+        $this->getJson('/api/maintenance-requests?search=Bautista')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1002');
+        $this->getJson('/api/maintenance-requests?search=EMP-MNT-101')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1001');
+
+        // Priority, category, room, assigned staff, unassigned, and OOS filters
+        $this->getJson('/api/maintenance-requests?priority=urgent')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1001');
+        $this->getJson('/api/maintenance-requests?category=plumbing')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1002');
+        $this->getJson("/api/maintenance-requests?room_id={$room2->id}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1002');
+        $this->getJson("/api/maintenance-requests?assigned_staff_id={$tech2->id}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1002');
+        $this->getJson('/api/maintenance-requests?assigned_staff_id=unassigned')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1003');
+        $this->getJson('/api/maintenance-requests?room_out_of_service=false')
+            ->assertOk()->assertJsonCount(2, 'data');
+
+        // Date range filter (inclusive) & validation
+        $this->getJson('/api/maintenance-requests?reported_from=2026-12-12&reported_to=2026-12-18')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1003');
+        $this->getJson('/api/maintenance-requests?reported_from=invalid-date')
+            ->assertUnprocessable()->assertJsonValidationErrors(['reported_from']);
+
+        // Combined filter
+        $this->getJson('/api/maintenance-requests?status=pending&location_type=guest_room&priority=urgent&room_out_of_service=true')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.request_code', 'MNT-QA-1001');
+    }
+
+    public function test_invalid_status_transitions_inactive_room_and_unsupported_edit_delete_routes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $frontDesk = User::factory()->create();
+        $fx = $this->seedFixture();
+
+        // Inactive room rejects maintenance request creation
+        $inactiveRoom = Room::query()->create([
+            'room_type_id' => $fx['roomType']->id,
+            'room_number' => '599',
+            'floor' => 5,
+            'status' => RoomStatus::INACTIVE,
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson('/api/maintenance-requests', [
+            'location_type' => MaintenanceLocationType::GUEST_ROOM->value,
+            'room_id' => $inactiveRoom->id,
+            'category' => MaintenanceCategory::GENERAL->value,
+            'description' => 'Should fail on inactive room',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['room_id']);
+
+        // Create pending request
+        $reqId = (int) $this->postJson('/api/maintenance-requests', [
+            'location_type' => MaintenanceLocationType::GUEST_ROOM->value,
+            'room_id' => $fx['room']->id,
+            'category' => MaintenanceCategory::PLUMBING->value,
+            'description' => 'Faucet drip',
+            'assigned_staff_id' => $fx['maintStaff']->id,
+        ])->assertCreated()->json('data.id');
+
+        // Front Desk cannot pass assigned_staff_id during creation (403)
+        Sanctum::actingAs($frontDesk);
+        $this->postJson('/api/maintenance-requests', [
+            'location_type' => MaintenanceLocationType::COMMON_AREA->value,
+            'common_location' => 'Lobby',
+            'category' => MaintenanceCategory::GENERAL->value,
+            'description' => 'Unauthorized assign on create',
+            'assigned_staff_id' => $fx['maintStaff']->id,
+        ])->assertForbidden();
+
+        // Front Desk cannot cancel via PATCH /status
+        $this->patchJson("/api/maintenance-requests/{$reqId}/status", [
+            'status' => MaintenanceRequestStatus::CANCELLED->value,
+        ])->assertForbidden();
+
+        Sanctum::actingAs($admin);
+
+        // Invalid jumps from pending
+        $this->postJson("/api/maintenance-requests/{$reqId}/report-completion", [
+            'resolution_notes' => 'Skipped start',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['status']);
+
+        $this->postJson("/api/maintenance-requests/{$reqId}/verify-close", [
+            'resolution_notes' => 'Skipped workflow',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['status']);
+
+        $this->patchJson("/api/maintenance-requests/{$reqId}/status", [
+            'status' => MaintenanceRequestStatus::PENDING->value,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['status']);
+
+        // Progress to in_progress -> invalid jump directly to completed
+        $this->postJson("/api/maintenance-requests/{$reqId}/start", [])->assertOk();
+        $this->patchJson("/api/maintenance-requests/{$reqId}/status", [
+            'status' => MaintenanceRequestStatus::COMPLETED->value,
+            'resolution_notes' => 'Bypass awaiting verification',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['status']);
+
+        // Progress to awaiting_verification -> invalid revert to in_progress / start
+        $this->postJson("/api/maintenance-requests/{$reqId}/report-completion", [
+            'resolution_notes' => 'Tightened washer',
+        ])->assertOk();
+        $this->postJson("/api/maintenance-requests/{$reqId}/start", [])
+            ->assertUnprocessable()->assertJsonValidationErrors(['status']);
+
+        // Cancel -> terminal state cannot be cancelled again or reassigned or restarted
+        $this->postJson("/api/maintenance-requests/{$reqId}/cancel", ['reason' => 'Duplicate'])
+            ->assertOk()
+            ->assertJsonPath('data.status', MaintenanceRequestStatus::CANCELLED->value);
+        $this->postJson("/api/maintenance-requests/{$reqId}/cancel", ['reason' => 'Again'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['status']);
+        $this->postJson("/api/maintenance-requests/{$reqId}/assign", ['assigned_staff_id' => $fx['maintStaff']->id])
+            ->assertUnprocessable()->assertJsonValidationErrors(['request']);
+
+        // Confirm unsupported generic edit / delete routes are not exposed
+        $this->putJson("/api/maintenance-requests/{$reqId}", ['description' => 'Edit'])->assertStatus(405);
+        $this->deleteJson("/api/maintenance-requests/{$reqId}")->assertStatus(405);
+    }
 }

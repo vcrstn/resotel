@@ -78,7 +78,7 @@
         <div class="d-flex flex-column flex-sm-row align-stretch align-sm-center ga-2">
           <v-text-field
             v-model="searchQuery"
-            placeholder="Search code, room, location, or tech..."
+            placeholder="Search code, room, tech..."
             prepend-inner-icon="mdi-magnify"
             density="compact"
             variant="outlined"
@@ -118,15 +118,16 @@
 
       <!-- Collapsible Advanced Filters Bar (All Backend Filters Supported) -->
       <v-expand-transition>
-        <div v-show="showAdvancedFilters" class="advanced-filters-bar pt-3 mb-4">
+        <div v-show="showAdvancedFilters" class="advanced-filters-bar pt-3 pb-3 mb-4">
           <v-row dense>
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-priority">Priority</label>
               <v-select
+                id="mnt-filter-priority"
                 v-model="selectedPriority"
                 :items="priorityFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Priority"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -135,12 +136,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-category">Category</label>
               <v-select
+                id="mnt-filter-category"
                 v-model="selectedCategory"
                 :items="categoryFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Category"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -149,12 +151,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-location-type">Location Type</label>
               <v-select
+                id="mnt-filter-location-type"
                 v-model="selectedLocationType"
                 :items="locationTypeFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Location Type"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -163,12 +166,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-room">Guest Room</label>
               <v-autocomplete
+                id="mnt-filter-room"
                 v-model="selectedRoomId"
                 :items="roomFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Guest Room"
                 placeholder="All Rooms"
                 density="compact"
                 variant="outlined"
@@ -179,12 +183,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-staff">Assigned Technician</label>
               <v-select
+                id="mnt-filter-staff"
                 v-model="selectedStaffFilter"
                 :items="staffFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Assigned Technician"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -193,12 +198,13 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-oos">Out of Service</label>
               <v-select
+                id="mnt-filter-oos"
                 v-model="selectedOosFilter"
                 :items="oosFilterItems"
                 item-title="title"
                 item-value="value"
-                label="Out of Service"
                 density="compact"
                 variant="outlined"
                 hide-details
@@ -207,29 +213,31 @@
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-from">Reported From</label>
               <v-text-field
+                id="mnt-filter-from"
                 v-model="reportedFromFilter"
                 type="date"
-                label="Reported From"
                 density="compact"
                 variant="outlined"
                 hide-details
                 clearable
-                class="tabular-nums"
+                class="tabular-nums mnt-date-field"
                 @update:model-value="applyFilterAndReload"
               />
             </v-col>
 
             <v-col cols="12" sm="6" md="3">
+              <label class="mnt-filter-label" for="mnt-filter-to">Reported To</label>
               <v-text-field
+                id="mnt-filter-to"
                 v-model="reportedToFilter"
                 type="date"
-                label="Reported To"
                 density="compact"
                 variant="outlined"
                 hide-details
                 clearable
-                class="tabular-nums"
+                class="tabular-nums mnt-date-field"
                 @update:model-value="applyFilterAndReload"
               />
             </v-col>
@@ -365,12 +373,12 @@
                 </v-chip>
               </td>
 
-              <td>
+              <td class="text-no-wrap">
                 <template v-if="req.assigned_staff">
-                  <div class="font-weight-medium">
+                  <div class="font-weight-medium text-no-wrap">
                     {{ req.assigned_staff.full_name }}
                   </div>
-                  <div class="text-caption text-medium-emphasis tabular-nums">
+                  <div class="text-caption text-medium-emphasis tabular-nums text-no-wrap">
                     {{ req.assigned_staff.employee_number }}
                   </div>
                 </template>
@@ -428,7 +436,7 @@
                           size="small"
                           variant="tonal"
                           color="info"
-                          class="text-none font-weight-semibold px-3"
+                          class="text-none font-weight-semibold px-3 mnt-start-btn"
                           :loading="startingRequestId === req.id"
                           :disabled="!getMaintenanceStartEligibility(req).canStart || startingRequestId !== null"
                           @click="handleStartRequest(req)"
@@ -590,7 +598,7 @@
               density="compact"
               variant="outlined"
               hide-details
-              style="width: 78px"
+              style="width: 96px; min-width: 96px"
               @update:model-value="handlePerPageChange"
             />
           </div>
@@ -1154,12 +1162,37 @@ async function handleWorkflowCompleted({ mode, response }) {
   min-width: 280px;
 }
 
+.mnt-filter-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(20, 34, 71, 0.72);
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.v-theme--resotelDark .mnt-filter-label {
+  color: rgba(244, 245, 248, 0.78);
+}
+
+.v-theme--resotelDark .mnt-date-field :deep(input[type='date']) {
+  color-scheme: dark;
+}
+
+.v-theme--resotelDark .mnt-start-btn:disabled {
+  color: rgba(170, 181, 204, 0.72) !important;
+  opacity: 0.75 !important;
+}
+
 .advanced-filters-bar {
   border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .v-theme--resotelDark .advanced-filters-bar {
   border-top-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 .maintenance-table :deep(th) {

@@ -233,7 +233,7 @@
                 :loading="isLoadingStaff"
                 item-title="displayLabel"
                 item-value="id"
-                placeholder="Leave unassigned or select technician"
+                placeholder="Unassigned (optional)"
                 no-data-text="No active maintenance staff found"
                 density="compact"
                 variant="outlined"

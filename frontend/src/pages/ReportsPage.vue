@@ -4,6 +4,20 @@
     <PageHeader title="Reports" :info="MODULE_INFO.reports">
       <template #actions>
         <div class="d-flex flex-wrap align-center ga-2">
+          <!-- Active Hotel Brand Pill -->
+          <div class="reports-brand-pill d-none d-md-inline-flex align-center ga-2 px-3">
+            <ResotelLogo
+              :compact="true"
+              :stacked="false"
+              :show-tagline="false"
+              :use-global-branding="true"
+              :icon-size="22"
+            />
+            <span class="text-caption font-weight-semibold text-truncate" style="max-width: 150px">
+              {{ hotelName }}
+            </span>
+          </div>
+
           <!-- Date Range Dropdown -->
           <v-menu location="bottom end">
             <template #activator="{ props: menuProps }">
@@ -770,12 +784,14 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '@/components/common/PageHeader.vue'
+import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { MODULE_INFO } from '@/constants/moduleInfo'
 import StatusChip from '@/components/common/StatusChip.vue'
 import ReservationApiDetailsDialog from '@/components/reservations/ReservationApiDetailsDialog.vue'
 import GuestApiDetailsDialog from '@/components/guests/GuestApiDetailsDialog.vue'
 import { useAppTheme } from '@/composables/useAppTheme'
 import { useAuth } from '@/composables/useAuth'
+import { useHotelBranding } from '@/composables/useHotelBranding'
 import {
   useReportsApi,
   REPORT_CATEGORY_OPTIONS,
@@ -794,6 +810,7 @@ import { parseApiError } from '@/services/errorUtils'
 const router = useRouter()
 const { isDark } = useAppTheme()
 const { can } = useAuth()
+const { hotelName } = useHotelBranding()
 
 const {
   activeCategory,
@@ -1755,6 +1772,20 @@ function redirectToNewReservationForGuest(guest) {
 </script>
 
 <style scoped>
+.reports-brand-pill {
+  height: 40px;
+  border-radius: 10px;
+  background-color: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #142247;
+}
+
+.v-theme--resotelDark .reports-brand-pill {
+  background-color: rgba(25, 38, 64, 0.72);
+  border-color: #2C3B56;
+  color: #F4F5F8;
+}
+
 .summary-icon-box {
   width: 42px;
   height: 42px;

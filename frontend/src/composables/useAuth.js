@@ -1,5 +1,11 @@
 import { computed, ref } from 'vue'
 import api, { configureApiAuth } from '@/services/api'
+import {
+  updateAccountProfile as apiUpdateAccountProfile,
+  uploadAccountAvatar as apiUploadAccountAvatar,
+  removeAccountAvatar as apiRemoveAccountAvatar,
+  changeAccountPassword as apiChangeAccountPassword,
+} from '@/services/accountService'
 import { extractApiErrorMessage } from '@/services/errorUtils'
 import { getSessionGeneration, resetSessionState } from '@/services/sessionState'
 
@@ -177,6 +183,25 @@ export function useAuth() {
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
   })
 
+  const userAvatarUrl = computed(() => {
+    const url = user.value?.avatar_url
+    return typeof url === 'string' && url.trim() !== '' ? url.trim() : null
+  })
+
+  function syncUser(nextUser) {
+    if (!nextUser || typeof nextUser !== 'object') return null
+    user.value = nextUser
+    if (token.value) {
+      persistSession({
+        token: token.value,
+        expiresAt: expiresAt.value,
+        rememberMe: rememberMe.value,
+        user: user.value,
+      })
+    }
+    return user.value
+  }
+
   async function login({ email, password, rememberMe: shouldRemember = false }) {
     if (!api.defaults.baseURL) {
       const configError = new Error(
@@ -333,6 +358,38 @@ export function useAuth() {
     return response?.data
   }
 
+  async function updateAccountProfile(payload) {
+    const response = await apiUpdateAccountProfile(payload)
+    if (response?.user) {
+      syncUser(response.user)
+    }
+    return response
+  }
+
+  async function uploadAccountAvatar(file) {
+    const response = await apiUploadAccountAvatar(file)
+    if (response?.user) {
+      syncUser(response.user)
+    }
+    return response
+  }
+
+  async function removeAccountAvatar() {
+    const response = await apiRemoveAccountAvatar()
+    if (response?.user) {
+      syncUser(response.user)
+    }
+    return response
+  }
+
+  async function changePassword({ currentPassword, password, passwordConfirmation }) {
+    return apiChangeAccountPassword({
+      currentPassword,
+      password,
+      passwordConfirmation,
+    })
+  }
+
   return {
     user,
     token,
@@ -343,9 +400,11 @@ export function useAuth() {
     isLoading,
     permissions,
     userInitials,
+    userAvatarUrl,
     can,
     canAny,
     canAll,
+    syncUser,
     login,
     fetchCurrentUser,
     ensureAuth,
@@ -353,5 +412,9 @@ export function useAuth() {
     clearAuth,
     requestPasswordReset,
     resetPassword,
+    updateAccountProfile,
+    uploadAccountAvatar,
+    removeAccountAvatar,
+    changePassword,
   }
 }

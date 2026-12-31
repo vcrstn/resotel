@@ -17,6 +17,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Persistent Media Disk
+    |--------------------------------------------------------------------------
+    |
+    | Disk used for persistent user-uploaded media (hotel branding logos and
+    | staff profile photos). Use "public" for local development and configure
+    | "s3" (AWS S3, Cloudflare R2, Backblaze B2, etc.) via FILESYSTEM_MEDIA_DISK
+    | in ephemeral container deployments such as Render.
+    |
+    */
+
+    'media_disk' => env('FILESYSTEM_MEDIA_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

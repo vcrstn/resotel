@@ -137,6 +137,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by((string) $request->ip());
         });
 
+        RateLimiter::for('public-branding', function (Request $request): Limit {
+            return Limit::perMinute(120)->by('branding:'.(string) $request->ip());
+        });
+
         RateLimiter::for('health', function (Request $request): Limit {
             return Limit::perMinute(60)->by('health:'.(string) $request->ip());
         });

@@ -155,7 +155,7 @@ class SettingApiTest extends TestCase
         // ActivityLog entries recorded with actor and changed keys
         $logs = ActivityLog::query()
             ->where('subject_type', Setting::class)
-            ->where('event', 'updated')
+            ->whereIn('event', ['updated', 'hotel_profile.updated'])
             ->get();
 
         $this->assertCount(4, $logs);

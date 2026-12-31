@@ -198,9 +198,8 @@ const routes = [
         component: SettingsPage,
         meta: {
           title: 'Settings',
-          subtitle: 'Configure hotel preferences, rates, and system options.',
+          subtitle: 'Manage hotel profile, preferences, and your account.',
           searchPlaceholder: 'Search settings...',
-          permission: 'settings.view',
         },
       },
       {

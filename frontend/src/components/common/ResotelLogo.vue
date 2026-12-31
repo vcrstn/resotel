@@ -6,8 +6,21 @@
       compact ? 'ga-0' : 'ga-3',
     ]"
   >
-    <!-- Official Arched Gold Resotel Emblem -->
+    <!-- Active Custom Hotel Logo (when configured) or Official Arched Gold Resotel Emblem -->
+    <div
+      v-if="showCustomImage"
+      class="resotel-logo__custom-wrap flex-shrink-0"
+      :style="{ width: `${iconSize}px`, height: `${iconSize}px` }"
+    >
+      <img
+        :src="effectiveLogoUrl"
+        :alt="`${effectiveBrandName} Logo`"
+        class="resotel-logo__custom-img"
+        @error="logoLoadFailed = true"
+      />
+    </div>
     <svg
+      v-else
       :width="iconSize"
       :height="iconSize"
       viewBox="0 0 64 64"
@@ -15,7 +28,7 @@
       xmlns="http://www.w3.org/2000/svg"
       class="resotel-logo__svg flex-shrink-0"
       role="img"
-      aria-label="Resotel Logo"
+      :aria-label="`${effectiveBrandName} Logo`"
     >
       <defs>
         <linearGradient :id="gradientId" x1="12%" y1="6%" x2="88%" y2="94%">
@@ -80,7 +93,7 @@
           fontSize: titleSize,
         }"
       >
-        RESOTEL
+        {{ effectiveWordmark }}
       </div>
       <div
         v-if="showTagline"
@@ -97,7 +110,8 @@
 </template>
 
 <script setup>
-import { computed, useId } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
+import { useHotelBranding } from '@/composables/useHotelBranding'
 
 const props = defineProps({
   stacked: {
@@ -132,6 +146,46 @@ const props = defineProps({
     type: String,
     default: '0.68rem',
   },
+  useGlobalBranding: {
+    type: Boolean,
+    default: false,
+  },
+  customLogoUrl: {
+    type: String,
+    default: null,
+  },
+  customBrandName: {
+    type: String,
+    default: null,
+  },
+})
+
+const { hotelName, logoUrl, fetchBranding } = useHotelBranding()
+const logoLoadFailed = ref(false)
+
+const effectiveLogoUrl = computed(() => {
+  if (props.customLogoUrl) return props.customLogoUrl
+  if (props.useGlobalBranding && logoUrl.value) return logoUrl.value
+  return null
+})
+
+const effectiveBrandName = computed(() => {
+  if (props.customBrandName && props.customBrandName.trim()) return props.customBrandName.trim()
+  if (props.useGlobalBranding && hotelName.value) return hotelName.value
+  return 'Resotel'
+})
+
+const effectiveWordmark = computed(() => effectiveBrandName.value.toUpperCase())
+const showCustomImage = computed(() => Boolean(effectiveLogoUrl.value) && !logoLoadFailed.value)
+
+watch(effectiveLogoUrl, () => {
+  logoLoadFailed.value = false
+})
+
+onMounted(() => {
+  if (props.useGlobalBranding) {
+    fetchBranding()
+  }
 })
 
 const gradientId = `resotelArchGold-${useId()}`
@@ -141,6 +195,25 @@ const strokeValue = computed(() => props.iconColor || `url(#${gradientId})`)
 <style scoped>
 .resotel-logo__svg {
   display: block;
+}
+
+.resotel-logo__custom-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(229, 180, 92, 0.35);
+  padding: 3px;
+}
+
+.resotel-logo__custom-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 7px;
 }
 
 .resotel-logo__title {

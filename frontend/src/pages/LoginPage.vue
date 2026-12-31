@@ -37,9 +37,10 @@
               :compact="true"
               :stacked="false"
               :show-tagline="false"
+              :use-global-branding="true"
               :icon-size="52"
             />
-            <span class="login-brand-row__wordmark">RESOTEL</span>
+            <span class="login-brand-row__wordmark">{{ displayBrandWordmark }}</span>
           </router-link>
           <span class="login-brand-row__badge">MANAGEMENT</span>
         </div>
@@ -444,6 +445,7 @@ import { useRoute, useRouter } from 'vue-router'
 import loginBg from '@/assets/login-bg.jpg'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
 import { extractAuthErrorMessage, useAuth } from '@/composables/useAuth'
+import { useHotelBranding } from '@/composables/useHotelBranding'
 import { useServerWakeup } from '@/composables/useServerWakeup'
 import { parseApiError } from '@/services/errorUtils'
 
@@ -452,6 +454,7 @@ const featurePills = ['RESERVATIONS', 'GUEST OPS', 'PAYMENTS', 'REAL-TIME']
 const route = useRoute()
 const router = useRouter()
 const { login, requestPasswordReset, resetPassword } = useAuth()
+const { displayBrandWordmark } = useHotelBranding()
 const {
   statusMessage: wakeupStatusMessage,
   showWakeupPanel,

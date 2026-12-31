@@ -22,6 +22,7 @@
           <ResotelLogo
             :compact="false"
             :stacked="!isCompactHeight"
+            :use-global-branding="true"
             :icon-size="logoProps.iconSize"
             :title-size="logoProps.titleSize"
             :tagline-size="logoProps.taglineSize"
@@ -121,7 +122,14 @@
             >
               <template #prepend>
                 <v-avatar :size="isCompactHeight ? 34 : 38" class="resotel-user-avatar sidebar-user-avatar font-weight-bold">
-                  <span class="text-caption font-weight-bold">{{ userInitials }}</span>
+                  <img
+                    v-if="userAvatarUrl && !avatarLoadFailed"
+                    :src="userAvatarUrl"
+                    :alt="displayName"
+                    class="sidebar-user-avatar-img"
+                    @error="avatarLoadFailed = true"
+                  />
+                  <span v-else class="text-caption font-weight-bold">{{ userInitials }}</span>
                 </v-avatar>
               </template>
               <v-list-item-title class="text-white font-weight-semibold text-body-2">
@@ -138,15 +146,13 @@
 
           <v-card min-width="210" class="pa-1 resotel-card">
             <v-list density="compact">
-              <template v-if="can('settings.view')">
-                <v-list-item
-                  prepend-icon="mdi-cog-outline"
-                  title="Account Settings"
-                  to="/settings"
-                  @click="handleNavClick"
-                />
-                <v-divider class="my-1" />
-              </template>
+              <v-list-item
+                prepend-icon="mdi-account-cog-outline"
+                title="Account & Settings"
+                to="/settings"
+                @click="handleNavClick"
+              />
+              <v-divider class="my-1" />
               <v-list-item
                 prepend-icon="mdi-logout"
                 title="Sign Out"
@@ -162,7 +168,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import ResotelLogo from '@/components/common/ResotelLogo.vue'
@@ -187,11 +193,16 @@ const emit = defineEmits(['update:drawer'])
 
 const router = useRouter()
 const { height } = useDisplay()
-const { user, userInitials, can, logout } = useAuth()
+const { user, userInitials, userAvatarUrl, can, logout } = useAuth()
 
 const isLoggingOut = ref(false)
+const avatarLoadFailed = ref(false)
 const displayName = computed(() => user.value?.name || 'Resotel User')
 const displayRole = computed(() => user.value?.role_label || user.value?.role || 'Staff')
+
+watch(userAvatarUrl, () => {
+  avatarLoadFailed.value = false
+})
 
 async function handleSignOut() {
   if (isLoggingOut.value) return
@@ -244,7 +255,7 @@ const navSections = [
       { title: 'Inquiries', icon: 'mdi-inbox-arrow-down-outline', to: '/inquiries', permission: 'inquiries.view' },
       { title: 'Staff Directory', icon: 'mdi-badge-account-horizontal-outline', to: '/staff', permission: 'staff_profiles.view' },
       { title: 'Reports', icon: 'mdi-chart-bar', to: '/reports', permission: 'reports.view' },
-      { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings', permission: 'settings.view' },
+      { title: 'Settings', icon: 'mdi-cog-outline', to: '/settings' },
     ],
   },
 ]
@@ -477,6 +488,14 @@ const logoProps = computed(() => {
   background-color: #1E3261 !important;
   color: #E5B45C !important;
   border: 1px solid rgba(229, 180, 92, 0.42);
+  overflow: hidden;
+}
+
+.sidebar-user-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .v-theme--resotelDark .sidebar-user-avatar {

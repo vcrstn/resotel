@@ -30,6 +30,7 @@ class SettingController extends Controller
             group: $normalizedGroup,
             validated: $validated,
             actor: $request->user(),
+            request: $request,
         );
 
         return response()->json([

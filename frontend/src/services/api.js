@@ -34,8 +34,17 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = getAuthToken()
   config._resotelSessionGeneration = getSessionGeneration()
+  config.headers = config.headers || {}
+
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    if (typeof config.headers.delete === 'function') {
+      config.headers.delete('Content-Type')
+    } else {
+      delete config.headers['Content-Type']
+    }
+  }
+
   if (token) {
-    config.headers = config.headers || {}
     config.headers.Authorization = `Bearer ${token}`
   }
   return config

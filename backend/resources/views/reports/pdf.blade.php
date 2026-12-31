@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title>Resotel — {{ $title }}</title>
+    <title>{{ $hotelName ?? 'Resotel' }} — {{ $title }}</title>
     <style>
         @page {
             margin: 34px 28px 40px 28px;
@@ -33,6 +33,24 @@
         .header-table td {
             vertical-align: bottom;
             padding: 0 0 10px 0;
+        }
+
+        .brand-row {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .brand-logo-cell {
+            width: 44px;
+            vertical-align: middle;
+            padding: 0 10px 0 0 !important;
+        }
+
+        .brand-logo-img {
+            max-width: 38px;
+            max-height: 38px;
+            display: block;
+            border-radius: 4px;
         }
 
         .brand-eyebrow {
@@ -211,7 +229,7 @@
     <div class="pdf-footer">
         <table class="pdf-footer-table">
             <tr>
-                <td>Resotel Hotel Management System &middot; Confidential Operational Report</td>
+                <td>{{ $hotelName ?? 'Resotel' }} Hotel Management System &middot; Confidential Operational Report</td>
                 <td class="text-right">Page <span class="page-number"></span></td>
             </tr>
         </table>
@@ -220,14 +238,25 @@
     <table class="header-table">
         <tr>
             <td>
-                <div class="brand-eyebrow">RESOTEL &middot; STAY. RELAX. RECONNECT.</div>
-                <div class="report-title">{{ $title }}</div>
-                <div class="report-subtitle">
-                    Period: <span class="meta-strong">{{ $periodLabel }}</span>
-                    @if(!empty($search))
-                        &nbsp;&middot;&nbsp; Search: <span class="meta-strong">"{{ $search }}"</span>
-                    @endif
-                </div>
+                <table class="brand-row">
+                    <tr>
+                        @if(!empty($hotelLogoDataUri))
+                            <td class="brand-logo-cell">
+                                <img src="{{ $hotelLogoDataUri }}" alt="{{ $hotelName ?? 'Resotel' }} Logo" class="brand-logo-img" />
+                            </td>
+                        @endif
+                        <td style="padding: 0;">
+                            <div class="brand-eyebrow">{{ strtoupper($hotelName ?? 'Resotel') }} &middot; STAY. RELAX. RECONNECT.</div>
+                            <div class="report-title">{{ $title }}</div>
+                            <div class="report-subtitle">
+                                Period: <span class="meta-strong">{{ $periodLabel }}</span>
+                                @if(!empty($search))
+                                    &nbsp;&middot;&nbsp; Search: <span class="meta-strong">"{{ $search }}"</span>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                </table>
             </td>
             <td class="meta-right" style="width: 220px;">
                 <div>Generated: <span class="meta-strong">{{ $generatedAt }}</span></div>

@@ -2,6 +2,10 @@ import { ref, computed } from 'vue'
 import {
   getSettings as apiGetSettings,
   updateSettingsGroup as apiUpdateSettingsGroup,
+  getHotelProfile as apiGetHotelProfile,
+  updateHotelProfile as apiUpdateHotelProfile,
+  uploadHotelLogo as apiUploadHotelLogo,
+  removeHotelLogo as apiRemoveHotelLogo,
   SETTINGS_GROUPS,
   CURRENCY_OPTIONS,
   DATE_FORMAT_OPTIONS,
@@ -13,6 +17,7 @@ import {
   isValidSettingsGroup,
   assertValidSettingsGroup,
 } from '@/services/settingsService'
+import { useHotelBranding } from '@/composables/useHotelBranding'
 import { parseApiError } from '@/services/errorUtils'
 import { getSessionGeneration, registerSessionCleanup } from '@/services/sessionState'
 
@@ -82,6 +87,10 @@ const parsedLoadError = ref(null)
 const savingGroups = ref(createEmptyGroupMap(false))
 const saveErrors = ref(createEmptyGroupMap(''))
 const fieldErrorsByGroup = ref(createEmptyGroupMap(() => ({})))
+const canEditHotelProfile = ref(false)
+const isUploadingLogo = ref(false)
+const isRemovingLogo = ref(false)
+const logoError = ref('')
 
 let latestLoadRequestId = 0
 let activeLoadAbortController = null
@@ -101,6 +110,10 @@ function resetSettingsSessionState() {
   savingGroups.value = createEmptyGroupMap(false)
   saveErrors.value = createEmptyGroupMap('')
   fieldErrorsByGroup.value = createEmptyGroupMap(() => ({}))
+  canEditHotelProfile.value = false
+  isUploadingLogo.value = false
+  isRemovingLogo.value = false
+  logoError.value = ''
 }
 
 registerSessionCleanup('settings', resetSettingsSessionState)
@@ -176,6 +189,9 @@ export function useSettingsApi() {
       settings.value = nextSettings
       groupMeta.value = nextMeta
       hasLoaded.value = true
+      if (nextSettings.hotel_profile) {
+        useHotelBranding().applyBranding(nextSettings.hotel_profile)
+      }
       return response
     } catch (error) {
       if (
@@ -242,6 +258,9 @@ export function useSettingsApi() {
       }
 
       hasLoaded.value = true
+      if (normalizedGroup === 'hotel_profile' && response?.data) {
+        useHotelBranding().applyBranding(response.data)
+      }
       return response
     } catch (error) {
       if (sessionGen !== getSessionGeneration()) return null
@@ -265,6 +284,180 @@ export function useSettingsApi() {
     }
   }
 
+  async function fetchHotelProfile() {
+    const sessionGen = getSessionGeneration()
+    isLoading.value = true
+    loadError.value = ''
+    parsedLoadError.value = null
+
+    try {
+      const response = await apiGetHotelProfile()
+      if (sessionGen !== getSessionGeneration()) return null
+
+      if (response?.data && typeof response.data === 'object') {
+        settings.value = {
+          ...settings.value,
+          hotel_profile: cloneValue(response.data),
+        }
+        useHotelBranding().applyBranding(response.data)
+      }
+
+      if (response?.meta && typeof response.meta === 'object') {
+        groupMeta.value = {
+          ...groupMeta.value,
+          hotel_profile: normalizeGroupMeta(response.meta),
+        }
+      }
+
+      canEditHotelProfile.value = Boolean(response?.can_edit)
+      hasLoaded.value = true
+      return response
+    } catch (error) {
+      if (sessionGen !== getSessionGeneration() || isCanceledRequest(error)) {
+        return null
+      }
+      const parsed = parseApiError(error, 'Unable to load hotel profile.')
+      loadError.value = parsed.message
+      parsedLoadError.value = parsed
+      return null
+    } finally {
+      if (sessionGen === getSessionGeneration()) {
+        isLoading.value = false
+      }
+    }
+  }
+
+  async function updateHotelProfile(payload = {}) {
+    if (savingGroups.value.hotel_profile) {
+      return null
+    }
+
+    const sessionGen = getSessionGeneration()
+    savingGroups.value = {
+      ...savingGroups.value,
+      hotel_profile: true,
+    }
+    clearGroupErrors('hotel_profile')
+
+    try {
+      const response = await apiUpdateHotelProfile(payload)
+      if (sessionGen !== getSessionGeneration()) return null
+
+      if (response?.data && typeof response.data === 'object') {
+        settings.value = {
+          ...settings.value,
+          hotel_profile: cloneValue(response.data),
+        }
+        useHotelBranding().applyBranding(response.data)
+      }
+
+      if (response?.meta && typeof response.meta === 'object') {
+        groupMeta.value = {
+          ...groupMeta.value,
+          hotel_profile: normalizeGroupMeta(response.meta),
+        }
+      }
+
+      hasLoaded.value = true
+      return response
+    } catch (error) {
+      if (sessionGen !== getSessionGeneration()) return null
+      const parsed = parseApiError(error, 'Unable to save hotel profile.')
+      saveErrors.value = {
+        ...saveErrors.value,
+        hotel_profile: parsed.message,
+      }
+      fieldErrorsByGroup.value = {
+        ...fieldErrorsByGroup.value,
+        hotel_profile: parsed.firstFieldErrors,
+      }
+      throw error
+    } finally {
+      if (sessionGen === getSessionGeneration()) {
+        savingGroups.value = {
+          ...savingGroups.value,
+          hotel_profile: false,
+        }
+      }
+    }
+  }
+
+  async function uploadHotelLogo(file) {
+    if (isUploadingLogo.value || isRemovingLogo.value) return null
+    const sessionGen = getSessionGeneration()
+    isUploadingLogo.value = true
+    logoError.value = ''
+
+    try {
+      const response = await apiUploadHotelLogo(file)
+      if (sessionGen !== getSessionGeneration()) return null
+
+      if (response?.data && typeof response.data === 'object') {
+        settings.value = {
+          ...settings.value,
+          hotel_profile: cloneValue(response.data),
+        }
+        useHotelBranding().applyBranding(response.data)
+      }
+
+      if (response?.meta && typeof response.meta === 'object') {
+        groupMeta.value = {
+          ...groupMeta.value,
+          hotel_profile: normalizeGroupMeta(response.meta),
+        }
+      }
+
+      return response
+    } catch (error) {
+      if (sessionGen !== getSessionGeneration()) return null
+      const parsed = parseApiError(error, 'Unable to upload hotel logo.')
+      logoError.value = parsed.firstFieldErrors?.logo || parsed.message
+      throw error
+    } finally {
+      if (sessionGen === getSessionGeneration()) {
+        isUploadingLogo.value = false
+      }
+    }
+  }
+
+  async function removeHotelLogo() {
+    if (isUploadingLogo.value || isRemovingLogo.value) return null
+    const sessionGen = getSessionGeneration()
+    isRemovingLogo.value = true
+    logoError.value = ''
+
+    try {
+      const response = await apiRemoveHotelLogo()
+      if (sessionGen !== getSessionGeneration()) return null
+
+      if (response?.data && typeof response.data === 'object') {
+        settings.value = {
+          ...settings.value,
+          hotel_profile: cloneValue(response.data),
+        }
+        useHotelBranding().applyBranding(response.data)
+      }
+
+      if (response?.meta && typeof response.meta === 'object') {
+        groupMeta.value = {
+          ...groupMeta.value,
+          hotel_profile: normalizeGroupMeta(response.meta),
+        }
+      }
+
+      return response
+    } catch (error) {
+      if (sessionGen !== getSessionGeneration()) return null
+      const parsed = parseApiError(error, 'Unable to remove hotel logo.')
+      logoError.value = parsed.message
+      throw error
+    } finally {
+      if (sessionGen === getSessionGeneration()) {
+        isRemovingLogo.value = false
+      }
+    }
+  }
+
   return {
     settings,
     groupMeta,
@@ -276,12 +469,20 @@ export function useSettingsApi() {
     isSaving,
     saveErrors,
     fieldErrorsByGroup,
+    canEditHotelProfile,
+    isUploadingLogo,
+    isRemovingLogo,
+    logoError,
     isGroupSaving,
     clearGroupErrors,
     getGroupSnapshot,
     fetchSettings,
+    fetchHotelProfile,
     refreshSettings,
     updateGroup,
+    updateHotelProfile,
+    uploadHotelLogo,
+    removeHotelLogo,
     cancelPendingLoad,
   }
 }

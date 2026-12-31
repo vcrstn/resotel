@@ -161,3 +161,56 @@ export async function updateSettingsGroup(group, payload = {}, config = {}) {
   )
   return response.data
 }
+
+/**
+ * Fetch safe public branding (hotel name and resolved logo URL).
+ */
+export async function getPublicBranding(config = {}) {
+  const response = await api.get('/public/branding', config)
+  return response.data
+}
+
+/**
+ * Fetch the Hotel Profile visible to all authenticated staff roles.
+ */
+export async function getHotelProfile(config = {}) {
+  const response = await api.get('/hotel-profile', config)
+  return response.data
+}
+
+/**
+ * Update Hotel Profile text fields (Admin-only on backend).
+ */
+export async function updateHotelProfile(payload = {}, config = {}) {
+  const sanitized = {
+    hotel_name: sanitizeNullableTrimmedString(payload.hotel_name ?? '') ?? '',
+    address: sanitizeNullableTrimmedString(payload.address ?? '') ?? '',
+    contact_number: sanitizeNullableTrimmedString(payload.contact_number ?? '') ?? '',
+    email: sanitizeNullableTrimmedString(payload.email ?? '') ?? '',
+    website: sanitizeNullableTrimmedString(payload.website ?? null),
+  }
+  const response = await api.patch('/hotel-profile', sanitized, config)
+  return response.data
+}
+
+/**
+ * Upload or replace the persistent Hotel Logo image (Admin-only on backend).
+ */
+export async function uploadHotelLogo(file, config = {}) {
+  const formData = new FormData()
+  formData.append('logo', file)
+
+  const response = await api.post('/hotel-profile/logo', formData, {
+    timeout: 30000,
+    ...config,
+  })
+  return response.data
+}
+
+/**
+ * Remove the custom Hotel Logo and restore the default Resotel crest (Admin-only on backend).
+ */
+export async function removeHotelLogo(config = {}) {
+  const response = await api.delete('/hotel-profile/logo', config)
+  return response.data
+}

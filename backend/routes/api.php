@@ -1,14 +1,17 @@
 <?php
 
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FrontDeskController;
 use App\Http\Controllers\Api\GuestController;
+use App\Http\Controllers\Api\HotelProfileController;
 use App\Http\Controllers\Api\HousekeepingController;
 use App\Http\Controllers\Api\InquiryController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PublicBrandingController;
 use App\Http\Controllers\Api\PublicInquiryController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ReservationController;
@@ -44,6 +47,17 @@ Route::prefix('public')->name('api.public.')->group(function (): void {
     Route::post('/inquiries', [PublicInquiryController::class, 'store'])
         ->middleware('throttle:public-inquiries')
         ->name('inquiries.store');
+
+    Route::get('/branding', [PublicBrandingController::class, 'show'])
+        ->middleware('throttle:public-branding')
+        ->name('branding.show');
+
+    Route::get('/media/{category}/{filename}', [PublicBrandingController::class, 'media'])
+        ->where([
+            'category' => 'branding|avatars',
+            'filename' => '[A-Za-z0-9_-]+\.(png|jpg|webp)',
+        ])
+        ->name('media.show');
 });
 
 Route::prefix('auth')->group(function (): void {
@@ -314,6 +328,31 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/{category}/export', [ReportController::class, 'export'])
             ->middleware(['permission:reports.export', 'throttle:report-exports'])
             ->name('export');
+    });
+
+    Route::prefix('account')->name('api.account.')->group(function (): void {
+        Route::get('/profile', [AccountController::class, 'show'])
+            ->name('profile.show');
+        Route::patch('/profile', [AccountController::class, 'update'])
+            ->name('profile.update');
+        Route::post('/avatar', [AccountController::class, 'uploadAvatar'])
+            ->name('avatar.upload');
+        Route::delete('/avatar', [AccountController::class, 'removeAvatar'])
+            ->name('avatar.remove');
+    });
+
+    Route::prefix('hotel-profile')->name('api.hotel-profile.')->group(function (): void {
+        Route::get('/', [HotelProfileController::class, 'show'])
+            ->name('show');
+        Route::patch('/', [HotelProfileController::class, 'update'])
+            ->middleware('permission:settings.update')
+            ->name('update');
+        Route::post('/logo', [HotelProfileController::class, 'uploadLogo'])
+            ->middleware('permission:settings.update')
+            ->name('logo.upload');
+        Route::delete('/logo', [HotelProfileController::class, 'removeLogo'])
+            ->middleware('permission:settings.update')
+            ->name('logo.remove');
     });
 
     Route::prefix('settings')->name('api.settings.')->group(function (): void {

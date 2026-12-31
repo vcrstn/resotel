@@ -20,7 +20,9 @@ use App\Models\Reservation;
 use App\Models\ReservationRoom;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\MediaStorageService;
 use App\Services\PaymentService;
+use App\Services\SettingService;
 use App\Support\SqlLike;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -56,6 +58,8 @@ class ReportController extends Controller
 
     public function __construct(
         private readonly PaymentService $paymentService,
+        private readonly SettingService $settingService,
+        private readonly MediaStorageService $mediaStorage,
     ) {}
 
     public function reservations(Request $request): AnonymousResourceCollection
@@ -346,8 +350,16 @@ class ReportController extends Controller
         $categoryLabel = $categoryLabels[$category] ?? ucfirst($category);
         $title = "{$categoryLabel} Report";
 
+        $branding = $this->settingService->getPublicBranding();
+        $hotelName = trim((string) ($branding['hotel_name'] ?? 'Resotel')) ?: 'Resotel';
+        $hotelLogoDataUri = $this->mediaStorage->readDomPdfDataUri(
+            $this->settingService->getHotelLogoPath()
+        );
+
         $pdf = Pdf::loadView('reports.pdf', [
             'title' => $title,
+            'hotelName' => $hotelName,
+            'hotelLogoDataUri' => $hotelLogoDataUri,
             'categoryLabel' => $categoryLabel,
             'periodLabel' => $this->formatPdfDate($period['date_from']).' – '.$this->formatPdfDate($period['date_to']),
             'generatedAt' => CarbonImmutable::now(self::TIMEZONE)->format('M j, Y g:i A'),

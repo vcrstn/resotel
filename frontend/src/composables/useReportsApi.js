@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import {
   getReportByCategory as apiGetReportByCategory,
   exportReport as apiExportReport,
+  exportReportPdf as apiExportReportPdf,
   REPORT_CATEGORIES,
   REPORT_CATEGORY_OPTIONS,
   REPORT_DATE_RANGE_PRESETS,
@@ -343,6 +344,74 @@ export function useReportsApi() {
     }
   }
 
+  async function exportCategoryReportPdf(category, params = {}) {
+    const normalizedCategory = assertValidReportCategory(category)
+    const sessionGen = getSessionGeneration()
+    const exportRequestId = ++latestExportRequestId
+    isExporting.value = true
+    exportError.value = ''
+    parsedExportError.value = null
+
+    try {
+      const result = await apiExportReportPdf(normalizedCategory, params)
+      if (exportRequestId !== latestExportRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
+
+      const blob = result?.blob
+      if (!(blob instanceof Blob) || blob.size === 0) {
+        throw new Error('The server returned an empty PDF response.')
+      }
+
+      // Verify genuine PDF header bytes before triggering download
+      const headerText = await blob.slice(0, 5).text()
+      if (!headerText.startsWith('%PDF-')) {
+        throw new Error('The server did not return a valid PDF document.')
+      }
+
+      return {
+        category: normalizedCategory,
+        blob,
+        headers: result.headers || {},
+        truncated: Boolean(result.truncated),
+      }
+    } catch (error) {
+      if (exportRequestId !== latestExportRequestId || sessionGen !== getSessionGeneration()) {
+        return null
+      }
+
+      // When responseType: 'blob', Laravel JSON error bodies arrive wrapped in a Blob.
+      let normalizedError = error
+      if (error?.response?.data instanceof Blob) {
+        try {
+          const text = await error.response.data.text()
+          const json = JSON.parse(text)
+          normalizedError = {
+            ...error,
+            response: {
+              ...error.response,
+              data: json,
+            },
+          }
+        } catch {
+          // Leave original error if blob is not JSON
+        }
+      }
+
+      const parsed = parseApiError(
+        normalizedError,
+        `Unable to generate ${normalizedCategory} PDF report.`
+      )
+      exportError.value = parsed.message
+      parsedExportError.value = parsed
+      throw normalizedError
+    } finally {
+      if (exportRequestId === latestExportRequestId && sessionGen === getSessionGeneration()) {
+        isExporting.value = false
+      }
+    }
+  }
+
   return {
     activeCategory,
     activeReport,
@@ -363,6 +432,7 @@ export function useReportsApi() {
     fetchGuestsReport,
     refreshReport,
     exportCategoryReport,
+    exportCategoryReportPdf,
     cancelPendingReportRequest,
   }
 }

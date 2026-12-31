@@ -22,15 +22,18 @@ use App\Models\Room;
 use App\Models\User;
 use App\Services\PaymentService;
 use App\Support\SqlLike;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Throwable;
 
 class ReportController extends Controller
@@ -181,14 +184,28 @@ class ReportController extends Controller
         ]);
     }
 
-    public function export(Request $request, string $category): JsonResponse
+    public function export(Request $request, string $category): JsonResponse|HttpResponse|SymfonyResponse
     {
         $normalizedCategory = strtolower(trim($category));
 
+        $rawFormat = $request->query('format');
+        $normalizedFormat = is_string($rawFormat) && trim($rawFormat) !== ''
+            ? strtolower(trim($rawFormat))
+            : 'json';
+
         $validator = validator(
-            ['category' => $normalizedCategory],
-            ['category' => ['required', 'string', Rule::in(self::CATEGORIES)]],
-            ['category.in' => 'Unsupported report category. Allowed categories are: reservations, revenue, occupancy, guests.']
+            [
+                'category' => $normalizedCategory,
+                'format' => $normalizedFormat,
+            ],
+            [
+                'category' => ['required', 'string', Rule::in(self::CATEGORIES)],
+                'format' => ['required', 'string', Rule::in(['json', 'pdf'])],
+            ],
+            [
+                'category.in' => 'Unsupported report category. Allowed categories are: reservations, revenue, occupancy, guests.',
+                'format.in' => 'Unsupported export format. Allowed formats are: json, pdf.',
+            ]
         );
 
         if ($validator->fails()) {
@@ -244,6 +261,12 @@ class ReportController extends Controller
         }
 
         $exportedCount = count($data);
+        $exportMeta = [
+            'total_matching' => (int) $totalMatching,
+            'exported_count' => $exportedCount,
+            'truncated' => $totalMatching > $exportedCount,
+            'max_rows' => self::MAX_EXPORT_ROWS,
+        ];
 
         if ($request->user()) {
             try {
@@ -251,9 +274,10 @@ class ReportController extends Controller
                     'subject_type' => User::class,
                     'subject_id' => $request->user()->id,
                     'event' => 'report.exported',
-                    'description' => "Report '{$normalizedCategory}' exported ({$exportedCount} row(s)).",
+                    'description' => "Report '{$normalizedCategory}' exported as ".strtoupper($normalizedFormat)." ({$exportedCount} row(s)).",
                     'properties' => [
                         'category' => $normalizedCategory,
+                        'format' => $normalizedFormat,
                         'date_from' => $period['date_from'],
                         'date_to' => $period['date_to'],
                         'total_matching' => (int) $totalMatching,
@@ -269,20 +293,302 @@ class ReportController extends Controller
             }
         }
 
+        if ($normalizedFormat === 'pdf') {
+            // Normalize nested JsonResource / AnonymousResourceCollection instances into plain arrays
+            // matching exact JSON API output before mapping rows for Blade PDF rendering.
+            $normalizedData = json_decode(json_encode($data, JSON_THROW_ON_ERROR), true);
+
+            return $this->buildPdfExportResponse(
+                category: $normalizedCategory,
+                period: $period,
+                summary: $analytics['summary'],
+                data: is_array($normalizedData) ? $normalizedData : [],
+                exportMeta: $exportMeta,
+                search: $search,
+            );
+        }
+
         return response()->json([
             'category' => $normalizedCategory,
             'meta_period' => $period['meta'],
             'summary' => $analytics['summary'],
             'series' => $analytics['series'],
             'breakdown' => $analytics['breakdown'],
-            'export_meta' => [
-                'total_matching' => (int) $totalMatching,
-                'exported_count' => $exportedCount,
-                'truncated' => $totalMatching > $exportedCount,
-                'max_rows' => self::MAX_EXPORT_ROWS,
-            ],
+            'export_meta' => $exportMeta,
             'data' => $data,
         ]);
+    }
+
+    /**
+     * Render a valid, multi-page, Resotel-branded PDF file for the given report dataset.
+     * Uses pure HTML/CSS tables with DejaVu Sans (supports ₱ Philippine Peso glyph cleanly)
+     * and disables remote asset fetching for security.
+     *
+     * @param  array<string, mixed>  $period
+     * @param  array<string, mixed>  $summary
+     * @param  list<array<string, mixed>>  $data
+     * @param  array{total_matching: int, exported_count: int, truncated: bool, max_rows: int}  $exportMeta
+     */
+    private function buildPdfExportResponse(
+        string $category,
+        array $period,
+        array $summary,
+        array $data,
+        array $exportMeta,
+        ?string $search,
+    ): HttpResponse {
+        $categoryLabels = [
+            'reservations' => 'Reservations',
+            'revenue' => 'Revenue',
+            'occupancy' => 'Occupancy',
+            'guests' => 'Guests',
+        ];
+        $categoryLabel = $categoryLabels[$category] ?? ucfirst($category);
+        $title = "{$categoryLabel} Report";
+
+        $pdf = Pdf::loadView('reports.pdf', [
+            'title' => $title,
+            'categoryLabel' => $categoryLabel,
+            'periodLabel' => $this->formatPdfDate($period['date_from']).' – '.$this->formatPdfDate($period['date_to']),
+            'generatedAt' => CarbonImmutable::now(self::TIMEZONE)->format('M j, Y g:i A'),
+            'search' => $search,
+            'summaryCards' => $this->buildPdfSummaryCards($category, $summary),
+            'columns' => $this->buildPdfColumns($category),
+            'rows' => $this->mapPdfRows($category, $data),
+            'exportMeta' => $exportMeta,
+            'exportedCount' => $exportMeta['exported_count'],
+        ])->setOptions([
+            'isRemoteEnabled' => false,
+            'isHtml5ParserEnabled' => true,
+            'defaultFont' => 'DejaVu Sans',
+        ])->setPaper(
+            'a4',
+            in_array($category, ['reservations', 'revenue'], true) ? 'landscape' : 'portrait'
+        );
+
+        $safeFrom = preg_replace('/[^a-z0-9_-]/i', '', (string) $period['date_from']) ?: 'start';
+        $safeTo = preg_replace('/[^a-z0-9_-]/i', '', (string) $period['date_to']) ?: 'end';
+        $filename = "resotel-{$category}-report-{$safeFrom}-to-{$safeTo}.pdf";
+
+        return response($pdf->output(), SymfonyResponse::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'X-Report-Truncated' => $exportMeta['truncated'] ? 'true' : 'false',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $summary
+     * @return list<array{title: string, value: string}>
+     */
+    private function buildPdfSummaryCards(string $category, array $summary): array
+    {
+        if ($category === 'revenue') {
+            return [
+                ['title' => 'Total Billed', 'value' => $this->formatPdfCurrency($summary['total_billed'] ?? 0)],
+                ['title' => 'Total Collected', 'value' => $this->formatPdfCurrency($summary['total_collected'] ?? 0)],
+                ['title' => 'Total Refunded', 'value' => $this->formatPdfCurrency($summary['total_refunded'] ?? 0)],
+                ['title' => 'Net Collected', 'value' => $this->formatPdfCurrency($summary['net_collected'] ?? 0)],
+                ['title' => 'Outstanding', 'value' => $this->formatPdfCurrency($summary['outstanding_balance'] ?? 0)],
+            ];
+        }
+
+        if ($category === 'occupancy') {
+            return [
+                ['title' => 'Occupancy Rate', 'value' => round((float) ($summary['occupancy_rate'] ?? 0)).'%'],
+                ['title' => 'Operational', 'value' => (string) ($summary['operational_total'] ?? 0)],
+                ['title' => 'Occupied', 'value' => (string) ($summary['occupied'] ?? 0)],
+                ['title' => 'Available', 'value' => (string) ($summary['available'] ?? 0)],
+                ['title' => 'Cleaning', 'value' => (string) ($summary['cleaning'] ?? 0)],
+                ['title' => 'Maintenance', 'value' => (string) ($summary['maintenance'] ?? 0)],
+            ];
+        }
+
+        if ($category === 'guests') {
+            return [
+                ['title' => 'Total Guests', 'value' => (string) ($summary['total_guests'] ?? 0)],
+                ['title' => 'New Guests', 'value' => (string) ($summary['new_guests'] ?? 0)],
+                ['title' => 'Returning Guests', 'value' => (string) ($summary['returning_guests'] ?? 0)],
+            ];
+        }
+
+        return [
+            ['title' => 'Total', 'value' => (string) ($summary['total'] ?? 0)],
+            ['title' => 'Confirmed', 'value' => (string) ($summary['confirmed'] ?? 0)],
+            ['title' => 'Checked In', 'value' => (string) ($summary['checked_in'] ?? 0)],
+            ['title' => 'Checked Out', 'value' => (string) ($summary['checked_out'] ?? 0)],
+            ['title' => 'Pending', 'value' => (string) ($summary['pending'] ?? 0)],
+            ['title' => 'Cancelled', 'value' => (string) ($summary['cancelled'] ?? 0)],
+        ];
+    }
+
+    /**
+     * @return list<array{key: string, label: string, width: string, align?: string}>
+     */
+    private function buildPdfColumns(string $category): array
+    {
+        if ($category === 'revenue') {
+            return [
+                ['key' => 'payment_code', 'label' => 'Payment Code', 'width' => '13%'],
+                ['key' => 'reservation_code', 'label' => 'Reservation', 'width' => '13%'],
+                ['key' => 'guest_name', 'label' => 'Guest Name', 'width' => '18%'],
+                ['key' => 'transaction_type', 'label' => 'Type', 'width' => '9%'],
+                ['key' => 'amount', 'label' => 'Amount', 'width' => '13%', 'align' => 'right'],
+                ['key' => 'method', 'label' => 'Method', 'width' => '11%'],
+                ['key' => 'status', 'label' => 'Status', 'width' => '11%'],
+                ['key' => 'paid_at', 'label' => 'Payment Date', 'width' => '12%'],
+            ];
+        }
+
+        if ($category === 'occupancy') {
+            return [
+                ['key' => 'room_number', 'label' => 'Room Number', 'width' => '18%'],
+                ['key' => 'room_type', 'label' => 'Room Type', 'width' => '26%'],
+                ['key' => 'status', 'label' => 'Room Status', 'width' => '18%'],
+                ['key' => 'current_reservation', 'label' => 'Current Reservation', 'width' => '38%'],
+            ];
+        }
+
+        if ($category === 'guests') {
+            return [
+                ['key' => 'full_name', 'label' => 'Guest Name', 'width' => '24%'],
+                ['key' => 'contact', 'label' => 'Contact Information', 'width' => '36%'],
+                ['key' => 'total_reservations', 'label' => 'Reservations', 'width' => '12%', 'align' => 'right'],
+                ['key' => 'last_stay_date', 'label' => 'Last Stay', 'width' => '14%'],
+                ['key' => 'classification', 'label' => 'Classification', 'width' => '14%'],
+            ];
+        }
+
+        return [
+            ['key' => 'reservation_code', 'label' => 'Reservation Code', 'width' => '16%'],
+            ['key' => 'guest_name', 'label' => 'Guest Name', 'width' => '24%'],
+            ['key' => 'room_type', 'label' => 'Room Type', 'width' => '22%'],
+            ['key' => 'check_in_date', 'label' => 'Check-in Date', 'width' => '13%'],
+            ['key' => 'check_out_date', 'label' => 'Check-out Date', 'width' => '13%'],
+            ['key' => 'status', 'label' => 'Status', 'width' => '12%'],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function mapPdfRows(string $category, array $rows): array
+    {
+        if ($category === 'revenue') {
+            return array_map(function (array $row): array {
+                $isRefund = ($row['transaction_type'] ?? '') === PaymentTransactionType::REFUND->value;
+                $formattedAmount = $this->formatPdfCurrency($row['amount'] ?? 0);
+
+                return [
+                    'payment_code' => (string) ($row['payment_code'] ?? '—'),
+                    'reservation_code' => (string) ($row['reservation']['reservation_code'] ?? '—'),
+                    'guest_name' => (string) ($row['guest']['full_name'] ?? '—'),
+                    'transaction_type' => (string) ($row['transaction_type_label'] ?? $row['transaction_type'] ?? '—'),
+                    'amount' => $isRefund ? "-{$formattedAmount}" : $formattedAmount,
+                    'method' => (string) ($row['method_label'] ?? $row['method'] ?? '—'),
+                    'status' => (string) ($row['status_label'] ?? $row['status'] ?? '—'),
+                    'paid_at' => $this->formatPdfDate($row['paid_at'] ?? null),
+                    '_is_refund' => $isRefund,
+                ];
+            }, $rows);
+        }
+
+        if ($category === 'occupancy') {
+            return array_map(static function (array $row): array {
+                $currentRes = $row['current_reservation'] ?? null;
+                $resLabel = '—';
+                if (is_array($currentRes) && ! empty($currentRes['reservation_code'])) {
+                    $guestSuffix = ! empty($currentRes['guest_name']) ? " ({$currentRes['guest_name']})" : '';
+                    $resLabel = $currentRes['reservation_code'].$guestSuffix;
+                }
+
+                return [
+                    'room_number' => 'Room '.($row['room_number'] ?? '—'),
+                    'room_type' => (string) ($row['room_type']['name'] ?? '—'),
+                    'status' => (string) ($row['status_label'] ?? $row['status'] ?? '—'),
+                    'current_reservation' => $resLabel,
+                ];
+            }, $rows);
+        }
+
+        if ($category === 'guests') {
+            return array_map(function (array $row): array {
+                $contact = implode(' • ', array_filter([
+                    $row['email'] ?? null,
+                    $row['phone'] ?? null,
+                ]));
+
+                return [
+                    'full_name' => (string) ($row['full_name'] ?? '—'),
+                    'contact' => $contact !== '' ? $contact : '—',
+                    'total_reservations' => (string) ($row['total_reservations'] ?? $row['primary_reservations_count'] ?? 0),
+                    'last_stay_date' => $this->formatPdfDate($row['last_stay_date'] ?? null),
+                    'classification' => (string) ($row['classification_label'] ?? $row['classification'] ?? 'Regular'),
+                ];
+            }, $rows);
+        }
+
+        return array_map(function (array $row): array {
+            $lines = array_values(array_filter(
+                is_array($row['reservation_rooms'] ?? null) ? $row['reservation_rooms'] : [],
+                static fn (mixed $rr): bool => is_array($rr) && ($rr['status'] ?? '') !== ReservationRoomStatus::CANCELLED->value
+            ));
+
+            $roomTypeSummary = '—';
+            if ($lines !== []) {
+                $names = array_values(array_unique(array_filter(array_map(
+                    static fn (array $line): ?string => $line['room_type']['name'] ?? null,
+                    $lines
+                ))));
+
+                if ($names === []) {
+                    $roomTypeSummary = count($lines).' '.(count($lines) === 1 ? 'Room' : 'Rooms');
+                } elseif (count($names) === 1) {
+                    $roomTypeSummary = count($lines) > 1 ? "{$names[0]} ×".count($lines) : $names[0];
+                } else {
+                    $roomTypeSummary = $names[0].' +'.(count($names) - 1);
+                }
+            }
+
+            return [
+                'reservation_code' => (string) ($row['reservation_code'] ?? '—'),
+                'guest_name' => (string) ($row['primary_guest']['full_name'] ?? (isset($row['primary_guest_id']) ? "Guest #{$row['primary_guest_id']}" : '—')),
+                'room_type' => $roomTypeSummary,
+                'check_in_date' => $this->formatPdfDate($row['check_in_date'] ?? null),
+                'check_out_date' => $this->formatPdfDate($row['check_out_date'] ?? null),
+                'status' => (string) ($row['status_label'] ?? $row['status'] ?? '—'),
+            ];
+        }, $rows);
+    }
+
+    private function formatPdfCurrency(mixed $value): string
+    {
+        $numeric = is_numeric($value) ? (float) $value : 0.0;
+
+        return '₱'.number_format($numeric, 2);
+    }
+
+    private function formatPdfDate(mixed $value): string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return '—';
+        }
+
+        try {
+            $trimmed = trim($value);
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed) === 1) {
+                return CarbonImmutable::createFromFormat('Y-m-d', $trimmed, self::TIMEZONE)->format('M j, Y');
+            }
+
+            return CarbonImmutable::parse($trimmed)
+                ->setTimezone(self::TIMEZONE)
+                ->format('M j, Y');
+        } catch (Throwable) {
+            return (string) $value;
+        }
     }
 
     /**

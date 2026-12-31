@@ -154,3 +154,34 @@ export async function exportReport(category, params = {}, config = {}) {
   })
   return response.data
 }
+
+/**
+ * Download a server-generated binary PDF report for a validated report category.
+ * Preserves backend RBAC, rate limiting, filtering, and audit logging.
+ *
+ * @param {string} category
+ * @param {Record<string, unknown>} [params]
+ * @param {import('axios').AxiosRequestConfig} [config]
+ * @returns {Promise<{ blob: Blob, headers: Record<string, any>, truncated: boolean }>}
+ */
+export async function exportReportPdf(category, params = {}, config = {}) {
+  const normalizedCategory = assertValidReportCategory(category)
+  const response = await api.get(`/reports/${normalizedCategory}/export`, {
+    ...config,
+    params: {
+      ...sanitizeReportExportParams(params),
+      format: 'pdf',
+    },
+    responseType: 'blob',
+  })
+
+  const truncatedHeader = String(
+    response.headers?.['x-report-truncated'] ?? response.headers?.['X-Report-Truncated'] ?? ''
+  ).toLowerCase()
+
+  return {
+    blob: response.data,
+    headers: response.headers || {},
+    truncated: truncatedHeader === 'true',
+  }
+}

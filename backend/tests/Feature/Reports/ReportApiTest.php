@@ -669,4 +669,135 @@ class ReportApiTest extends TestCase
         $this->getJson('/api/reports/reservations/export?date_from=2026-12-01&date_to=2026-12-20')
             ->assertOk();
     }
+
+    public function test_pdf_export_generates_valid_pdf_for_all_categories_and_handles_empty_and_multipage_data(): void
+    {
+        $manager = $this->createUserWithRole(UserRole::MANAGER);
+        $guest = Guest::query()->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Reyes',
+            'email' => 'elena.pdf@example.com',
+            'phone' => '+63 917 555 0101',
+        ]);
+
+        $roomType = RoomType::query()->create([
+            'name' => 'Executive Suite',
+            'base_price' => 8200.00,
+            'max_occupancy' => 3,
+            'bed_type' => '1 King Bed + Sofa Bed',
+            'status' => RoomTypeStatus::ACTIVE,
+        ]);
+
+        $room = Room::query()->create([
+            'room_type_id' => $roomType->id,
+            'room_number' => '301',
+            'floor' => 3,
+            'status' => RoomStatus::OCCUPIED,
+        ]);
+
+        // Create 35 reservations so PDF spans multiple pages cleanly
+        $primaryReservation = null;
+        for ($i = 1; $i <= 35; $i++) {
+            $res = Reservation::query()->create([
+                'reservation_code' => sprintf('RSV-PDF-%03d', $i),
+                'primary_guest_id' => $guest->id,
+                'check_in_date' => '2026-12-10',
+                'check_out_date' => '2026-12-12',
+                'guests_count' => 2,
+                'status' => $i === 1 ? ReservationStatus::CHECKED_IN : ReservationStatus::CONFIRMED,
+                'payment_status' => PaymentStatus::PAID,
+                'preferred_payment_method' => PaymentMethod::CARD,
+                'total_amount' => 8200.00,
+                'created_by' => $manager->id,
+            ]);
+
+            ReservationRoom::query()->create([
+                'reservation_id' => $res->id,
+                'room_type_id' => $roomType->id,
+                'room_id' => $i === 1 ? $room->id : null,
+                'rate_per_night' => 4100.00,
+                'subtotal' => 8200.00,
+                'status' => $i === 1 ? ReservationRoomStatus::CHECKED_IN : ReservationRoomStatus::RESERVED,
+                'checked_in_at' => $i === 1 ? now() : null,
+            ]);
+
+            if ($i === 1) {
+                $primaryReservation = $res;
+            }
+        }
+
+        Payment::query()->create([
+            'payment_code' => 'PAY-PDF-001',
+            'reservation_id' => $primaryReservation->id,
+            'guest_id' => $guest->id,
+            'transaction_type' => PaymentTransactionType::PAYMENT,
+            'amount' => 8200.00,
+            'method' => PaymentMethod::CARD,
+            'status' => PaymentRecordStatus::COMPLETED,
+            'paid_at' => now(),
+            'received_by' => $manager->id,
+        ]);
+
+        Payment::query()->create([
+            'payment_code' => 'PAY-PDF-002',
+            'reservation_id' => $primaryReservation->id,
+            'guest_id' => $guest->id,
+            'transaction_type' => PaymentTransactionType::REFUND,
+            'amount' => 1200.00,
+            'method' => PaymentMethod::CARD,
+            'status' => PaymentRecordStatus::COMPLETED,
+            'paid_at' => now(),
+            'received_by' => $manager->id,
+        ]);
+
+        // Unauthenticated and Front Desk remain denied on PDF export
+        $this->get('/api/reports/reservations/export?format=pdf')->assertUnauthorized();
+        Sanctum::actingAs($this->createUserWithRole(UserRole::FRONT_DESK));
+        $this->get('/api/reports/reservations/export?format=pdf')->assertForbidden();
+
+        Sanctum::actingAs($manager);
+
+        // Invalid format rejected (422)
+        $this->getJson('/api/reports/reservations/export?format=xml')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['format']);
+
+        // All 4 categories return genuine PDF documents with proper headers and audit logs
+        foreach (['reservations', 'revenue', 'occupancy', 'guests'] as $category) {
+            $res = $this->get("/api/reports/{$category}/export?format=pdf&date_from=2026-12-01&date_to=2026-12-20");
+
+            $res->assertOk();
+            $this->assertSame('application/pdf', $res->headers->get('Content-Type'));
+            $this->assertStringContainsString(
+                "resotel-{$category}-report-2026-12-01-to-2026-12-20.pdf",
+                (string) $res->headers->get('Content-Disposition')
+            );
+            $this->assertSame('false', $res->headers->get('X-Report-Truncated'));
+
+            $binary = (string) $res->getContent();
+            $this->assertStringStartsWith('%PDF-', $binary);
+            $this->assertGreaterThan(1000, strlen($binary));
+
+            if ($category === 'reservations') {
+                // 35 reservation rows in A4 landscape must span multiple PDF pages
+                $pageCount = preg_match_all('/\/Type\s*\/Page\b/', $binary);
+                $this->assertGreaterThan(1, $pageCount, 'Expected multi-page PDF for 35 reservation rows.');
+            }
+        }
+
+        // Empty dataset period still produces a valid PDF cleanly
+        $emptyRes = $this->get('/api/reports/reservations/export?format=pdf&date_from=2025-01-01&date_to=2025-01-05');
+        $emptyRes->assertOk();
+        $this->assertSame('application/pdf', $emptyRes->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF-', (string) $emptyRes->getContent());
+
+        // Verify audit log records PDF format
+        $pdfLog = ActivityLog::query()
+            ->where('event', 'report.exported')
+            ->where('causer_id', $manager->id)
+            ->orderByDesc('id')
+            ->firstOrFail();
+
+        $this->assertSame('pdf', $pdfLog->properties['format']);
+    }
 }

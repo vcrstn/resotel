@@ -63,7 +63,7 @@
               <v-list density="compact">
                 <v-list-item
                   prepend-icon="mdi-file-pdf-box"
-                  title="Print / Save PDF"
+                  title="Export PDF"
                   :disabled="isExporting"
                   @click="handleExportPdf"
                 />
@@ -802,6 +802,7 @@ const {
   setActiveCategory,
   fetchReport,
   exportCategoryReport,
+  exportCategoryReportPdf,
   cancelPendingReportRequest,
 } = useReportsApi()
 
@@ -1450,21 +1451,13 @@ function escapeCsvCell(value) {
   return str
 }
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-function buildSafeFilename(category, dateFrom, dateTo) {
+function buildSafeFilename(category, dateFrom, dateTo, extension = 'csv') {
   const clean = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '')
   const cat = clean(category) || 'report'
   const from = clean(dateFrom) || 'start'
   const to = clean(dateTo) || 'end'
-  return `resotel-${cat}-report-${from}-to-${to}.csv`
+  const ext = clean(extension) || 'csv'
+  return `resotel-${cat}-report-${from}-to-${to}.${ext}`
 }
 
 function buildExportSummaryRows(category, summary) {
@@ -1580,69 +1573,18 @@ function buildCsvDocument({ title, periodLabel, summaryRows, columns, rows, expo
   return `\uFEFF${lines.join('\r\n')}`
 }
 
-function buildPrintableHtmlDocument({ title, periodLabel, summaryRows, columns, rows, exportMeta }) {
-  const summaryHtml = summaryRows
-    .map(
-      (c) => `
-      <div class="kpi">
-        <div class="kpi-label">${escapeHtml(c.title)}</div>
-        <div class="kpi-val">${escapeHtml(c.value)}</div>
-      </div>`
-    )
-    .join('')
-
-  const truncationHtml = exportMeta?.truncated
-    ? `<div class="truncation-banner">Notice: Export contains the first ${escapeHtml(exportMeta.exported_count)} of ${escapeHtml(exportMeta.total_matching)} matching records (backend export limit: ${escapeHtml(exportMeta.max_rows)} rows).</div>`
-    : ''
-
-  const headersHtml = columns.map((c) => `<th>${escapeHtml(c.label)}</th>`).join('')
-  const rowsHtml =
-    rows.length > 0
-      ? rows
-          .map(
-            (r) =>
-              `<tr>${columns.map((c) => `<td>${escapeHtml(r[c.key])}</td>`).join('')}</tr>`
-          )
-          .join('')
-      : `<tr><td colspan="${columns.length}" style="text-align:center;color:#64748b;padding:20px;">No records found for this period.</td></tr>`
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>Resotel — ${escapeHtml(title)}</title>
-  <style>
-    body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; color: #142247; margin: 28px; }
-    .brand { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #EFBF04; padding-bottom: 12px; margin-bottom: 16px; }
-    .brand h1 { font-size: 20px; margin: 0 0 4px 0; color: #142247; }
-    .meta { font-size: 12px; color: #475569; }
-    .truncation-banner { background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; border-radius: 6px; padding: 8px 12px; font-size: 12px; margin-bottom: 16px; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
-    .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; background: #f8fafc; }
-    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 4px; }
-    .kpi-val { font-size: 18px; font-weight: 700; color: #142247; font-variant-numeric: tabular-nums; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; background: #142247; color: #ffffff; padding: 8px 10px; }
-    td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; font-variant-numeric: tabular-nums; }
-    tr:nth-child(even) td { background: #f8fafc; }
-  </style>
-</head>
-<body>
-  <div class="brand">
-    <div>
-      <h1>Resotel — ${escapeHtml(title)}</h1>
-      <div class="meta">Period: ${escapeHtml(periodLabel)}</div>
-    </div>
-    <div class="meta">Generated: ${escapeHtml(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' }))} (Asia/Manila)</div>
-  </div>
-  ${truncationHtml}
-  <div class="kpis">${summaryHtml}</div>
-  <table>
-    <thead><tr>${headersHtml}</tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-</body>
-</html>`
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  // Delay revocation slightly so browser download managers finish reading the blob.
+  setTimeout(() => {
+    URL.revokeObjectURL(url)
+  }, 1500)
 }
 
 async function fetchFullExportDataset() {
@@ -1687,14 +1629,7 @@ async function handleExportCsv() {
     })
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = buildSafeFilename(response.category, mp.date_from, mp.date_to)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    triggerBlobDownload(blob, buildSafeFilename(response.category, mp.date_from, mp.date_to, 'csv'))
 
     snackbar.value = {
       visible: true,
@@ -1710,58 +1645,43 @@ async function handleExportCsv() {
 async function handleExportPdf() {
   if (!canExportReports.value || isExporting.value || customRangeError.value) return
 
+  exportErrorMessage.value = ''
+  truncationNotice.value = ''
+
+  const dateFrom = dateBounds.value.date_from
+  const dateTo = dateBounds.value.date_to
+  const params = {
+    date_from: dateFrom,
+    date_to: dateTo,
+  }
+  const trimmedSearch = String(searchQuery.value || '').trim()
+  if (trimmedSearch) {
+    params.search = trimmedSearch
+  }
+
   try {
-    const response = await fetchFullExportDataset()
-    if (!response) return
+    const result = await exportCategoryReportPdf(activeCategory.value, params)
+    if (!result) return
 
-    const mp = response.meta_period || dateBounds.value
-    const periodLabel = `${formatStayDate(mp.date_from)} – ${formatStayDate(mp.date_to)}`
-    const html = buildPrintableHtmlDocument({
-      title: `${activeCategoryLabel.value} Report`,
-      periodLabel,
-      summaryRows: buildExportSummaryRows(response.category, response.summary),
-      columns: activeColumns.value,
-      rows: mapExportRows(response.category, response.data),
-      exportMeta: response.export_meta,
-    })
+    const filename = buildSafeFilename(result.category, dateFrom, dateTo, 'pdf')
+    triggerBlobDownload(result.blob, filename)
 
-    const iframe = document.createElement('iframe')
-    iframe.style.position = 'fixed'
-    iframe.style.right = '0'
-    iframe.style.bottom = '0'
-    iframe.style.width = '0'
-    iframe.style.height = '0'
-    iframe.style.border = '0'
-    document.body.appendChild(iframe)
-
-    const doc = iframe.contentWindow?.document
-    if (!doc) {
-      document.body.removeChild(iframe)
-      exportErrorMessage.value = 'Unable to open print preview for PDF export.'
-      return
+    if (result.truncated) {
+      truncationNotice.value =
+        'Export truncated: the downloaded PDF reached the backend export row limit. Narrow the date range or search query for a complete export.'
     }
-
-    doc.open()
-    doc.write(html)
-    doc.close()
-
-    iframe.contentWindow.focus()
-    iframe.contentWindow.print()
-
-    setTimeout(() => {
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe)
-      }
-    }, 1000)
 
     snackbar.value = {
       visible: true,
-      text: response.export_meta?.truncated
-        ? `Print / Save as PDF opened (${response.export_meta.exported_count} of ${response.export_meta.total_matching} rows — truncated at limit).`
-        : `Print / Save as PDF opened for ${activeCategoryLabel.value} report.`,
+      text: result.truncated
+        ? `${activeCategoryLabel.value} PDF downloaded (truncated at backend export limit).`
+        : `${activeCategoryLabel.value} report downloaded as PDF (${filename}).`,
     }
   } catch (error) {
-    exportErrorMessage.value = parseApiError(error, 'Unable to prepare printable report.').message
+    exportErrorMessage.value = parseApiError(
+      error,
+      'Unable to generate PDF report. Please try again.'
+    ).message
   }
 }
 

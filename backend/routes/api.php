@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FrontDeskController;
@@ -362,5 +363,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::patch('/{group}', [SettingController::class, 'update'])
             ->middleware('permission:settings.update')
             ->name('update');
+    });
+
+    Route::prefix('audit-logs')->name('api.audit-logs.')->group(function (): void {
+        Route::get('/', [AuditLogController::class, 'index'])
+            ->middleware('permission:activity_logs.view')
+            ->name('index');
+        Route::get('/{activityLog}', [AuditLogController::class, 'show'])
+            ->middleware('permission:activity_logs.view')
+            ->name('show');
     });
 });

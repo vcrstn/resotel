@@ -357,7 +357,7 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $frontDesk = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
 
         $this->assertCount(47, $admin->permissions);
-        $this->assertCount(40, $manager->permissions);
+        $this->assertCount(39, $manager->permissions);
         $this->assertCount(25, $frontDesk->permissions);
 
         // Confirm Inquiries permissions are present across all three operational roles
@@ -368,10 +368,13 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->assertTrue($frontDesk->permissions->contains('name', 'housekeeping.confirm_readiness'));
         // Confirm separation of duties: Front Desk cannot assign staff, verify/close maintenance, or void payments
         $this->assertFalse($frontDesk->permissions->contains('name', 'housekeeping.assign'));
-        // Confirm restricted housekeeping.delete is Admin-only
+        // Confirm restricted housekeeping.delete and activity_logs.view are Admin-only
         $this->assertTrue($admin->permissions->contains('name', 'housekeeping.delete'));
         $this->assertFalse($manager->permissions->contains('name', 'housekeeping.delete'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'housekeeping.delete'));
+        $this->assertTrue($admin->permissions->contains('name', 'activity_logs.view'));
+        $this->assertFalse($manager->permissions->contains('name', 'activity_logs.view'));
+        $this->assertFalse($frontDesk->permissions->contains('name', 'activity_logs.view'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'maintenance.assign'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'maintenance.verify_close'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'payments.void'));
@@ -380,5 +383,12 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->assertFalse($manager->permissions->contains('name', 'users.create'));
         $this->assertTrue($admin->permissions->contains('name', 'settings.update'));
         $this->assertTrue($admin->permissions->contains('name', 'users.create'));
+
+        // Confirm reversible migration revokes legacy Manager activity_logs.view assignment safely
+        $migration = require database_path('migrations/2027_01_01_000001_revoke_activity_logs_view_from_manager_role.php');
+        $migration->down();
+        $this->assertTrue($manager->fresh('permissions')->permissions->contains('name', 'activity_logs.view'));
+        $migration->up();
+        $this->assertFalse($manager->fresh('permissions')->permissions->contains('name', 'activity_logs.view'));
     }
 }

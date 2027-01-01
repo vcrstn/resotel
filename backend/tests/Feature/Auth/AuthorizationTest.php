@@ -152,20 +152,20 @@ class AuthorizationTest extends TestCase
             [
                 'user' => $admin,
                 'expectedCount' => 47,
-                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage', 'housekeeping.delete'],
+                'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'settings.update', 'users.create', 'roles.manage', 'housekeeping.delete', 'activity_logs.view'],
                 'mustExclude' => [],
             ],
             [
                 'user' => $manager,
-                'expectedCount' => 40,
+                'expectedCount' => 39,
                 'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'reports.view', 'settings.view', 'payments.void', 'housekeeping.assign', 'maintenance.verify_close'],
-                'mustExclude' => ['settings.update', 'users.create', 'roles.manage', 'housekeeping.delete'],
+                'mustExclude' => ['settings.update', 'users.create', 'roles.manage', 'housekeeping.delete', 'activity_logs.view'],
             ],
             [
                 'user' => $frontDesk,
                 'expectedCount' => 25,
                 'mustInclude' => ['dashboard.view', 'inquiries.view', 'inquiries.update', 'front_desk.check_in', 'front_desk.check_out', 'payments.record', 'housekeeping.confirm_readiness'],
-                'mustExclude' => ['reports.view', 'settings.view', 'settings.update', 'payments.void', 'housekeeping.assign', 'housekeeping.cancel', 'housekeeping.delete', 'maintenance.verify_close'],
+                'mustExclude' => ['reports.view', 'settings.view', 'settings.update', 'payments.void', 'housekeeping.assign', 'housekeeping.cancel', 'housekeeping.delete', 'maintenance.verify_close', 'activity_logs.view'],
             ],
         ];
 
@@ -243,6 +243,6 @@ class AuthorizationTest extends TestCase
 
         $updatedMe->assertOk();
         $this->assertNotContains('reports.view', $updatedMe->json('user.permissions'));
-        $this->assertCount(39, $updatedMe->json('user.permissions'));
+        $this->assertCount(38, $updatedMe->json('user.permissions'));
     }
 }

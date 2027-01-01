@@ -4,6 +4,8 @@ namespace Tests\Feature\Settings;
 
 use App\Enums\UserRole;
 use App\Models\ActivityLog;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -156,6 +158,67 @@ class HotelProfileAndAccountApiTest extends TestCase
         $this->getJson('/api/public/branding')
             ->assertOk()
             ->assertJsonPath('data.hotel_name', 'Resotel Grand Bay');
+
+        // Metadata privacy: Front Desk and Manager see updater id & name, NEVER Admin email
+        Sanctum::actingAs($frontDesk);
+        $fdProfileRes = $this->getJson('/api/hotel-profile')
+            ->assertOk()
+            ->assertJsonPath('meta.updated_by.id', $admin->id)
+            ->assertJsonPath('meta.updated_by.name', $admin->name)
+            ->assertJsonMissingPath('meta.updated_by.email');
+        $this->assertStringNotContainsString($admin->email, (string) $fdProfileRes->getContent());
+
+        // Both PATCH /api/hotel-profile AND PATCH /api/settings/hotel_profile enforce Admin-only
+        // even if a non-admin role were dynamically granted settings.update in the database.
+        $this->patchJson('/api/settings/hotel_profile', [
+            'hotel_name' => 'Front Desk Settings Bypass',
+            'address' => '123 Test St',
+            'contact_number' => '+63 917 000 0000',
+            'email' => 'test@resotel.hotel',
+        ])->assertForbidden();
+
+        $managerRole = Role::query()->where('slug', UserRole::MANAGER->value)->firstOrFail();
+        $settingsUpdatePerm = Permission::query()->where('name', 'settings.update')->firstOrFail();
+        $managerRole->permissions()->syncWithoutDetaching([$settingsUpdatePerm->id]);
+        $manager->flushPermissionCache();
+
+        Sanctum::actingAs($manager);
+        $this->patchJson('/api/hotel-profile', [
+            'hotel_name' => 'Manager Direct Bypass',
+            'address' => '123 Test St',
+            'contact_number' => '+63 917 000 0000',
+            'email' => 'test@resotel.hotel',
+        ])->assertForbidden();
+
+        $this->patchJson('/api/settings/hotel_profile', [
+            'hotel_name' => 'Manager Settings Bypass',
+            'address' => '123 Test St',
+            'contact_number' => '+63 917 000 0000',
+            'email' => 'test@resotel.hotel',
+        ])->assertForbidden();
+
+        // Unrelated settings group still respects settings.update permission cleanly
+        $this->patchJson('/api/settings/general', [
+            'currency' => 'USD',
+            'date_format' => 'YYYY-MM-DD',
+            'timezone' => 'Asia/Manila',
+            'language' => 'English',
+        ])->assertOk();
+
+        // Admin retains update access through both endpoints
+        Sanctum::actingAs($admin);
+        $this->patchJson('/api/settings/hotel_profile', [
+            'hotel_name' => 'Resotel Grand Makati',
+            'address' => '100 Ayala Avenue, Makati City',
+            'contact_number' => '+63 2 8999 1234',
+            'email' => 'concierge@resotel.hotel',
+            'website' => 'https://grandbay.resotel.hotel',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.hotel_name', 'Resotel Grand Makati')
+            ->assertJsonPath('meta.updated_by.id', $admin->id)
+            ->assertJsonPath('meta.updated_by.name', $admin->name)
+            ->assertJsonMissingPath('meta.updated_by.email');
     }
 
     public function test_admin_can_upload_replace_stream_and_remove_hotel_logo_and_export_branded_pdf(): void

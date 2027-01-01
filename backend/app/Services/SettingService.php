@@ -85,13 +85,13 @@ class SettingService
      *
      * @return array{
      *     data: array<string, array<string, mixed>>,
-     *     meta: array<string, array{updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}>
+     *     meta: array<string, array{updated_at: string|null, updated_by: array{id: int, name: string}|null}>
      * }
      */
     public function getAllSettings(): array
     {
         $rows = Setting::query()
-            ->with('updatedBy:id,name,email')
+            ->with('updatedBy:id,name')
             ->whereIn('group', self::GROUPS)
             ->get()
             ->groupBy('group');
@@ -117,13 +117,13 @@ class SettingService
      *
      * @return array{
      *     data: array<string, mixed>,
-     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}
+     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string}|null}
      * }
      */
     public function getGroupSettings(string $group): array
     {
         $groupRows = Setting::query()
-            ->with('updatedBy:id,name,email')
+            ->with('updatedBy:id,name')
             ->where('group', $group)
             ->get();
 
@@ -178,7 +178,7 @@ class SettingService
      * @param  array<string, mixed>  $validated
      * @return array{
      *     data: array<string, mixed>,
-     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}
+     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string}|null}
      * }
      */
     public function updateGroup(string $group, array $validated, User $actor, ?Request $request = null): array
@@ -269,7 +269,7 @@ class SettingService
      *
      * @return array{
      *     data: array<string, mixed>,
-     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}
+     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string}|null}
      * }
      */
     public function updateHotelLogo(UploadedFile $file, User $actor, ?Request $request = null): array
@@ -339,7 +339,7 @@ class SettingService
      *
      * @return array{
      *     data: array<string, mixed>,
-     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}
+     *     meta: array{updated_at: string|null, updated_by: array{id: int, name: string}|null}
      * }
      */
     public function removeHotelLogo(User $actor, ?Request $request = null): array
@@ -431,7 +431,7 @@ class SettingService
 
     /**
      * @param  Collection<int, Setting>  $rows
-     * @return array{updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}
+     * @return array{updated_at: string|null, updated_by: array{id: int, name: string}|null}
      */
     private function extractGroupMeta(Collection $rows): array
     {
@@ -463,7 +463,6 @@ class SettingService
             'updated_by' => $latest->updatedBy ? [
                 'id' => $latest->updatedBy->id,
                 'name' => $latest->updatedBy->name,
-                'email' => $latest->updatedBy->email,
             ] : null,
         ];
     }

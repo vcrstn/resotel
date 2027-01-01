@@ -4,6 +4,7 @@ namespace App\Http\Requests\Settings;
 
 use App\Enums\PaymentMethod;
 use App\Enums\ReservationStatus;
+use App\Enums\UserRole;
 use App\Services\SettingService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,17 @@ class UpdateSettingsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('settings.update') ?? false;
+        $user = $this->user();
+        if (! $user || ! $user->can('settings.update')) {
+            return false;
+        }
+
+        $group = strtolower(trim((string) $this->route('group')));
+        if ($group === SettingService::GROUP_HOTEL_PROFILE) {
+            return $user->hasRole(UserRole::ADMIN);
+        }
+
+        return true;
     }
 
     protected function prepareForValidation(): void

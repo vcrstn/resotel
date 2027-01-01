@@ -83,7 +83,7 @@ class UserApiTest extends TestCase
             'password' => $managerPassword,
         ])->assertOk()
             ->assertJsonPath('user.role', UserRole::MANAGER->value);
-        $this->assertCount(40, $managerLogin->json('user.permissions'));
+        $this->assertCount(39, $managerLogin->json('user.permissions'));
 
         $this->app->make('auth')->forgetGuards();
         $fdLogin = $this->postJson('/api/auth/login', [

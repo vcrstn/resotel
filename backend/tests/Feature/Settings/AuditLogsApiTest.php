@@ -241,6 +241,11 @@ class AuditLogsApiTest extends TestCase
             'causer_id' => $admin->id,
         ]);
 
+        // Verify seeded permission alignment: only Admin holds activity_logs.view
+        $this->assertTrue($admin->hasPermission('activity_logs.view'));
+        $this->assertFalse($manager->hasPermission('activity_logs.view'));
+        $this->assertFalse($frontDesk->hasPermission('activity_logs.view'));
+
         // Unauthenticated
         $this->getJson('/api/audit-logs')->assertUnauthorized();
 
@@ -249,7 +254,7 @@ class AuditLogsApiTest extends TestCase
         $this->getJson('/api/audit-logs')->assertForbidden();
         $this->getJson("/api/audit-logs/{$log->id}")->assertForbidden();
 
-        // Manager denied (even though manager has activity_logs.view in seeded matrix, global viewer is Admin-only)
+        // Manager denied (lacks activity_logs.view and global viewer is Admin-only)
         Sanctum::actingAs($manager);
         $this->getJson('/api/audit-logs')->assertForbidden();
         $this->getJson("/api/audit-logs/{$log->id}")->assertForbidden();

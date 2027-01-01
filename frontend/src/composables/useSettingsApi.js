@@ -70,7 +70,6 @@ function normalizeGroupMeta(incoming) {
         ? {
             id: Number(incoming.updated_by.id) || null,
             name: incoming.updated_by.name || '',
-            email: incoming.updated_by.email || '',
           }
         : null,
   }

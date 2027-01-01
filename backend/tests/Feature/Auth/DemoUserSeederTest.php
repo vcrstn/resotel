@@ -182,7 +182,7 @@ class DemoUserSeederTest extends TestCase
 
         $cases = [
             ['email' => 'admin@resotel.test', 'role' => UserRole::ADMIN->value, 'permCount' => 47],
-            ['email' => 'manager@resotel.test', 'role' => UserRole::MANAGER->value, 'permCount' => 40],
+            ['email' => 'manager@resotel.test', 'role' => UserRole::MANAGER->value, 'permCount' => 39],
             ['email' => 'frontdesk@resotel.test', 'role' => UserRole::FRONT_DESK->value, 'permCount' => 25],
         ];
 

@@ -163,7 +163,6 @@ class RolePermissionSeeder extends Seeder
             'reports.view',
             'reports.export',
             'settings.view',
-            'activity_logs.view',
         ];
 
         $frontDeskPermissions = [

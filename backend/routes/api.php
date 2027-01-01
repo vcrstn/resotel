@@ -167,7 +167,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->middleware('permission:guests.update')
             ->name('update');
         Route::delete('/{guest}', [GuestController::class, 'destroy'])
-            ->middleware('permission:guests.update')
+            ->middleware('permission:guests.delete')
             ->name('destroy');
     });
 

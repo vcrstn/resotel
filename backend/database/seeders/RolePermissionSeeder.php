@@ -72,6 +72,7 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'guests.view', 'module' => 'guests', 'action' => 'view', 'label' => 'View Guests', 'description' => 'View guest directory and stay history.'],
             ['name' => 'guests.create', 'module' => 'guests', 'action' => 'create', 'label' => 'Create Guests', 'description' => 'Register new guest profiles.'],
             ['name' => 'guests.update', 'module' => 'guests', 'action' => 'update', 'label' => 'Update Guests', 'description' => 'Update guest profile information.'],
+            ['name' => 'guests.delete', 'module' => 'guests', 'action' => 'delete', 'label' => 'Delete Guests', 'description' => 'Archive unlinked guest profiles.'],
 
             ['name' => 'front_desk.check_in', 'module' => 'front_desk', 'action' => 'check_in', 'label' => 'Process Check-In', 'description' => 'Assign physical rooms and check in arriving guests.'],
             ['name' => 'front_desk.check_out', 'module' => 'front_desk', 'action' => 'check_out', 'label' => 'Process Check-Out', 'description' => 'Check out guests, release rooms to cleaning, and trigger housekeeping.'],

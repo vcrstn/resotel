@@ -827,6 +827,7 @@ class ReservationApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.primary_guest_id', $newPrimary->id);
 
+        Sanctum::actingAs(User::factory()->admin()->create());
         $this->deleteJson("/api/guests/{$newPrimary->id}")->assertUnprocessable();
         $this->deleteJson("/api/guests/{$newCompanion->id}")->assertUnprocessable();
 

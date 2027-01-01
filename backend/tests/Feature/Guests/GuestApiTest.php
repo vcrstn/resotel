@@ -143,7 +143,17 @@ class GuestApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.address', 'Taguig City');
 
-        // Soft delete unlinked guest
+        // Front Desk cannot delete guests (guests.delete is Admin-only)
+        $this->deleteJson("/api/guests/{$walkIn2->json('data.id')}")
+            ->assertForbidden()
+            ->assertJsonPath('message', 'You do not have permission to perform this action.');
+
+        $this->assertNotSoftDeleted('guests', ['id' => $walkIn2->json('data.id')]);
+
+        // Admin soft-deletes unlinked guest
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
+
         $this->deleteJson("/api/guests/{$walkIn2->json('data.id')}")
             ->assertOk();
 
@@ -152,14 +162,67 @@ class GuestApiTest extends TestCase
             'subject_type' => Guest::class,
             'subject_id' => $walkIn2->json('data.id'),
             'event' => 'deleted',
-            'causer_id' => $frontDesk->id,
+            'causer_id' => $admin->id,
+        ]);
+    }
+
+    public function test_only_admin_can_delete_guests_while_manager_and_front_desk_retain_update_access(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $manager = User::factory()->manager()->create();
+        $frontDesk = User::factory()->create();
+
+        $guest = Guest::query()->create([
+            'first_name' => 'Elena',
+            'last_name' => 'Villanueva',
+            'email' => 'elena.v@email.com',
+            'phone' => '+63 917 555 0101',
+        ]);
+
+        // Front Desk can update, but cannot delete
+        Sanctum::actingAs($frontDesk);
+        $this->patchJson("/api/guests/{$guest->id}", [
+            'address' => 'Cebu City',
+        ])->assertOk()->assertJsonPath('data.address', 'Cebu City');
+
+        $this->deleteJson("/api/guests/{$guest->id}")
+            ->assertForbidden()
+            ->assertJsonPath('message', 'You do not have permission to perform this action.');
+        $this->assertNotSoftDeleted('guests', ['id' => $guest->id]);
+
+        // Manager can update, but cannot delete
+        Sanctum::actingAs($manager);
+        $this->patchJson("/api/guests/{$guest->id}", [
+            'address' => 'Davao City',
+        ])->assertOk()->assertJsonPath('data.address', 'Davao City');
+
+        $this->deleteJson("/api/guests/{$guest->id}")
+            ->assertForbidden()
+            ->assertJsonPath('message', 'You do not have permission to perform this action.');
+        $this->assertNotSoftDeleted('guests', ['id' => $guest->id]);
+
+        // Admin can update and delete eligible guest
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/guests/{$guest->id}", [
+            'address' => 'Manila',
+        ])->assertOk()->assertJsonPath('data.address', 'Manila');
+
+        $this->deleteJson("/api/guests/{$guest->id}")
+            ->assertOk();
+
+        $this->assertSoftDeleted('guests', ['id' => $guest->id]);
+        $this->assertDatabaseHas('activity_logs', [
+            'subject_type' => Guest::class,
+            'subject_id' => $guest->id,
+            'event' => 'deleted',
+            'causer_id' => $admin->id,
         ]);
     }
 
     public function test_guest_deletion_is_blocked_when_linked_to_reservations_or_payments(): void
     {
-        $manager = User::factory()->manager()->create();
-        Sanctum::actingAs($manager);
+        $admin = User::factory()->admin()->create();
+        Sanctum::actingAs($admin);
 
         $primaryGuest = Guest::query()->create([
             'first_name' => 'Ana',

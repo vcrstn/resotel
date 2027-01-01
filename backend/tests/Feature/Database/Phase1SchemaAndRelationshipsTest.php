@@ -350,13 +350,13 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
 
         $this->assertDatabaseCount('roles', 3);
-        $this->assertDatabaseCount('permissions', 47);
+        $this->assertDatabaseCount('permissions', 48);
 
         $admin = Role::query()->where('slug', UserRole::ADMIN->value)->firstOrFail();
         $manager = Role::query()->where('slug', UserRole::MANAGER->value)->firstOrFail();
         $frontDesk = Role::query()->where('slug', UserRole::FRONT_DESK->value)->firstOrFail();
 
-        $this->assertCount(47, $admin->permissions);
+        $this->assertCount(48, $admin->permissions);
         $this->assertCount(39, $manager->permissions);
         $this->assertCount(25, $frontDesk->permissions);
 
@@ -368,7 +368,10 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->assertTrue($frontDesk->permissions->contains('name', 'housekeeping.confirm_readiness'));
         // Confirm separation of duties: Front Desk cannot assign staff, verify/close maintenance, or void payments
         $this->assertFalse($frontDesk->permissions->contains('name', 'housekeeping.assign'));
-        // Confirm restricted housekeeping.delete and activity_logs.view are Admin-only
+        // Confirm restricted guests.delete, housekeeping.delete, and activity_logs.view are Admin-only
+        $this->assertTrue($admin->permissions->contains('name', 'guests.delete'));
+        $this->assertFalse($manager->permissions->contains('name', 'guests.delete'));
+        $this->assertFalse($frontDesk->permissions->contains('name', 'guests.delete'));
         $this->assertTrue($admin->permissions->contains('name', 'housekeeping.delete'));
         $this->assertFalse($manager->permissions->contains('name', 'housekeeping.delete'));
         $this->assertFalse($frontDesk->permissions->contains('name', 'housekeeping.delete'));
@@ -390,5 +393,15 @@ class Phase1SchemaAndRelationshipsTest extends TestCase
         $this->assertTrue($manager->fresh('permissions')->permissions->contains('name', 'activity_logs.view'));
         $migration->up();
         $this->assertFalse($manager->fresh('permissions')->permissions->contains('name', 'activity_logs.view'));
+
+        // Confirm reversible migration adds guests.delete exclusively to Admin in existing databases
+        $guestsDeleteMigration = require database_path('migrations/2027_01_01_000002_add_guests_delete_permission_to_admin_role.php');
+        $guestsDeleteMigration->down();
+        $this->assertFalse($admin->fresh('permissions')->permissions->contains('name', 'guests.delete'));
+        $this->assertDatabaseMissing('permissions', ['name' => 'guests.delete']);
+        $guestsDeleteMigration->up();
+        $this->assertTrue($admin->fresh('permissions')->permissions->contains('name', 'guests.delete'));
+        $this->assertFalse($manager->fresh('permissions')->permissions->contains('name', 'guests.delete'));
+        $this->assertFalse($frontDesk->fresh('permissions')->permissions->contains('name', 'guests.delete'));
     }
 }

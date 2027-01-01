@@ -185,8 +185,9 @@
               </td>
 
               <td class="text-right text-no-wrap">
-                <template v-if="canUpdateGuest">
+                <template v-if="canUpdateGuest || canDeleteGuest">
                   <v-btn
+                    v-if="canUpdateGuest"
                     size="small"
                     variant="text"
                     color="secondary"
@@ -196,7 +197,7 @@
                     Edit
                   </v-btn>
 
-                  <span class="d-inline-block" @click.stop>
+                  <span v-if="canDeleteGuest" class="d-inline-block" @click.stop>
                     <v-menu location="bottom end">
                       <template #activator="{ props }">
                         <v-btn
@@ -211,11 +212,12 @@
                       <v-card min-width="180" class="resotel-card pa-1">
                         <v-list density="compact">
                           <v-list-item
+                            v-if="canUpdateGuest"
                             prepend-icon="mdi-pencil-outline"
                             title="Edit Guest"
                             @click="openEditDialog(guest)"
                           />
-                          <v-divider class="my-1" />
+                          <v-divider v-if="canUpdateGuest" class="my-1" />
                           <v-list-item
                             prepend-icon="mdi-trash-can-outline"
                             title="Delete (Archive)"
@@ -332,7 +334,7 @@
     />
 
     <!-- Guarded Delete Confirmation Dialog -->
-    <v-dialog v-model="confirmDeleteDialog" max-width="460" persistent>
+    <v-dialog v-if="canDeleteGuest" v-model="confirmDeleteDialog" max-width="460" persistent>
       <v-card v-if="pendingDeleteGuest" class="resotel-card pa-5">
         <div class="d-flex align-center ga-3 mb-3">
           <v-avatar color="error" variant="tonal" size="40">
@@ -436,6 +438,7 @@ const { can } = useAuth()
 
 const canCreateGuest = computed(() => can('guests.create'))
 const canUpdateGuest = computed(() => can('guests.update'))
+const canDeleteGuest = computed(() => can('guests.delete'))
 const canStartNewReservation = computed(
   () => can('reservations.view') && can('reservations.create')
 )
@@ -676,14 +679,14 @@ async function handleGuestSaved({ mode, guest, message }) {
 }
 
 function promptDeleteGuest(guest) {
-  if (!canUpdateGuest.value) return
+  if (!canDeleteGuest.value) return
   pendingDeleteGuest.value = guest
   deleteDialogError.value = ''
   confirmDeleteDialog.value = true
 }
 
 async function confirmDelete() {
-  if (!pendingDeleteGuest.value || isSubmitting.value) return
+  if (!canDeleteGuest.value || !pendingDeleteGuest.value || isSubmitting.value) return
   deleteDialogError.value = ''
 
   try {

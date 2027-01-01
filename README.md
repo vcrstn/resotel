@@ -88,13 +88,13 @@ All modules below are implemented across both the Laravel API and the Vue 3 fron
 
 ## System Roles and Permissions
 
-Resotel uses **database-driven RBAC** seeded by `backend/database/seeders/RolePermissionSeeder.php`. There are **3 system login roles** and **47 permissions** total. Housekeeping and Maintenance personnel exist as non-login employee records in `staff_profiles` and do not receive system login accounts.
+Resotel uses **database-driven RBAC** seeded by `backend/database/seeders/RolePermissionSeeder.php`. There are **3 system login roles** and **48 permissions** total. Housekeeping and Maintenance personnel exist as non-login employee records in `staff_profiles` and do not receive system login accounts.
 
 | Role | Slug | Seeded Permissions | Access Summary |
 |---|---|---|---|
-| **System Admin** | `admin` | **47 / 47** | Full access, including system settings and hotel profile updates, read-only global Audit Logs (`activity_logs.view`), creating Hotel Manager and Front Desk login accounts (`users.create`), user/role management permissions, and all operational modules. |
-| **Hotel Manager** | `manager` | **39 / 47** | Hotel-wide operations: Dashboard, Inquiries, Reservations, Guests, Rooms/Room Types, Payments (incl. refunds & voids), Housekeeping/Maintenance assignment & verification, Staff Directory CRUD (cannot link/unlink `user_id` or create login accounts), Reports & exports, and read-only Settings view (no Audit Logs access). |
-| **Front Desk Staff** | `front_desk` | **25 / 47** | Daily front-office operations: Dashboard, Inquiries, Reservations, Guests, Check-In/Check-Out, Payment recording, Housekeeping start/report/confirm readiness, Maintenance reporting/status updates, and read-only Rooms, Room Types, and Staff Directory views. No access to Reports, hotel configuration Settings, Audit Logs, Refunds/Voids, Staff/Room management, or account creation. |
+| **System Admin** | `admin` | **48 / 48** | Full access, including system settings and hotel profile updates, read-only global Audit Logs (`activity_logs.view`), creating Hotel Manager and Front Desk login accounts (`users.create`), deleting unlinked guest profiles (`guests.delete`), user/role management permissions, and all operational modules. |
+| **Hotel Manager** | `manager` | **39 / 48** | Hotel-wide operations: Dashboard, Inquiries, Reservations, Guests (view/create/update; cannot delete), Rooms/Room Types, Payments (incl. refunds & voids), Housekeeping/Maintenance assignment & verification, Staff Directory CRUD (cannot link/unlink `user_id` or create login accounts), Reports & exports, and read-only Settings view (no Audit Logs access). |
+| **Front Desk Staff** | `front_desk` | **25 / 48** | Daily front-office operations: Dashboard, Inquiries, Reservations, Guests (view/create/update; cannot delete), Check-In/Check-Out, Payment recording, Housekeeping start/report/confirm readiness, Maintenance reporting/status updates, and read-only Rooms, Room Types, and Staff Directory views. No access to Reports, hotel configuration Settings, Audit Logs, Refunds/Voids, Staff/Room management, guest deletion, or account creation. |
 
 > **Important account provisioning rules:** Only **System Admin** (`users.create`) can create login accounts via `POST /api/users`. Provisioning accepts only `manager` and `front_desk` roles — creating additional `admin` accounts through the staff provisioning endpoint is rejected (`HTTP 422`).
 
@@ -203,7 +203,7 @@ Resotel/
 │   │   └── Support/                # Shared helpers (e.g., SqlLike escaping)
 │   ├── database/
 │   │   ├── factories/
-│   │   ├── migrations/             # 25 database migrations
+│   │   ├── migrations/             # 26 database migrations
 │   │   └── seeders/                # RolePermission, AdminUser, DemoUser (local only)
 │   ├── docker/                     # Nginx, PHP-FPM, Supervisor, entrypoint scripts
 │   ├── routes/api.php              # Authoritative API route definitions
@@ -420,8 +420,8 @@ Status below reflects what exists in the repository and what has been verified. 
 
 | Area | Status | Evidence / Notes |
 |---|---|---|
-| Database foundation & authentication (Sanctum, 25 migrations) | Complete | `AuthenticationTest` (19 tests) & `LoginSecurityHardeningTest` (14 tests): login, remember-me, logout, inactive accounts, rate limiting, generic errors, password policy/recovery, session inactivity timeout, trusted proxy resolution, audit logging, security headers, token expiration |
-| RBAC & master data (3 roles, 47 permissions, staff profiles, room types) | Complete | `AuthorizationTest`, `Phase1SchemaAndRelationshipsTest`, `StaffProfileApiTest`, `RoomTypeApiTest` |
+| Database foundation & authentication (Sanctum, 26 migrations) | Complete | `AuthenticationTest` (19 tests) & `LoginSecurityHardeningTest` (14 tests): login, remember-me, logout, inactive accounts, rate limiting, generic errors, password policy/recovery, session inactivity timeout, trusted proxy resolution, audit logging, security headers, token expiration |
+| RBAC & master data (3 roles, 48 permissions, staff profiles, room types) | Complete | `AuthorizationTest`, `Phase1SchemaAndRelationshipsTest`, `StaffProfileApiTest`, `RoomTypeApiTest` |
 | Room management | Complete | `RoomApiTest`; UI uses `useRoomsApi` / `useRoomTypesApi` |
 | Guest & reservation management | Complete | `GuestApiTest`, `ReservationApiTest`; UI uses `useGuestsApi` / `useReservationsApi` |
 | Payment management (payments, refunds, voids) | Complete | `PaymentApiTest` (20 tests): integer-centavo math, duplicate-reference prevention, refund reconciliation, locking |
